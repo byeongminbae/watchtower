@@ -21,7 +21,6 @@ import type { WatchSnapshot } from "@/types/tower";
 import Stat from "./Stat";
 
 const RETENTION_DAYS = 7;
-const DAY_MS = 86_400_000;
 const HOURS_PER_DAY = 24;
 const HOURS_PER_SLOT_ON_MOBILE = 3;
 const LABELED_HOURS = new Set([0, 6, 12, 18]);
@@ -52,8 +51,18 @@ function slotStartHoursOf(hoursPerSlot: number): number[] {
   return Array.from({ length: HOURS_PER_DAY / hoursPerSlot }, (_, slotIndex) => slotIndex * hoursPerSlot);
 }
 
-function previousDayStartOf(dayStart: Date): Date {
-  return new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() - 1);
+function dayStartBefore(dayStart: Date, days: number): Date {
+  return new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() - days);
+}
+
+function newestFirstShownDayStartsOf(now: number): Date[] {
+  return Array.from({ length: RETENTION_DAYS + 1 }, (_, daysAgo) => dayStartBefore(dayStartOf(now), daysAgo));
+}
+
+function isDetectedOnShownDays(snapshot: WatchSnapshot, todayStartTime: number): boolean {
+  const detectedDayStartTime = dayStartOf(detectedTimeOf(snapshot)).getTime();
+  const oldestShownDayStartTime = dayStartBefore(new Date(todayStartTime), RETENTION_DAYS).getTime();
+  return (detectedDayStartTime >= oldestShownDayStartTime) && (detectedDayStartTime <= todayStartTime);
 }
 
 function dayLabelOf(dayStart: Date, now: number): string {
@@ -77,16 +86,6 @@ function snapshotsBySlotStartOf(snapshots: readonly WatchSnapshot[], hoursPerSlo
     snapshotsBySlotStart.set(slotStart, [...(snapshotsBySlotStart.get(slotStart) ?? []), snapshot]);
   }
   return snapshotsBySlotStart;
-}
-
-function newestFirstDayStartsOf(snapshotsBySlotStart: Map<number, WatchSnapshot[]>, now: number): Date[] {
-  const slotStarts = [...snapshotsBySlotStart.keys()];
-  const oldestDayStart = dayStartOf(Math.min(now - (RETENTION_DAYS * DAY_MS), ...slotStarts));
-  const dayStarts: Date[] = [];
-  for (let dayStart = dayStartOf(Math.max(now, ...slotStarts)); dayStart.getTime() >= oldestDayStart.getTime(); dayStart = previousDayStartOf(dayStart)) {
-    dayStarts.push(dayStart);
-  }
-  return dayStarts;
 }
 
 function heatLevelClassNameOf(snapshotCount: number, maxSnapshotCount: number): string {
@@ -137,7 +136,7 @@ function ChangeHeatmap({ snapshotsBySlotStart, hoursPerSlot, now, selectedSlotSt
       <div className="grid gap-0.5" style={{ gridTemplateColumns: `auto repeat(${slotStartHours.length}, minmax(0, 1fr))` }}>
         <span />
         {slotStartHours.map(hour => <span key={hour} aria-hidden="true" className="text-xs whitespace-nowrap text-muted-foreground">{LABELED_HOURS.has(hour) && `${hour}시`}</span>)}
-        {newestFirstDayStartsOf(snapshotsBySlotStart, now).map(dayStart => <Fragment key={dayStart.getTime()}>
+        {newestFirstShownDayStartsOf(now).map(dayStart => <Fragment key={dayStart.getTime()}>
           <span className="pr-2 text-xs leading-8 whitespace-nowrap text-muted-foreground md:leading-6">{dayLabelOf(dayStart, now)}</span>
           {slotStartHours.map(hour => {
             const slotStart = slotStartOn(dayStart, hour);
@@ -311,7 +310,7 @@ function SnapshotHeatmapBody({ watchId, snapshots, error, onRetry, now, onSelect
     return <div role="status"><p className="sr-only">변화 기록 불러오는 중</p><Skeleton className="h-56 w-full" /></div>;
   }
   if (snapshots.length === 0) {
-    return <Empty className="border border-dashed"><EmptyHeader><EmptyMedia variant="icon"><History /></EmptyMedia><EmptyTitle>아직 기록된 변화가 없어요</EmptyTitle><EmptyDescription>변화가 감지되면 시간대별로 표시돼요.</EmptyDescription></EmptyHeader></Empty>;
+    return <Empty className="border border-dashed"><EmptyHeader><EmptyMedia variant="icon"><History /></EmptyMedia><EmptyTitle>최근 {RETENTION_DAYS}일간 감지한 변화가 없어요</EmptyTitle><EmptyDescription>변화가 감지되면 시간대별로 표시돼요.</EmptyDescription></EmptyHeader></Empty>;
   }
   return <ChangeHistory watchId={watchId} snapshots={snapshots} now={now} onSelectSnapshot={onSelectSnapshot} />;
 }
@@ -324,17 +323,22 @@ export default function SnapshotHeatmap({ watchId, snapshots, error, onRetry }: 
   readonly onRetry: () => void;
 }) {
   const now = useNow();
+  const todayStartTime = now === null ? null : dayStartOf(now).getTime();
+  const shownSnapshots = useMemo(
+    () => ((snapshots === null) || (todayStartTime === null)) ? null : snapshots.filter(snapshot => isDetectedOnShownDays(snapshot, todayStartTime)),
+    [snapshots, todayStartTime]
+  );
   const [selectedSnapshot, setSelectedSnapshot] = useState<WatchSnapshot | null>(null);
 
   return <Card>
     <CardHeader>
       <CardTitle className="flex items-center gap-2">
-        <History aria-hidden="true" className="size-4 text-primary" />변화 기록{snapshots && <Badge variant="secondary">{snapshots.length}</Badge>}
+        <History aria-hidden="true" className="size-4 text-primary" />변화 기록{shownSnapshots && <Badge variant="secondary">{shownSnapshots.length}</Badge>}
       </CardTitle>
       <CardDescription>최근 {RETENTION_DAYS}일간 감지한 변화예요.</CardDescription>
     </CardHeader>
     <CardContent>
-      <SnapshotHeatmapBody watchId={watchId} snapshots={snapshots} error={error} onRetry={onRetry} now={now} onSelectSnapshot={setSelectedSnapshot} />
+      <SnapshotHeatmapBody watchId={watchId} snapshots={shownSnapshots} error={error} onRetry={onRetry} now={now} onSelectSnapshot={setSelectedSnapshot} />
     </CardContent>
     <SnapshotDialog watchId={watchId} snapshot={selectedSnapshot} onClose={() => setSelectedSnapshot(null)} />
   </Card>;
