@@ -59,7 +59,10 @@ function createEnvironment(
 ): TestEnvironment {
   const requestQueue = createRequestQueue(messages);
   const resultQueue: ResultQueue = { publishAll: vi.fn(async () => {}) };
-  const pageContentStorage: PageContentStorage = { saveText: vi.fn(async () => {}), saveScreenshot: vi.fn(async () => {}) };
+  const pageContentStorage: PageContentStorage = {
+    saveText: vi.fn(async () => {}),
+    saveScreenshot: vi.fn(async () => {})
+  };
   return {
     environment: new CrawlEnvironment(deploymentEnvironment, requestQueue, resultQueue, pageContentStorage),
     requestQueue,
@@ -91,7 +94,7 @@ describe('CrawlRequestConsumer', () => {
     await requestConsumer.beforeApplicationShutdown();
 
     // then
-    expect(crawlService.crawl).toHaveBeenCalledWith(expect.objectContaining({ towerId: 1 }), prod.pageContentStorage);
+    expect(crawlService.crawl).toHaveBeenCalledWith(expect.objectContaining({ towerId: 1 }), prod.environment);
     expect(prod.resultQueue.publishAll).toHaveBeenCalledWith([JSON.stringify(result)]);
     expect(prod.requestQueue.completeAll).toHaveBeenCalledWith(['receipt-1']);
     expect(dev.resultQueue.publishAll).not.toHaveBeenCalled();

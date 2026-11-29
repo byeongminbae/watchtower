@@ -13,7 +13,8 @@ export class FetchedPage {
     readonly httpStatusCode: number,
     readonly text: string,
     readonly imageHashes: readonly string[] | null,
-    readonly screenshot: Buffer | null
+    readonly screenshot: Buffer | null,
+    readonly screenshotCaptureError: unknown = null
   ) {}
 }
 

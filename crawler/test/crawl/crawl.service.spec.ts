@@ -1,8 +1,11 @@
+import { Logger } from '@nestjs/common';
 import { TimeProvider } from '../../src/common/time-provider.js';
+import { CrawlEnvironment } from '../../src/crawl/crawl-environment.js';
 import { CrawlService } from '../../src/crawl/crawl.service.js';
 import { CrawlRequestMessage } from '../../src/crawl/dto/crawl-request-message.dto.js';
 import { FetchedPage, type PageFetcher, PageFetchFailure } from '../../src/crawl/interfaces/page-fetcher.js';
 import type { PageContentStorage } from '../../src/crawl/interfaces/page-content-storage.js';
+import type { RequestQueue, ResultQueue } from '../../src/crawl/interfaces/queue.js';
 
 const extraction = { detectionAreaSelector: null, collectImageHashes: true, ignoreDateTime: false };
 
@@ -51,6 +54,12 @@ function createPageContentStorage(): PageContentStorage {
   return { saveText: vi.fn(async () => {}), saveScreenshot: vi.fn(async () => {}) };
 }
 
+function devEnvironmentStoringIn(pageContentStorage: PageContentStorage): CrawlEnvironment {
+  const requestQueue: RequestQueue = { receive: vi.fn(async () => []), completeAll: vi.fn(async () => {}) };
+  const resultQueue: ResultQueue = { publishAll: vi.fn(async () => {}) };
+  return new CrawlEnvironment('dev', requestQueue, resultQueue, pageContentStorage);
+}
+
 describe('CrawlService', () => {
   it('직전 버전이 없는 페이지를 받아오면 크롤링 시작 시각으로 텍스트와 스크린샷을 저장하고 받아온 내용을 담은 결과를 돌려줌', async () => {
     // given
@@ -60,7 +69,7 @@ describe('CrawlService', () => {
     const crawlService = new CrawlService(pageFetcher, createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, pageContentStorage);
+    const result = await crawlService.crawl(request, devEnvironmentStoringIn(pageContentStorage));
 
     // then
     expect(pageFetcher.fetchPage).toHaveBeenCalledWith('https://example.com', extraction);
@@ -93,7 +102,7 @@ describe('CrawlService', () => {
     const crawlService = new CrawlService(fetcherReturning('재입고 알림', null), createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(createRequest(), pageContentStorage);
+    const result = await crawlService.crawl(createRequest(), devEnvironmentStoringIn(pageContentStorage));
 
     // then
     expect(pageContentStorage.saveText).toHaveBeenCalledWith(TEXT_OBJECT_NAME, '재입고 알림');
@@ -110,7 +119,7 @@ describe('CrawlService', () => {
     const crawlService = new CrawlService(pageFetcher, createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, createPageContentStorage());
+    const result = await crawlService.crawl(request, devEnvironmentStoringIn(createPageContentStorage()));
 
     // then
     expect(pageFetcher.fetchPage).toHaveBeenCalledWith('https://example.com', {
@@ -127,7 +136,7 @@ describe('CrawlService', () => {
     const crawlService = new CrawlService(fetcherReturning('재입고 알림'), createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, pageContentStorage);
+    const result = await crawlService.crawl(request, devEnvironmentStoringIn(pageContentStorage));
 
     // then
     expect(pageContentStorage.saveText).not.toHaveBeenCalled();
@@ -145,7 +154,7 @@ describe('CrawlService', () => {
     const crawlService = new CrawlService(fetcherReturning('재입고 알림'), createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, pageContentStorage);
+    const result = await crawlService.crawl(request, devEnvironmentStoringIn(pageContentStorage));
 
     // then
     expect(pageContentStorage.saveText).toHaveBeenCalledWith(TEXT_OBJECT_NAME, '재입고 알림');
@@ -165,7 +174,7 @@ describe('CrawlService', () => {
     const crawlService = new CrawlService(fetcherReturning(TEXT_WITH_DATE_TIME), createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, pageContentStorage);
+    const result = await crawlService.crawl(request, devEnvironmentStoringIn(pageContentStorage));
 
     // then
     expect(pageContentStorage.saveText).not.toHaveBeenCalled();
@@ -188,7 +197,7 @@ describe('CrawlService', () => {
     const crawlService = new CrawlService(fetcherReturning(TEXT_WITH_DATE_TIME), createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, pageContentStorage);
+    const result = await crawlService.crawl(request, devEnvironmentStoringIn(pageContentStorage));
 
     // then
     expect(pageContentStorage.saveText).toHaveBeenCalledWith(TEXT_OBJECT_NAME, TEXT_WITH_DATE_TIME);
@@ -208,10 +217,37 @@ describe('CrawlService', () => {
     const crawlService = new CrawlService(fetcherReturning(TEXT_WITH_DATE_TIME), createTimeProvider());
 
     // when
-    await crawlService.crawl(request, pageContentStorage);
+    await crawlService.crawl(request, devEnvironmentStoringIn(pageContentStorage));
 
     // then
     expect(pageContentStorage.saveText).toHaveBeenCalledWith(TEXT_OBJECT_NAME, TEXT_WITH_DATE_TIME);
+  });
+
+  it('스크린샷을 찍지 못한 페이지는 요청을 받은 환경과 타워를 붙여 관리자에게 알리고 스크린샷 없이 결과를 돌려줌', async () => {
+    // given
+    const captureError = new Error('캡처 실패');
+    const pageFetcher: PageFetcher = {
+      fetchPage: async () => {
+        return new FetchedPage('https://example.com/moved', 200, '재입고 알림', null, null, captureError);
+      }
+    };
+    const pageContentStorage = createPageContentStorage();
+    const loggedError = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    const crawlService = new CrawlService(pageFetcher, createTimeProvider());
+
+    // when
+    const result = await crawlService.crawl(createRequest(), devEnvironmentStoringIn(pageContentStorage));
+
+    // then
+    expect(loggedError).toHaveBeenCalledWith(
+      '[dev] 스크린샷 캡처 실패. 스크린샷 없이 크롤링 결과를 보냄',
+      expect.objectContaining({ towerId: 7, error: captureError })
+    );
+    expect(pageContentStorage.saveScreenshot).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      crawlerResultCode: 'FETCHED',
+      pageContent: { textObjectName: TEXT_OBJECT_NAME, screenshotObjectName: null }
+    });
   });
 
   it('페이지를 받아오지 못하면 아무것도 저장하지 않고 실패 이유를 결과 코드로 담은 결과를 돌려줌', async () => {
@@ -225,7 +261,7 @@ describe('CrawlService', () => {
     const crawlService = new CrawlService(pageFetcher, createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(createRequest(), pageContentStorage);
+    const result = await crawlService.crawl(createRequest(), devEnvironmentStoringIn(pageContentStorage));
 
     // then
     expect(pageContentStorage.saveText).not.toHaveBeenCalled();

@@ -92,8 +92,15 @@ export class BrowserTab {
     }
 
     const imageHashes = (await this.imageHashRecorder?.findHashes(area.imageUrls)) ?? null;
-    const screenshot = await this.takeScreenshot(area.screenshotArea);
-    return new FetchedPage(mainResponse.url(), mainResponse.status(), area.text, imageHashes, screenshot);
+    try {
+      const screenshot = await this.takeScreenshot(area.screenshotArea);
+      return new FetchedPage(mainResponse.url(), mainResponse.status(), area.text, imageHashes, screenshot);
+    } catch (error) {
+      if (!this.browser.isConnected()) {
+        throw error;
+      }
+      return new FetchedPage(mainResponse.url(), mainResponse.status(), area.text, imageHashes, null, error);
+    }
   }
 
   private async takeScreenshot(area: ScreenshotArea | null): Promise<Buffer | null> {
