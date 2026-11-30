@@ -9,6 +9,7 @@ import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.notification.entity.NotificationDelivery
 import kr.byeongmin.watchtower.domain.notification.error.NotificationError
 import kr.byeongmin.watchtower.domain.notification.event.NotificationDeliverySucceededEvent
+import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.exception.BusinessException
@@ -26,13 +27,14 @@ class NotificationService(
     private val notificationDeliveryAccessor: NotificationDeliveryAccessor,
     private val socialAccountAccessor: SocialAccountAccessor,
     private val socialAccountNotifier: SocialAccountNotifier,
+    private val snapshotStorageClient: SnapshotStorageClient?,
     private val transactionTemplate: TransactionTemplate,
     private val eventPublisher: ApplicationEventPublisher,
     private val adminNotifier: AdminNotifier,
     private val timeProvider: TimeProvider
 ) {
-    fun enqueueNotification(recipient: Member, content: String): Notification {
-        val notification = notificationAccessor.save(Notification.of(recipient, content))
+    fun enqueueNotification(recipient: Member, content: String, screenshotObjectName: String?): Notification {
+        val notification = notificationAccessor.save(Notification.of(recipient, content, screenshotObjectName))
         val now = timeProvider.now()
         val notificationDeliveries = socialAccountAccessor.findSocialAccountsOfMember(recipient.id.ifNullThrow())
             .map { NotificationDelivery.of(notification, it, now) }
@@ -58,7 +60,10 @@ class NotificationService(
         val notification = notificationDelivery.notification
 
         try {
-            notificationDelivery.socialAccount.sendNotification(socialAccountNotifier, notification.content)
+            val screenshot = notification.screenshotObjectName?.let {
+                snapshotStorageClient.ifNullThrow().getScreenshotBytes(it)
+            }
+            notificationDelivery.socialAccount.sendNotification(socialAccountNotifier, notification.content, screenshot)
         } catch (exception: Exception) {
             recordSendFailure(notificationDelivery, exception, now)
             return true

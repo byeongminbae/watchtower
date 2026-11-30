@@ -101,13 +101,6 @@ class DiscordAuthService(
 
     private fun saveDiscordAccount(member: Member, discordUserId: String, accessToken: String) {
         discordClient.addGuildMember(discordUserId, accessToken)
-        val directMessageChannelId = discordClient.createDirectMessageChannel(discordUserId)
-        discordAccountAccessor.save(
-            DiscordAccount.of(
-                member = member,
-                providerId = discordUserId,
-                directMessageChannelId = directMessageChannelId
-            )
-        )
+        discordAccountAccessor.save(DiscordAccount.of(member = member, providerId = discordUserId))
     }
 }

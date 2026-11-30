@@ -53,6 +53,13 @@ dependencies {
     implementation("com.oracle.cloud.spring:spring-cloud-oci-starter-queue:2.0.4")
     implementation("com.oracle.cloud.spring:spring-cloud-oci-starter-storage:2.0.4")
     implementation("com.slack.api:slack-api-client:1.45.3")
+    implementation("net.dv8tion:JDA:6.7.0") {
+        exclude(module = "opus-java")
+        exclude(module = "tink")
+    }
+    constraints {
+        implementation("com.squareup.okhttp3:okhttp:5.5.0")
+    }
     implementation("org.eclipse.jgit:org.eclipse.jgit:7.8.1.202611041320-r")
     implementation("com.twelvemonkeys.common:common-image:3.15.3")
 
