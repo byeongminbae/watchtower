@@ -26,6 +26,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.authorization.method.AuthorizationManagerBeforeMethodInterceptor
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class EndpointAuthorizationTest {
@@ -131,16 +132,15 @@ class EndpointAuthorizationTest {
     }
 
     @Test
-    fun `로그인한 회원은 타워와 세션을 조회할 수 있음`() {
+    fun `로그인한 회원은 세션을 조회할 수 있음`() {
         /** given */
         authenticate("NORMAL")
 
         /** when */
-        towerController.getTower(21L, 7L)
-        authController.getSession(MemberPrinciple(21L, "NORMAL"))
+        val response = authController.getSession(MemberPrinciple(21L, "NORMAL"))
 
         /** then */
-        verify(towerService).getTower(21L, 7L)
+        assertEquals(21L, response.data.memberId)
     }
 
     @Test
@@ -150,13 +150,12 @@ class EndpointAuthorizationTest {
 
         /** when */
         assertFailsWith<AuthenticationCredentialsNotFoundException> { memberController.getMember(21L) }
-        assertFailsWith<AuthenticationCredentialsNotFoundException> { towerController.getTower(21L, 7L) }
         assertFailsWith<AuthenticationCredentialsNotFoundException> {
             authController.getSession(MemberPrinciple(21L, "NORMAL"))
         }
 
         /** then */
-        verifyNoInteractions(memberService, towerService)
+        verifyNoInteractions(memberService)
     }
 
     @Test

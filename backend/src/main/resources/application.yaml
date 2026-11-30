@@ -3,14 +3,9 @@ server:
   servlet:
     session:
       timeout: 30d
-      tracking-modes: cookie
       cookie:
-        name: JSESSIONID
         max-age: 30d
-        http-only: true
         secure: true
-        same-site: lax
-        path: /
 
 spring:
   application:
@@ -61,7 +56,7 @@ spring:
             scope: identify, guilds.join
         provider:
           discord:
-            authorization-uri: https://discord.com/oauth2/authorize
+            authorization-uri: https://discord.com/oauth2/authorize?prompt=none
             token-uri: https://discord.com/api/v10/oauth2/token
 
 watchtower:

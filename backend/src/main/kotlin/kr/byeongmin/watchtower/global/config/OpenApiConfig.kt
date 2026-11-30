@@ -16,13 +16,14 @@ import io.swagger.v3.oas.models.security.SecurityScheme
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import kr.byeongmin.watchtower.global.dto.SuccessResponse
+import kr.byeongmin.watchtower.global.security.MemberId
 import kr.byeongmin.watchtower.global.security.SessionMemberLoader
+import org.springdoc.core.utils.SpringDocUtils
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Profile
 import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy
-import org.springframework.security.web.context.SecurityContextRepository
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -32,12 +33,16 @@ import org.springframework.web.bind.annotation.RestController
  */
 @Configuration
 class OpenApiConfig {
+    init {
+        SpringDocUtils.getConfig().addAnnotationsToIgnore(MemberId::class.java)
+    }
+
     @Bean
     fun openApi(): OpenAPI {
         val sessionCookie = SecurityScheme()
             .type(SecurityScheme.Type.APIKEY)
             .`in`(SecurityScheme.In.COOKIE)
-            .name("JSESSIONID")
+            .name("SESSION")
         val csrfToken = SecurityScheme()
             .type(SecurityScheme.Type.APIKEY)
             .`in`(SecurityScheme.In.HEADER)
@@ -80,13 +85,13 @@ class OpenApiConfig {
     @Profile("local")
     @RestController
     class TestSessionController(
-        private val sessionMemberLoader: SessionMemberLoader,
-        private val sessionAuthenticationStrategy: SessionAuthenticationStrategy,
-        private val securityContextRepository: SecurityContextRepository
+        private val sessionMemberLoader: SessionMemberLoader
     ) {
+        private val securityContextRepository = HttpSessionSecurityContextRepository()
+
         @ApiOperation(
             summary = "로컬 테스트용 로그인 세션 발급",
-            description = "기존 회원 ID로 로그인. 먼저 /api/v1/auth/csrf의 token을 Authorize의 CSRF Token에 입력하고, 발급 후 토큰을 다시 조회해서 갱신",
+            description = "기존 회원 ID로 로그인. 먼저 /api/v1/auth/csrf의 token을 Authorize의 CSRF Token에 입력",
             security = [ApiSecurityRequirement(name = "CSRF Token")]
         )
         @PostMapping("/api/v1/auth/test-session")
@@ -95,12 +100,8 @@ class OpenApiConfig {
             request: HttpServletRequest,
             response: HttpServletResponse
         ): SuccessResponse {
-            val authentication = sessionMemberLoader.getMemberPrinciple(memberId).to()
-            sessionAuthenticationStrategy.onAuthentication(authentication, request, response)
-
             val securityContext = SecurityContextHolder.createEmptyContext()
-            securityContext.authentication = authentication
-            SecurityContextHolder.setContext(securityContext)
+            securityContext.authentication = sessionMemberLoader.getMemberPrinciple(memberId).to()
             securityContextRepository.saveContext(securityContext, request, response)
             return SuccessResponse()
         }

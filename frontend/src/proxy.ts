@@ -8,7 +8,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     headers.set("x-watchtower-return-path", request.nextUrl.pathname + request.nextUrl.search);
     return NextResponse.next({ request: { headers } });
   }
-  if (!request.cookies.has("JSESSIONID")) return NextResponse.next();
+  if (!request.cookies.has("SESSION")) return NextResponse.next();
   const result = await readBackendSession(request.headers.get("cookie") ?? "");
   if (result.kind !== "authenticated") return NextResponse.next();
   return NextResponse.redirect(new URL(result.principal.role === "ADMIN" ? "/admin" : "/watches", request.url));

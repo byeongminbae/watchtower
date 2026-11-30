@@ -27,9 +27,9 @@ test("Discord 인증을 마치면 서버 쿠키로 로그인하고 원래 페이
   await expect(page).toHaveURL(/\/watches$/);
   await expect(page.getByRole("heading", { name: "채용 공고" })).toBeVisible();
   expect(callbacks).toBe(1);
-  const cookie = (await context.cookies()).find(item => item.name === "JSESSIONID");
+  const cookie = (await context.cookies()).find(item => item.name === "SESSION");
   expect(cookie?.httpOnly).toBe(true);
-  expect((await page.evaluate(() => document.cookie)).includes("JSESSIONID")).toBe(false);
+  expect((await page.evaluate(() => document.cookie)).includes("SESSION")).toBe(false);
   expect((await context.cookies()).some(item => item.name.includes("watchtower_jwt"))).toBe(false);
 });
 test("로그인을 시작하지 않은 브라우저로 Discord 콜백이 오면 로그인하지 않고 오류를 보여줄 것이다", async ({ page }) => {

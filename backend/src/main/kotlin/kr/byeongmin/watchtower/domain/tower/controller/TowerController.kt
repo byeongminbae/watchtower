@@ -9,7 +9,6 @@ import kr.byeongmin.watchtower.domain.tower.service.TowerService
 import kr.byeongmin.watchtower.global.dto.SuccessDataResponse
 import kr.byeongmin.watchtower.global.dto.SuccessResponse
 import kr.byeongmin.watchtower.global.security.MemberId
-import kr.byeongmin.watchtower.global.security.MemberOnly
 import org.springframework.http.CacheControl
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -24,7 +23,6 @@ class TowerController(
 ) {
     @Operation(summary = "타워 등록")
     @PostMapping
-    @MemberOnly
     fun createTower(
         @MemberId memberId: Long,
         @Valid @RequestBody towerCreateRequestDto: TowerCreateRequestDto
@@ -40,7 +38,6 @@ class TowerController(
 
     @Operation(summary = "타워 단건 상세 조회")
     @GetMapping("/{towerId}")
-    @MemberOnly
     fun getTower(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
@@ -50,7 +47,6 @@ class TowerController(
 
     @Operation(summary = "타워 수정(일시정지/재개 포함)")
     @PutMapping("/{towerId}")
-    @MemberOnly
     fun updateTower(
         @MemberId memberId: Long,
         @PathVariable towerId: Long,
@@ -65,7 +61,6 @@ class TowerController(
 
     @Operation(summary = "타워 삭제")
     @DeleteMapping("/{towerId}")
-    @MemberOnly
     fun deleteTower(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
@@ -75,7 +70,6 @@ class TowerController(
 
     @Operation(summary = "크롤링에 실패한 타워 재시도")
     @PostMapping("/{towerId}/crawl-retry")
-    @MemberOnly
     fun retryCrawl(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
@@ -85,7 +79,6 @@ class TowerController(
 
     @Operation(summary = "타워 감시 일시정지")
     @PostMapping("/{towerId}/pause")
-    @MemberOnly
     fun pauseTower(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
@@ -95,7 +88,6 @@ class TowerController(
 
     @Operation(summary = "일시정지한 타워 감시 재개")
     @PostMapping("/{towerId}/resume")
-    @MemberOnly
     fun resumeTower(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
@@ -105,7 +97,6 @@ class TowerController(
 
     @Operation(summary = "타워 조건 목록 조회")
     @GetMapping("/{towerId}/conditions")
-    @MemberOnly
     fun getDetectionConditions(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
@@ -115,7 +106,6 @@ class TowerController(
 
     @Operation(summary = "기존 타워 조건 추가")
     @PostMapping("/{towerId}/conditions")
-    @MemberOnly
     fun createDetectionCondition(
         @MemberId memberId: Long,
         @PathVariable towerId: Long,
@@ -130,7 +120,6 @@ class TowerController(
 
     @Operation(summary = "기존 타워 조건 수정")
     @PutMapping("/{towerId}/conditions/{conditionId}")
-    @MemberOnly
     fun updateDetectionCondition(
         @MemberId memberId: Long,
         @PathVariable towerId: Long,
@@ -147,7 +136,6 @@ class TowerController(
 
     @Operation(summary = "기존 타워 조건 삭제")
     @DeleteMapping("/{towerId}/conditions/{conditionId}")
-    @MemberOnly
     fun deleteDetectionCondition(
         @MemberId memberId: Long,
         @PathVariable towerId: Long,
@@ -162,7 +150,6 @@ class TowerController(
 
     @Operation(summary = "변경이 감지된 스냅샷 조회")
     @GetMapping("/{towerId}/snapshots")
-    @MemberOnly
     fun getTowerChangedSnapshots(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
@@ -173,7 +160,6 @@ class TowerController(
     // TODO: 프론트가 반복해서 요청하는게 비효율적인데.. 일단 구현해놓고 나중에 개선하자
     @Operation(summary = "스냅샷에서 바뀐 영역을 칠한 스크린샷 조회")
     @GetMapping("/{towerId}/snapshots/{snapshotId}/screenshot")
-    @MemberOnly
     fun getHighlightedScreenshot(
         @MemberId memberId: Long,
         @PathVariable towerId: Long,
