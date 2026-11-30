@@ -13,6 +13,8 @@ import kr.byeongmin.watchtower.external.discord.client.DiscordClient
 import kr.byeongmin.watchtower.external.discord.dto.DiscordUserResponseDto
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
+import kr.byeongmin.watchtower.global.config.WebMvcConfig
+import kr.byeongmin.watchtower.global.dto.SuccessDataResponse
 import kr.byeongmin.watchtower.global.dto.SuccessResponse
 import kr.byeongmin.watchtower.global.error.AuthError
 import kr.byeongmin.watchtower.global.exception.BusinessException
@@ -315,7 +317,7 @@ class SessionAuthenticationTest {
         /** then */
         result.andExpect(jsonPath("$.isSuccess").value(true))
         assertTrue(session.isInvalid)
-        val cookie = result.andReturn().response.cookies.last { it.name == "JSESSIONID" }
+        val cookie = result.andReturn().response.cookies.last { it.name == "SESSION" }
         assertEquals(0, cookie.maxAge)
         sessionResult
             .andExpect(jsonPath("$.statusCode").value(AuthError.UNAUTHORIZED.statusCode))
@@ -414,6 +416,16 @@ class SessionAuthenticationTest {
         )
     }
 
+    @Test
+    fun `로그인하지 않은 요청이 회원 ID가 필요한 API를 부르면 인증 필요 오류를 돌려줌`() {
+        /** when */
+        val result = mvc.perform(get("/session-test/member-id"))
+
+        /** then */
+        result
+            .andExpect(jsonPath("$.statusCode").value(AuthError.UNAUTHORIZED.statusCode))
+    }
+
 
     private fun startDiscordLogin(session: MockHttpSession): String {
         val result = mvc.perform(get(AUTHORIZATION_PATH).session(session))
@@ -455,6 +467,7 @@ class SessionAuthenticationTest {
     @EnableWebMvc
     @Import(
         SecurityConfig::class,
+        WebMvcConfig::class,
         AuthController::class,
         DiscordAuthService::class,
         GlobalExceptionHandler::class,
@@ -537,6 +550,11 @@ class SessionAuthenticationTest {
         @AdminOnly
         fun getAdminResource(): SuccessResponse {
             return SuccessResponse()
+        }
+
+        @GetMapping("/session-test/member-id")
+        fun getMemberId(@MemberId memberId: Long): SuccessDataResponse<Long> {
+            return SuccessDataResponse(memberId)
         }
     }
 }

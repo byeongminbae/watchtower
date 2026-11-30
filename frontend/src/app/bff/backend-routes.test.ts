@@ -11,7 +11,7 @@ beforeEach(() => vi.stubEnv("INTERNAL_API_BASE_URL", "http://backend:8080"));
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 function response() {
   const headers = new Headers({ "content-type": "application/json" });
-  headers.append("set-cookie", "JSESSIONID=rotated; Path=/; HttpOnly");
+  headers.append("set-cookie", "SESSION=rotated; Path=/; HttpOnly");
   headers.append("set-cookie", "another=fixture; Path=/");
   return Response.json({ isSuccess: true, timestamp: "2026-10-26", data: "fixture" }, { headers });
 }
@@ -24,7 +24,7 @@ it("타워 생성 본문과 CSRF 및 세션 쿠키를 백엔드에 전달할 것
   });
   const body = { name: "타워", fetchInterval: "PT5M" };
   const request = new NextRequest("http://front/bff/towers", { method: "POST",
-    headers: { cookie: "JSESSIONID=fixture", "x-csrf-token": "csrf", "content-type": "application/json", authorization: "Bearer forged" },
+    headers: { cookie: "SESSION=fixture", "x-csrf-token": "csrf", "content-type": "application/json", authorization: "Bearer forged" },
     body: JSON.stringify(body) });
   // when
   const result = await POST(request, { params: Promise.resolve({ path: ["towers"] }) });
@@ -33,7 +33,7 @@ it("타워 생성 본문과 CSRF 및 세션 쿠키를 백엔드에 전달할 것
   expect(sent).toBeInstanceOf(Request);
   if (!(sent instanceof Request)) throw new Error("요청 없음");
   expect(sent.url).toBe("http://backend:8080/api/v1/towers");
-  expect(sent.headers.get("cookie")).toBe("JSESSIONID=fixture");
+  expect(sent.headers.get("cookie")).toBe("SESSION=fixture");
   expect(sent.headers.get("x-csrf-token")).toBe("csrf");
   expect(sent.headers.has("authorization")).toBe(false);
   expect(sentBody).toEqual(body);
@@ -130,7 +130,7 @@ it("회원 수정은 PUT 본문을 전달할 것이다", async () => {
 it("Discord 로그인 시작은 백엔드의 Discord 이동 응답과 세션 쿠키를 그대로 돌려줄 것이다", async () => {
   // given
   const headers = new Headers({ location: "https://discord.com/oauth2/authorize?state=fixture" });
-  headers.append("set-cookie", "JSESSIONID=login; Path=/; HttpOnly");
+  headers.append("set-cookie", "SESSION=login; Path=/; HttpOnly");
   const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 302, headers }));
   // when
   const result = await discordAuthorization(new NextRequest("http://front/bff/oauth2/authorization/discord?next=/admin"));
@@ -139,17 +139,17 @@ it("Discord 로그인 시작은 백엔드의 Discord 이동 응답과 세션 쿠
   expect(sent instanceof Request ? sent.url : null).toBe("http://backend:8080/api/v1/oauth2/authorization/discord");
   expect(result.status).toBe(302);
   expect(result.headers.get("location")).toBe("https://discord.com/oauth2/authorize?state=fixture");
-  expect(result.headers.getSetCookie()).toEqual(["JSESSIONID=login; Path=/; HttpOnly"]);
+  expect(result.headers.getSetCookie()).toEqual(["SESSION=login; Path=/; HttpOnly"]);
 });
 it("Discord 콜백은 인가 응답 값과 세션 쿠키만 백엔드에 전달할 것이다", async () => {
   // given
   const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 302, headers: { location: "http://front/login/callback" } }));
   // when
-  const result = await discordCallback(new NextRequest("http://front/bff/oauth2/callback/discord?code=a%20b&state=s&extra=x", { headers: { cookie: "JSESSIONID=login" } }));
+  const result = await discordCallback(new NextRequest("http://front/bff/oauth2/callback/discord?code=a%20b&state=s&extra=x", { headers: { cookie: "SESSION=login" } }));
   // then
   const sent = fetch.mock.calls[0]?.[0];
   expect(sent instanceof Request ? sent.url : null).toBe("http://backend:8080/api/v1/oauth2/callback/discord?code=a+b&state=s");
-  expect(sent instanceof Request ? sent.headers.get("cookie") : null).toBe("JSESSIONID=login");
+  expect(sent instanceof Request ? sent.headers.get("cookie") : null).toBe("SESSION=login");
   expect(result.headers.get("location")).toBe("http://front/login/callback");
 });
 it("백엔드가 로그인 이동 응답을 주지 못하면 로그인 확인 화면으로 오류와 함께 보낼 것이다", async () => {

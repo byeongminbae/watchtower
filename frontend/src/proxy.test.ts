@@ -17,7 +17,7 @@ it.each(["NORMAL", "ADMIN"])("서버가 확인한 %s 회원은 로그인 화면�
   // given
   readSession.mockResolvedValue({ kind: "authenticated", principal: { memberId: 7, role } });
   // when
-  const response = await proxy(new NextRequest("http://front/login", { headers: { cookie: "JSESSIONID=fixture" } }));
+  const response = await proxy(new NextRequest("http://front/login", { headers: { cookie: "SESSION=fixture" } }));
   // then
   expect(response.headers.get("location")).toBe(`http://front/${role === "ADMIN" ? "admin" : "watches"}`);
 });
@@ -25,7 +25,7 @@ it.each(["anonymous", "unavailable"])("서버 세션 상태가 %s이면 쿠키�
   // given
   readSession.mockResolvedValue({ kind });
   // when
-  const response = await proxy(new NextRequest("http://front/login", { headers: { cookie: "JSESSIONID=forged" } }));
+  const response = await proxy(new NextRequest("http://front/login", { headers: { cookie: "SESSION=forged" } }));
   // then
   expect(response.headers.get("location")).toBeNull();
 });

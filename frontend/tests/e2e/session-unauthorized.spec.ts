@@ -21,5 +21,5 @@ test("로그아웃하면 서버 세션 쿠키를 제거하고 홈으로 이동�
   await page.getByRole("menuitem", { name: "로그아웃" }).click();
   // then
   await expect(page).toHaveURL("http://127.0.0.1:3000/");
-  expect((await context.cookies()).some(cookie => cookie.name === "JSESSIONID")).toBe(false);
+  expect((await context.cookies()).some(cookie => cookie.name === "SESSION")).toBe(false);
 });

@@ -1,7 +1,6 @@
 package kr.byeongmin.watchtower.global.security
 
 import org.springframework.security.access.prepost.PreAuthorize
-import org.springframework.security.core.annotation.AuthenticationPrincipal
 
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
@@ -18,11 +17,7 @@ annotation class AdminOnly
 @PreAuthorize("isAuthenticated() and #memberId == principal.memberId")
 annotation class OwnerOnly
 
-/** 자체적으로 인증을 요구하지는 않지만 파라미터에 memberId 를 주입해줌 */
+/** 파라미터에 로그인한 회원의 memberId 를 주입하고, 로그인하지 않은 요청이면 인증 필요 오류를 냄 */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)
-@AuthenticationPrincipal(
-    expression = "memberId",
-    errorOnInvalidType = true
-)
 annotation class MemberId

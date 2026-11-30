@@ -57,7 +57,7 @@ const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1:4100");
   const path = url.pathname.replace(/^\/api\/v1/, "");
   const method = request.method ?? "GET";
-  const session = /(?:^|;\s*)JSESSIONID=([^;]+)/.exec(request.headers.cookie ?? "")?.[1] ?? "";
+  const session = /(?:^|;\s*)SESSION=([^;]+)/.exec(request.headers.cookie ?? "")?.[1] ?? "";
   let state = states.get(session);
   if (!state) { state = makeState(); states.set(session, state); }
   let raw = "";
@@ -85,14 +85,14 @@ const server = createServer(async (request, response) => {
   if (path === "/__test/records") { send(success(states.get(url.searchParams.get("session") ?? "")?.records ?? [])); return; }
   state.records.push({ method, path: url.pathname, body, csrf });
   if (path === "/auth/csrf") {
-    if (!session) response.setHeader("set-cookie", `JSESSIONID=fixture-guest-${++sequence}; Path=/; HttpOnly; SameSite=Lax`);
+    if (!session) response.setHeader("set-cookie", `SESSION=fixture-guest-${++sequence}; Path=/; HttpOnly; SameSite=Lax`);
     send(success({ token: "csrf-fixture", headerName: "X-CSRF-TOKEN" })); return;
   }
   if (path === "/oauth2/authorization/discord") {
     const loginSession = session || `fixture-guest-${++sequence}`;
     const oauthState = `fixture-state-${++sequence}`;
     oauthStates.set(loginSession, oauthState);
-    if (!session) response.setHeader("set-cookie", `JSESSIONID=${loginSession}; Path=/; HttpOnly; SameSite=Lax`);
+    if (!session) response.setHeader("set-cookie", `SESSION=${loginSession}; Path=/; HttpOnly; SameSite=Lax`);
     redirect(`https://discord.com/oauth2/authorize?state=${oauthState}`); return;
   }
   if (path === "/oauth2/callback/discord") {
@@ -103,7 +103,7 @@ const server = createServer(async (request, response) => {
     }
     const next = `fixture-normal-oauth-${++sequence}`;
     states.set(next, state);
-    response.setHeader("set-cookie", `JSESSIONID=${next}; Path=/; HttpOnly; SameSite=Lax`);
+    response.setHeader("set-cookie", `SESSION=${next}; Path=/; HttpOnly; SameSite=Lax`);
     redirect(`${frontendUrl}/login/callback`); return;
   }
   if (method !== "GET" && csrf !== "csrf-fixture") {
@@ -115,13 +115,13 @@ const server = createServer(async (request, response) => {
   if (path === "/auth/session") { send(success({ memberId: 7, role })); return; }
   if (path === "/auth/logout") {
     states.delete(session);
-    response.setHeader("set-cookie", "JSESSIONID=; Max-Age=0; Path=/; HttpOnly");
+    response.setHeader("set-cookie", "SESSION=; Max-Age=0; Path=/; HttpOnly");
     send(success()); return;
   }
   if (path === "/member/7/test-notification" && method === "POST") { send(success()); return; }
   if (path === "/member/7") {
     if (method === "PUT" && typeof body.nickname === "string" && typeof body.profileImageUrl === "string") state.member = { ...state.member, nickname: body.nickname, profileImageUrl: body.profileImageUrl };
-    if (method === "DELETE") { states.delete(session); response.setHeader("set-cookie", "JSESSIONID=; Max-Age=0; Path=/; HttpOnly"); send(success()); return; }
+    if (method === "DELETE") { states.delete(session); response.setHeader("set-cookie", "SESSION=; Max-Age=0; Path=/; HttpOnly"); send(success()); return; }
     send(success(state.member)); return;
   }
   const query = url.searchParams.get("query") ?? "";

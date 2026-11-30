@@ -9,6 +9,7 @@ import kr.byeongmin.watchtower.domain.tower.service.TowerService
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.dto.SuccessDataResponse
 import kr.byeongmin.watchtower.global.dto.SuccessResponse
+import kr.byeongmin.watchtower.global.security.MemberIdArgumentResolver
 import kr.byeongmin.watchtower.global.security.MemberPrinciple
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -18,7 +19,6 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
@@ -36,7 +36,7 @@ class TowerControllerTest {
     private val hotService = mock<HotTowerService>()
     private val mvc = MockMvcBuilders
         .standaloneSetup(TowerController(towerService, hotService))
-        .setCustomArgumentResolvers(AuthenticationPrincipalArgumentResolver())
+        .setCustomArgumentResolvers(MemberIdArgumentResolver())
         .build()
     private val towerResponseDto = TowerResponseDto(
         id = 7L,
