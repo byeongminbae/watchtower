@@ -29,5 +29,5 @@ abstract class SocialAccount(
     )
     override val id: Long? = null
 
-    abstract fun sendNotification(notifier: SocialAccountNotifier, content: String)
+    abstract fun sendNotification(notifier: SocialAccountNotifier, content: String, screenshot: ByteArray?)
 }

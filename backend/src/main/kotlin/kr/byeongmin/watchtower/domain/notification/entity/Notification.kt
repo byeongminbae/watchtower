@@ -8,7 +8,8 @@ import kr.byeongmin.watchtower.global.entity.Base
 class Notification private constructor(
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     val recipient: Member,
-    val content: String
+    val content: String,
+    val screenshotObjectName: String?
 ) : Base() {
     @Id
     @GeneratedValue(
@@ -23,10 +24,11 @@ class Notification private constructor(
     override val id: Long? = null
 
     companion object {
-        fun of(recipient: Member, content: String): Notification {
+        fun of(recipient: Member, content: String, screenshotObjectName: String?): Notification {
             return Notification(
                 recipient = recipient,
-                content = content
+                content = content,
+                screenshotObjectName = screenshotObjectName
             )
         }
     }

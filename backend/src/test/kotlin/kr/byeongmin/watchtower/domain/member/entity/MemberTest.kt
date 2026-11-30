@@ -109,8 +109,7 @@ class MemberTest {
         )
         val discordAccount = DiscordAccount.of(
             member = member,
-            providerId = "80351110224678912",
-            directMessageChannelId = "1573265772178968700"
+            providerId = "80351110224678912"
         )
 
         /** when */

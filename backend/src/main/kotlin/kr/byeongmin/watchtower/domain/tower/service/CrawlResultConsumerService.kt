@@ -181,7 +181,7 @@ class CrawlResultConsumerService(
         highlightedScreenshotObjectName: String?
     ) {
         val notification = if (isChangeDetected) {
-            towerNotificationSender.sendChangeDetected(requestHistory.tower)
+            towerNotificationSender.sendChangeDetected(requestHistory.tower, highlightedScreenshotObjectName)
         } else {
             null
         }

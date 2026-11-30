@@ -65,7 +65,6 @@ class DiscordAuthServiceTest {
             .build(),
         OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, accessToken, Instant.now(), Instant.now().plusSeconds(60))
     )
-    private val directMessageChannelId = "1573265772178968700"
     private val discordUser = DiscordUserResponseDto(
         id = "80351110224678912",
         username = "nelly",
@@ -76,11 +75,7 @@ class DiscordAuthServiceTest {
         on { id } doReturn 31L
         on { role } doReturn MemberRole.NORMAL
     }
-    private val discordAccount = DiscordAccount.of(
-        member = member,
-        providerId = discordUser.id,
-        directMessageChannelId = directMessageChannelId
-    )
+    private val discordAccount = DiscordAccount.of(member = member, providerId = discordUser.id)
 
     @BeforeEach
     fun setUpDiscordUser() {
@@ -114,12 +109,11 @@ class DiscordAuthServiceTest {
         }
 
         @Test
-        fun `처음 로그인하는 Discord 회원은 무료 플랜으로 가입하고 서버에 참여시킨 뒤 DM 채널을 연결함`() {
+        fun `처음 로그인하는 Discord 회원은 무료 플랜으로 가입하고 서버에 참여시킨 뒤 Discord 계정을 연결함`() {
             /** given */
             whenever(discordAccountAccessor.findDiscordAccount(discordUser.id)).thenReturn(null)
             whenever(planAccessor.findPlan(PlanType.FREE)).thenReturn(freePlan)
             whenever(memberAccessor.save(any<Member>())).thenReturn(member)
-            whenever(discordClient.createDirectMessageChannel(discordUser.id)).thenReturn(directMessageChannelId)
 
             /** when */
             val result = assertIs<MemberPrinciple>(discordAuthService.loadUser(userRequest))
@@ -136,12 +130,10 @@ class DiscordAuthServiceTest {
             val savedDiscordAccount = argumentCaptor<DiscordAccount>()
             inOrder(discordClient, discordAccountAccessor) {
                 verify(discordClient).addGuildMember(discordUser.id, accessToken)
-                verify(discordClient).createDirectMessageChannel(discordUser.id)
                 verify(discordAccountAccessor).save(savedDiscordAccount.capture())
             }
             assertEquals(member, savedDiscordAccount.firstValue.member)
             assertEquals(discordUser.id, savedDiscordAccount.firstValue.providerId)
-            assertEquals(directMessageChannelId, savedDiscordAccount.firstValue.directMessageChannelId)
             verify(member).ensureSignInAllowed()
             verify(member).lastSignInAt = now
         }
@@ -196,7 +188,6 @@ class DiscordAuthServiceTest {
             whenever(discordAccountAccessor.findDiscordAccount(discordUser.id)).thenReturn(null)
             whenever(discordAccountAccessor.findDiscordAccountOfMember(memberPrinciple.memberId)).thenReturn(null)
             whenever(memberAccessor.getMember(memberPrinciple.memberId)).thenReturn(member)
-            whenever(discordClient.createDirectMessageChannel(discordUser.id)).thenReturn(directMessageChannelId)
 
             /** when */
             val result = discordAuthService.loadUser(userRequest)
@@ -206,11 +197,10 @@ class DiscordAuthServiceTest {
             val savedDiscordAccount = argumentCaptor<DiscordAccount>()
             inOrder(discordClient, discordAccountAccessor) {
                 verify(discordClient).addGuildMember(discordUser.id, accessToken)
-                verify(discordClient).createDirectMessageChannel(discordUser.id)
                 verify(discordAccountAccessor).save(savedDiscordAccount.capture())
             }
             assertEquals(member, savedDiscordAccount.firstValue.member)
-            assertEquals(directMessageChannelId, savedDiscordAccount.firstValue.directMessageChannelId)
+            assertEquals(discordUser.id, savedDiscordAccount.firstValue.providerId)
             verify(memberAccessor, never()).save(any<Member>())
         }
 
@@ -220,7 +210,7 @@ class DiscordAuthServiceTest {
             val otherMember = mock<Member> {
                 on { id } doReturn 99L
             }
-            val otherMemberDiscordAccount = DiscordAccount.of(otherMember, discordUser.id, directMessageChannelId)
+            val otherMemberDiscordAccount = DiscordAccount.of(otherMember, discordUser.id)
             whenever(discordAccountAccessor.findDiscordAccount(discordUser.id)).thenReturn(otherMemberDiscordAccount)
 
             /** when */

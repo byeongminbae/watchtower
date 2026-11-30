@@ -107,7 +107,7 @@ class SessionAuthenticationTest {
         on { role } doReturn MemberRole.NORMAL
     }
     private val discordUser = DiscordUserResponseDto("provider-id", "member", "회원", null)
-    private val discordAccount = DiscordAccount.of(member, discordUser.id, "direct-message-channel-id")
+    private val discordAccount = DiscordAccount.of(member, discordUser.id)
 
     @BeforeEach
     fun setUp() {

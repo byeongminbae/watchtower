@@ -12,7 +12,8 @@ enum class SocialAccountError(
     DISCORD_DIRECT_MESSAGE_BLOCKED(
         "IDP_004",
         "Discord 개인정보 설정에서 서버 멤버의 다이렉트 메시지를 허용해야 알림을 받을 수 있습니다."
-    );
+    ),
+    DISCORD_ATTACHMENT_TOO_LARGE("IDP_005", "Discord 가 받을 수 있는 첨부 파일 크기를 넘었습니다.");
 
     override fun toString(): String {
         return "SocialAccountError(statusCode='$statusCode', message='$message')"

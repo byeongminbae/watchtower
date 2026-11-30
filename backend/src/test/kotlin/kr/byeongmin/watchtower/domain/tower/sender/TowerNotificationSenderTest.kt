@@ -36,8 +36,9 @@ class TowerNotificationSenderTest {
     }
 
     @Test
-    fun `변경 알림은 타워 주인에게 Discord 마크다운으로 감지 내용과 상세 화면 링크를 보내고 저장한 알림을 돌려줌`() {
+    fun `변경 알림은 타워 주인에게 Discord 마크다운으로 감지 내용과 상세 화면 링크를 보내고 달라진 영역 스크린샷을 첨부한 뒤 저장한 알림을 돌려줌`() {
         /** given */
+        val highlightedScreenshotObjectName = "towers/9/2026-11-22T03:00:00.000Z-highlighted.png"
         val notification = mock<Notification>()
         whenever(
             notificationService.enqueueNotification(
@@ -46,13 +47,13 @@ class TowerNotificationSenderTest {
                         "> \uD83D\uDC40 **대상 페이지** <https://example.com/jobs>\n" +
                         "> \uD83D\uDD59 **감지된 시각** <t:1795316400:f>\n" +
                         "> \u2728\uFE0F **AI 요약** [TODO]\n" +
-                        "> \uD83D\uDCF8 **비교 스크린샷** [TODO]\n" +
-                        "https://watchtower.example/watches/9"
+                        "https://watchtower.example/watches/9",
+                highlightedScreenshotObjectName
             )
         ).thenReturn(notification)
 
         /** when */
-        val result = towerNotificationSender.sendChangeDetected(tower)
+        val result = towerNotificationSender.sendChangeDetected(tower, highlightedScreenshotObjectName)
 
         /** then */
         assertSame(notification, result)

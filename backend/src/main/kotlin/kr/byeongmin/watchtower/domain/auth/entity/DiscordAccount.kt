@@ -11,23 +11,17 @@ import kr.byeongmin.watchtower.domain.member.entity.Member
 @Table(name = "discord_account")
 class DiscordAccount private constructor(
     member: Member,
-    providerId: String,
-    val directMessageChannelId: String
+    providerId: String
 ) : SocialAccount(member, providerId) {
-    override fun sendNotification(notifier: SocialAccountNotifier, content: String) {
-        notifier.send(this, content)
+    override fun sendNotification(notifier: SocialAccountNotifier, content: String, screenshot: ByteArray?) {
+        notifier.send(this, content, screenshot)
     }
 
     companion object {
-        fun of(
-            member: Member,
-            providerId: String,
-            directMessageChannelId: String
-        ): DiscordAccount {
+        fun of(member: Member, providerId: String): DiscordAccount {
             val discordAccount = DiscordAccount(
                 member = member,
-                providerId = providerId,
-                directMessageChannelId = directMessageChannelId
+                providerId = providerId
             )
             member.addSocialAccount(discordAccount)
 

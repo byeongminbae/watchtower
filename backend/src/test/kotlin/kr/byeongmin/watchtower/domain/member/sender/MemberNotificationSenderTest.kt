@@ -28,8 +28,8 @@ class MemberNotificationSenderTest {
     @Test
     fun `테스트 알림은 회원에 연결된 Discord 계정의 DM 으로 닉네임을 담아 바로 보냄`() {
         /** given */
-        val directMessageChannelId = "1573265772178968700"
-        val discordAccount = DiscordAccount.of(member, "80351110224678912", directMessageChannelId)
+        val discordUserId = "80351110224678912"
+        val discordAccount = DiscordAccount.of(member, discordUserId)
         whenever(discordAccountAccessor.getDiscordAccountOfMember(memberId)).thenReturn(discordAccount)
 
         /** when */
@@ -37,7 +37,7 @@ class MemberNotificationSenderTest {
 
         /** then */
         verify(discordClient).sendMessage(
-            directMessageChannelId,
+            discordUserId,
             "### 넬리 님! 테스트 알림이 잘 도착했어요\n지켜보는 페이지에 변화가 생기면 이렇게 알려드릴게요."
         )
     }

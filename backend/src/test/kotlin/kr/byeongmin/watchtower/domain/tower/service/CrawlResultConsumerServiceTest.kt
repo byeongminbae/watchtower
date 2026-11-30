@@ -250,7 +250,7 @@ class CrawlResultConsumerServiceTest {
         whenever(towerAccessor.findTower(7L)).thenReturn(tower)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
         doReturn(true).whenever(tower).detectsChange(any(), any())
-        whenever(towerNotificationSender.sendChangeDetected(tower)).thenReturn(notification)
+        whenever(towerNotificationSender.sendChangeDetected(tower, null)).thenReturn(notification)
 
         /** when */
         crawlResultConsumerService.applyCrawlResults()
@@ -281,7 +281,7 @@ class CrawlResultConsumerServiceTest {
     }
 
     @Test
-    fun `변화를 감지하면 직전 스크린샷과 달라진 영역을 표시한 스크린샷을 저장하고 새 버전에 연결함`() {
+    fun `변화를 감지하면 직전 스크린샷과 달라진 영역을 표시한 스크린샷을 저장하고 새 버전과 변경 알림에 연결함`() {
         /** given */
         val previousSnapshot = previousSnapshot(
             previousTextHash,
@@ -309,6 +309,7 @@ class CrawlResultConsumerServiceTest {
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertEquals(screenshotObjectName, savedSnapshot.firstValue.screenshotObjectName)
         assertEquals(highlightedScreenshotObjectName, savedSnapshot.firstValue.highlightedScreenshotObjectName)
+        verify(towerNotificationSender).sendChangeDetected(tower, highlightedScreenshotObjectName)
     }
 
     @Test
