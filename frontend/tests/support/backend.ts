@@ -171,8 +171,8 @@ const server = createServer(async (request, response) => {
     if (towerMatch[2] === "snapshots") {
       const hoursAgo = (hours: number) => new Date(Date.now() - (hours * 3_600_000)).toISOString();
       send(success([
-        { id: 1, detectedAt: hoursAgo(1), hasHighlightedScreenshot: true, aiDiffSummary: "신규 채용 공고", notifiedAt: timestamp },
-        { id: 2, detectedAt: hoursAgo(26), hasHighlightedScreenshot: false, aiDiffSummary: "마감된 공고 정리", notifiedAt: null }
+        { id: 1, detectedAt: hoursAgo(1), hasHighlightedScreenshot: true, hasDifferentText: true, hasDifferentImage: true, aiDiffSummary: "신규 채용 공고", notifiedAt: timestamp },
+        { id: 2, detectedAt: hoursAgo(26), hasHighlightedScreenshot: false, hasDifferentText: true, hasDifferentImage: false, aiDiffSummary: "마감된 공고 정리", notifiedAt: null }
       ])); return;
     }
     if (method === "DELETE") { state.towers = state.towers.filter(item => item.id !== id); send(success()); return; }

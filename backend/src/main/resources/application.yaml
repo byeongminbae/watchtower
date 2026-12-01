@@ -64,3 +64,9 @@ watchtower:
     namespace: ax7wkezrucld
   discord:
     guild-id: "1573265772178968628"
+  llm:
+    base-url: https://api.cloudflare.com/client/v4/accounts/${cloudflare-account-id}/ai/v1
+    api-key: ${cloudflare-workers-ai-api-token}
+    model: "@cf/google/gemma-4-26b-a4b-it"
+    timeout: 10s
+    max-retries: 1

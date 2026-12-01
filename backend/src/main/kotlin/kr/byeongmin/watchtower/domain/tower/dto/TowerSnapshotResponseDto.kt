@@ -10,6 +10,8 @@ data class TowerSnapshotResponseDto(
     val id: Long,
     val detectedAt: LocalDateTime,
     val hasHighlightedScreenshot: Boolean,
+    val hasDifferentText: Boolean,
+    val hasDifferentImage: Boolean,
     val aiDiffSummary: String?,
     val notifiedAt: LocalDateTime?
 ) {
@@ -19,6 +21,8 @@ data class TowerSnapshotResponseDto(
                 id = towerSnapshot.id.ifNullThrow(),
                 detectedAt = towerSnapshot.createdAt.ifNullThrow(),
                 hasHighlightedScreenshot = towerSnapshot.highlightedScreenshotObjectName.isNotNull(),
+                hasDifferentText = towerSnapshot.hasDifferentText,
+                hasDifferentImage = towerSnapshot.hasDifferentImage,
                 aiDiffSummary = towerSnapshot.aiDiffSummary,
                 notifiedAt = towerSnapshot.notifiedAt
             )

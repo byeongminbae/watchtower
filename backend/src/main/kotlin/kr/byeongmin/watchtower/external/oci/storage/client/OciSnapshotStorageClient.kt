@@ -32,7 +32,7 @@ class OciSnapshotStorageClient(
     }
 
     override fun getScreenshot(objectName: String): Screenshot {
-        return Screenshot.from(getObjectBytes(objectName))
+        return Screenshot.from(objectName, getObjectBytes(objectName))
     }
 
     override fun getScreenshotBytes(objectName: String): ByteArray {

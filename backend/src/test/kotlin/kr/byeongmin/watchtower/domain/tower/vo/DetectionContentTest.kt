@@ -27,10 +27,10 @@ class DetectionContentTest {
 
         /** when */
         val results = listOf(
-            previous.hasSameContent(content(detectionAreaSelector = ".stock", imageHash = "b".repeat(64))),
-            previous.hasSameContent(content(textHash = "c".repeat(64), detectionAreaSelector = ".stock", imageHash = "b".repeat(64))),
-            previous.hasSameContent(content(detectionAreaSelector = ".price", imageHash = "b".repeat(64))),
-            previous.hasSameContent(content(detectionAreaSelector = ".stock", imageHash = null))
+            previous == content(detectionAreaSelector = ".stock", imageHash = "b".repeat(64)),
+            previous == content(textHash = "c".repeat(64), detectionAreaSelector = ".stock", imageHash = "b".repeat(64)),
+            previous == content(detectionAreaSelector = ".price", imageHash = "b".repeat(64)),
+            previous == content(detectionAreaSelector = ".stock", imageHash = null)
         )
 
         /** then */

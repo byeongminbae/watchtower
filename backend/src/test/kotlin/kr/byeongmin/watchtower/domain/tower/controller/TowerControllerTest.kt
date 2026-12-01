@@ -329,6 +329,8 @@ class TowerControllerTest {
                         id = 41L,
                         detectedAt = LocalDateTime.of(2026, 10, 20, 12, 30, 1),
                         hasHighlightedScreenshot = true,
+                        hasDifferentText = true,
+                        hasDifferentImage = true,
                         aiDiffSummary = "상품이 재입고됨",
                         notifiedAt = LocalDateTime.of(2026, 10, 20, 12, 35, 6)
                     )
@@ -345,6 +347,8 @@ class TowerControllerTest {
             .andExpect(jsonPath("$.data[0].id").value(41))
             .andExpect(jsonPath("$.data[0].detectedAt").value("2026-10-20T12:30:01"))
             .andExpect(jsonPath("$.data[0].hasHighlightedScreenshot").value(true))
+            .andExpect(jsonPath("$.data[0].hasDifferentText").value(true))
+            .andExpect(jsonPath("$.data[0].hasDifferentImage").value(true))
             .andExpect(jsonPath("$.data[0].aiDiffSummary").value("상품이 재입고됨"))
             .andExpect(jsonPath("$.data[0].notifiedAt").value("2026-10-20T12:35:06"))
 

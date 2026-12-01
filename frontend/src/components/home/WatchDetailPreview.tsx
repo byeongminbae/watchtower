@@ -57,6 +57,8 @@ function previewSnapshotOf(id: number, detectedTime: number): WatchSnapshot {
         id,
         detectedAt: new Date(detectedTime).toISOString(),
         hasHighlightedScreenshot: false,
+        hasDifferentText: true,
+        hasDifferentImage: (id % 4) === 0,
         aiDiffSummary: AI_SUMMARIES[id % AI_SUMMARIES.length],
         notifiedAt: (id % 3) === 0 ? null : new Date(detectedTime).toISOString()
     };

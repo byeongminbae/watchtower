@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState } from "react";
 import Image from "next/image";
-import { Bell, BellRing, History, ScanSearch, Sparkles } from "lucide-react";
+import { Bell, BellRing, History, ImageIcon, ScanSearch, Sparkles } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,8 +80,8 @@ function slotLabelOf(slotStart: number, hoursPerSlot: number, now: number): stri
 
 function snapshotsBySlotStartOf(snapshots: readonly WatchSnapshot[], hoursPerSlot: number): Map<number, WatchSnapshot[]> {
   const snapshotsBySlotStart = new Map<number, WatchSnapshot[]>();
-  const oldestFirstSnapshots = [...snapshots].sort((left, right) => detectedTimeOf(left) - detectedTimeOf(right));
-  for (const snapshot of oldestFirstSnapshots) {
+  const newestFirstSnapshots = [...snapshots].sort((left, right) => detectedTimeOf(right) - detectedTimeOf(left));
+  for (const snapshot of newestFirstSnapshots) {
     const slotStart = slotStartOf(detectedTimeOf(snapshot), hoursPerSlot);
     snapshotsBySlotStart.set(slotStart, [...(snapshotsBySlotStart.get(slotStart) ?? []), snapshot]);
   }
@@ -167,6 +167,10 @@ function NotificationMark() {
   </span>;
 }
 
+function missingAiSummaryReasonOf(snapshot: WatchSnapshot): string {
+  return snapshot.hasDifferentText ? "AI 요약을 만들지 못했어요." : "텍스트가 바뀌지 않아 요약하지 않았어요.";
+}
+
 function TimelineDot() {
   return <span aria-hidden="true" className="flex size-6 items-center justify-center"><span className="size-2 rounded-full bg-muted-foreground/40" /></span>;
 }
@@ -189,10 +193,11 @@ function SnapshotTimelineEntry({ watchId, snapshot, onSelect }: {
       onClick={() => onSelect(snapshot)}
       className="mb-3 flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md px-2 py-1 text-left outline-none group-last:mb-0 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
     >
+      {snapshot.hasDifferentImage && <ImageIcon role="img" aria-label="이미지가 바뀌었어요" className="mt-1 size-4 shrink-0 text-muted-foreground" />}
       <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-6">
         {snapshot.aiDiffSummary
           ? <><Sparkles aria-hidden="true" className="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" />{snapshot.aiDiffSummary}</>
-          : <span className="text-muted-foreground">AI 요약이 없어요.</span>}
+          : <span className="text-muted-foreground">{missingAiSummaryReasonOf(snapshot)}</span>}
       </span>
       {snapshot.hasHighlightedScreenshot && <Image
         src={watchApi.highlightedScreenshotUrlOf(watchId, snapshot.id)}
@@ -261,7 +266,7 @@ function SnapshotDetails({ snapshot }: { readonly snapshot: WatchSnapshot }) {
     <Alert>
       <Sparkles />
       <AlertTitle>AI 요약</AlertTitle>
-      <AlertDescription className="wrap-anywhere">{snapshot.aiDiffSummary || "AI 요약이 없어요."}</AlertDescription>
+      <AlertDescription className="wrap-anywhere">{snapshot.aiDiffSummary || missingAiSummaryReasonOf(snapshot)}</AlertDescription>
     </Alert>
   </div>;
 }
