@@ -44,8 +44,8 @@ class AuthControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.memberId").value(principal.memberId))
-            .andExpect(jsonPath("$.data.role").value(principal.role))
+            .andExpect(jsonPath("$.memberId").value(principal.memberId))
+            .andExpect(jsonPath("$.role").value(principal.role))
     }
 
     @Test
@@ -59,7 +59,7 @@ class AuthControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.token").value(csrfToken.token))
-            .andExpect(jsonPath("$.data.headerName").value(csrfToken.headerName))
+            .andExpect(jsonPath("$.token").value(csrfToken.token))
+            .andExpect(jsonPath("$.headerName").value(csrfToken.headerName))
     }
 }

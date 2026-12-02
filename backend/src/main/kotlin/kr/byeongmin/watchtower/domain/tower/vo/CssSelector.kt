@@ -1,13 +1,13 @@
 package kr.byeongmin.watchtower.domain.tower.vo
 
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 
 data class CssSelector(val value: String) {
     init {
         if (value.isBlank() || value.length > TowerPolicy.MAX_DETECTION_AREA_SELECTOR_LENGTH) {
-            throw BusinessException(CommonError.INVALID_INPUT_VALUE)
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "감시 영역을 다시 선택해 주세요.")
         }
     }
 }

@@ -1,7 +1,5 @@
 package kr.byeongmin.watchtower.domain.tower.vo
 
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import java.awt.Color
 import java.awt.Graphics2D
@@ -10,7 +8,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 class ScreenshotTest {
     private fun screenshot(
@@ -142,12 +140,12 @@ class ScreenshotTest {
     @Test
     fun `이미지가 아닌 값으로는 스크린샷을 만들 수 없음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val result = runCatching {
             Screenshot.from("towers/7/2026-11-03T01:00:01.000Z.png", "이미지 아님".toByteArray())
         }
 
         /** then */
-        assertEquals(CommonError.INTERNAL_SERVER_ERROR, exception.error)
+        assertIs<IllegalStateException>(result.exceptionOrNull())
     }
 
     @Test

@@ -2,10 +2,10 @@ package kr.byeongmin.watchtower.domain.tower.vo
 
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonValue
-import kr.byeongmin.watchtower.domain.tower.error.TowerError
 import kr.byeongmin.watchtower.external.dns.DnsResolver
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
+import kr.byeongmin.watchtower.global.utils.isNull
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.net.URI
 
 /**
@@ -37,7 +37,7 @@ private constructor(
     // 애초에 앱단위에서 검증하더라도 원자적이지 않아서 검증 <-> 요청 사이에 DNS rebinding 이 성공할 수도 있음.
     fun validateIsExternalIp(dnsResolver: DnsResolver) {
         if (!isExternalAddress(dnsResolver)) {
-            throw BusinessException(TowerError.URL_NOT_ALLOWED)
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "내부망처럼 허용되지 않는 주소는 등록할 수 없어요.")
         }
     }
 
@@ -76,10 +76,9 @@ private constructor(
             val trimmedUrl = url.trim()
 
             val url = runCatching { URI(trimmedUrl) }.getOrNull()
-                ?: throw BusinessException(CommonError.INVALID_INPUT_VALUE)
 
-            if (!validateIsHttpScheme(url) || url.host.isNullOrBlank()) {
-                throw BusinessException(CommonError.INVALID_INPUT_VALUE)
+            if (url.isNull() || !validateIsHttpScheme(url) || url.host.isNullOrBlank()) {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "http:// 또는 https:// 로 시작하는 주소를 입력해 주세요.")
             }
 
             return TowerUrl(trimmedUrl)

@@ -1,12 +1,12 @@
 package kr.byeongmin.watchtower.domain.tower.dto
 
 import com.fasterxml.jackson.annotation.JsonFormat
+import kr.byeongmin.watchtower.global.entity.persistedId
 import java.time.Duration
 import java.time.LocalDateTime
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
 
 data class TowerResponseDto(
     val id: Long,
@@ -29,7 +29,7 @@ data class TowerResponseDto(
     companion object {
         fun from(tower: Tower, latestAiSummary: String?): TowerResponseDto {
             return TowerResponseDto(
-                id = tower.id.ifNullThrow(),
+                id = tower.persistedId,
                 name = tower.name,
                 url = tower.url,
                 fetchInterval = tower.fetchInterval,

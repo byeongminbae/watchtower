@@ -7,7 +7,7 @@ import kr.byeongmin.watchtower.domain.tower.client.CrawlQueueClient
 import kr.byeongmin.watchtower.domain.tower.dto.CrawlRequestMessageDto
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.global.config.TimeProvider
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.entity.persistedId
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
@@ -29,7 +29,7 @@ class CrawlRequestProducerService(
         val now = timeProvider.now()
         do {
             /** 묶음마다 트랜잭션을 나눠서, 큐에 넣지 못하면 그 묶음의 상태 변경만 되돌림 */
-            val scheduledTowerCount = transactionTemplate.execute { requestScheduledCrawlBatch(now) }.ifNullThrow()
+            val scheduledTowerCount = transactionTemplate.execute { requestScheduledCrawlBatch(now) }
         } while (scheduledTowerCount == CrawlQueueClient.MAX_BATCH_SIZE)
     }
 
@@ -47,7 +47,7 @@ class CrawlRequestProducerService(
             return
         }
 
-        val latestSnapshots = towerSnapshotAccessor.findLatestSnapshots(towers.map { it.id.ifNullThrow() })
+        val latestSnapshots = towerSnapshotAccessor.findLatestSnapshots(towers.map { it.persistedId })
         crawlQueueClient.sendCrawlRequests(
             towers.map {
                 CrawlRequestMessageDto.from(

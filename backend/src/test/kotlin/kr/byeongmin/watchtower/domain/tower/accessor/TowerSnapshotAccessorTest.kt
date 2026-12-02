@@ -4,13 +4,13 @@ import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.repository.TowerSnapshotQuerydslRepository
 import kr.byeongmin.watchtower.domain.tower.repository.TowerSnapshotRepository
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -76,12 +76,12 @@ class TowerSnapshotAccessorTest {
         whenever(towerSnapshotRepository.findByIdAndTowerAndDeletedAtIsNull(11L, tower)).thenReturn(null)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerSnapshotAccessor.getSnapshot(tower, 11L)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 
     private fun snapshotOf(towerId: Long): TowerSnapshot {

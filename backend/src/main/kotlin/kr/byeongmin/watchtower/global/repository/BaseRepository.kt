@@ -1,8 +1,7 @@
 package kr.byeongmin.watchtower.global.repository
 
 import kr.byeongmin.watchtower.global.entity.Base
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
+import kr.byeongmin.watchtower.global.utils.getOrThrowNotFound
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.NoRepositoryBean
@@ -16,7 +15,7 @@ interface BaseRepository<T : Base, ID : Any> : JpaRepository<T, ID> {
     fun find(@Param("id") id: ID): T?
 
     fun get(id: ID): T {
-        return find(id) ?: throw BusinessException(CommonError.RESOURCE_NOT_FOUND)
+        return find(id).getOrThrowNotFound("요청한 정보를 찾을 수 없어요.")
     }
 
     fun findAny(id: ID): T? {
@@ -24,6 +23,6 @@ interface BaseRepository<T : Base, ID : Any> : JpaRepository<T, ID> {
     }
 
     fun getAny(id: ID): T {
-        return findAny(id) ?: throw BusinessException(CommonError.RESOURCE_NOT_FOUND)
+        return findAny(id).getOrThrowNotFound("요청한 정보를 찾을 수 없어요.")
     }
 }

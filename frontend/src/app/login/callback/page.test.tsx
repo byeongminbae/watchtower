@@ -27,11 +27,7 @@ function visit(query: string): void {
   history.replaceState(null, "", `/login/callback${query}`);
 }
 
-const validSession = {
-  isSuccess: true,
-  data: { memberId: 7, role: "NORMAL" },
-  timestamp: "2026-07-29T10:00:00",
-};
+const validSession = { memberId: 7, role: "NORMAL" };
 
 describe("OAuthCallbackPage", () => {
   beforeEach(() => {
@@ -63,7 +59,7 @@ describe("OAuthCallbackPage", () => {
     // Then
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/watches?tab=mine"));
     expect(mocks.getSession).toHaveBeenCalledOnce();
-    expect(mocks.acceptSession).toHaveBeenCalledWith(validSession.data);
+    expect(mocks.acceptSession).toHaveBeenCalledWith(validSession);
     expect(consumeOAuthTransaction()).toBeNull();
   });
 
@@ -98,10 +94,10 @@ describe("OAuthCallbackPage", () => {
   it.each([
     ["access_denied", "Discord 로그인을 취소했거나 거부했어요."],
     ["authorization_request_not_found", "로그인 요청이 유효하지 않거나 만료됐어요."],
-    ["AUT_006", "탈퇴한 계정이에요."],
-    ["AUT_007", "이용이 정지된 계정이에요."],
-    ["IDP_002", "다른 회원에 연결된 Discord 계정이에요."],
-    ["IDP_003", "이미 Discord 계정이 연결되어 있어요."],
+    ["ALREADY_DELETED_ACCOUNT", "탈퇴한 계정이에요."],
+    ["BANNED_ACCOUNT", "이용이 정지된 계정이에요."],
+    ["LINKED_TO_OTHER_MEMBER", "다른 회원에 연결된 Discord 계정이에요."],
+    ["PROVIDER_ALREADY_LINKED", "이미 Discord 계정이 연결되어 있어요."],
     ["server_error", "로그인을 완료할 수 없어요. 다시 시도해 주세요."],
   ])(
     "Given login error %s, when mounted, then shows its message without loading the session",
@@ -124,8 +120,8 @@ describe("OAuthCallbackPage", () => {
   );
 
   it.each([
-    ["unauthenticated session", new ApiError("session-secret", 401, "AUT_001")],
-    ["network failure", new ApiError("network-secret", 0, "NETWORK_ERROR")],
+    ["unauthenticated session", new ApiError("session-secret", 401)],
+    ["network failure", new ApiError("network-secret", 0)],
   ])(
     "Given a %s, when the session is loaded, then shows a fixed retry state without navigating",
     async (_scenario, failure) => {

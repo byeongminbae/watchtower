@@ -35,12 +35,12 @@ class StatsServiceTest {
         val response = statsService.getTowerStats()
 
         /** then */
-        assertEquals(15L, response.data.totalCount)
-        assertEquals(5L, response.data.readyCount)
-        assertEquals(4L, response.data.errorCount)
-        assertEquals(2L, response.data.runningCount)
-        assertEquals(3L, response.data.pausedCount)
-        assertEquals(1L, response.data.suspendedCount)
+        assertEquals(15L, response.totalCount)
+        assertEquals(5L, response.readyCount)
+        assertEquals(4L, response.errorCount)
+        assertEquals(2L, response.runningCount)
+        assertEquals(3L, response.pausedCount)
+        assertEquals(1L, response.suspendedCount)
     }
 
     @Test
@@ -55,10 +55,10 @@ class StatsServiceTest {
         val response = statsService.getMemberStats()
 
         /** then */
-        assertEquals(10L, response.data.totalCount)
-        assertEquals(8L, response.data.activeCount)
-        assertEquals(2L, response.data.bannedCount)
-        assertEquals(4L, response.data.deletedCount)
+        assertEquals(10L, response.totalCount)
+        assertEquals(8L, response.activeCount)
+        assertEquals(2L, response.bannedCount)
+        assertEquals(4L, response.deletedCount)
     }
 
     @Test
@@ -74,9 +74,9 @@ class StatsServiceTest {
         val response = statsService.getAuthStats()
 
         /** then */
-        assertEquals(3L, response.data.signUps.last7Days)
-        assertEquals(12L, response.data.signUps.last30Days)
-        assertEquals(7L, response.data.signIns.last7Days)
-        assertEquals(14L, response.data.signIns.last30Days)
+        assertEquals(3L, response.signUps.last7Days)
+        assertEquals(12L, response.signUps.last30Days)
+        assertEquals(7L, response.signIns.last7Days)
+        assertEquals(14L, response.signIns.last30Days)
     }
 }

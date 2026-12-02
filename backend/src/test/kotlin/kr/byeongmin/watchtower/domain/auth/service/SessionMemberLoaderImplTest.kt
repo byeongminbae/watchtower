@@ -3,14 +3,14 @@ package kr.byeongmin.watchtower.domain.auth.service
 import kr.byeongmin.watchtower.domain.member.accessor.MemberAccessor
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.member.enums.MemberRole
-import kr.byeongmin.watchtower.global.error.AuthError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import org.springframework.security.authentication.LockedException
+import org.springframework.security.core.userdetails.UsernameNotFoundException
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 class SessionMemberLoaderImplTest {
     private val memberAccessor = mock<MemberAccessor>()
@@ -29,12 +29,12 @@ class SessionMemberLoaderImplTest {
         whenever(memberAccessor.findMember(21L)).thenReturn(null)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val result = runCatching {
             sessionMemberLoader.getMemberPrinciple(21L)
         }
 
         /** then */
-        assertEquals(AuthError.ACCOUNT_NOT_FOUND, exception.error)
+        assertIs<UsernameNotFoundException>(result.exceptionOrNull())
     }
 
     @Test
@@ -44,12 +44,12 @@ class SessionMemberLoaderImplTest {
         whenever(memberAccessor.findMember(21L)).thenReturn(member)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val result = runCatching {
             sessionMemberLoader.getMemberPrinciple(21L)
         }
 
         /** then */
-        assertEquals(AuthError.BANNED_ACCOUNT, exception.error)
+        assertIs<LockedException>(result.exceptionOrNull())
     }
 
     @Test

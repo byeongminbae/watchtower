@@ -36,7 +36,7 @@ class HotTowerServiceTest {
                 HotTowerResponseDto(domain = "a.com", url = "https://a.com", detectionCount = 12),
                 HotTowerResponseDto(domain = "b.com", url = "http://b.com:8080", detectionCount = 7)
             ),
-            result.data
+            result
         )
     }
 
@@ -49,7 +49,7 @@ class HotTowerServiceTest {
         val result = hotTowerService.getTrendingTowers()
 
         /** then */
-        assertTrue(result.data.isEmpty())
+        assertTrue(result.isEmpty())
     }
 
     @Test

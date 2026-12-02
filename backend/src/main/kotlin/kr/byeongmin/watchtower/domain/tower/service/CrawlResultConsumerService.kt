@@ -20,7 +20,7 @@ import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.utils.forceNotNull
 import kr.byeongmin.watchtower.global.utils.isNull
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.scheduling.annotation.Scheduled
@@ -70,7 +70,7 @@ class CrawlResultConsumerService(
                     return@executeWithoutResult
                 }
 
-                val pageContent = crawlResult.pageContent.ifNullThrow()
+                val pageContent = crawlResult.pageContent.forceNotNull()
                 val textObjectName = pageContent.textObjectName ?: return@executeWithoutResult
                 val previousSnapshot = towerSnapshotAccessor.findLatestSnapshot(crawlResult.towerId)
                 if (previousSnapshot.isNull()) {

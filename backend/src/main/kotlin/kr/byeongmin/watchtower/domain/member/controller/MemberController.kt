@@ -9,8 +9,6 @@ import kr.byeongmin.watchtower.domain.tower.dto.TowerResponseDto
 import kr.byeongmin.watchtower.global.pagination.CursorPaginationRequestDto
 import kr.byeongmin.watchtower.global.pagination.CursorPaginationResponseDto
 import kr.byeongmin.watchtower.global.pagination.BaseSortField
-import kr.byeongmin.watchtower.global.dto.SuccessDataResponse
-import kr.byeongmin.watchtower.global.dto.SuccessResponse
 import kr.byeongmin.watchtower.global.security.OwnerOnly
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.web.bind.annotation.*
@@ -25,7 +23,7 @@ class MemberController(
     @OwnerOnly
     fun getMember(
         @PathVariable memberId: Long
-    ): SuccessDataResponse<MemberResponseDto> {
+    ): MemberResponseDto {
         return memberService.getMember(memberId)
     }
 
@@ -36,7 +34,7 @@ class MemberController(
         @PathVariable memberId: Long,
         @Valid @ParameterObject pagination: CursorPaginationRequestDto,
         @RequestParam(defaultValue = "ID") sortField: BaseSortField
-    ): SuccessDataResponse<CursorPaginationResponseDto<TowerResponseDto>> {
+    ): CursorPaginationResponseDto<TowerResponseDto> {
         return memberService.getMemberTowers(
             memberId = memberId,
             cursorPaginationRequestDto = pagination,
@@ -50,7 +48,7 @@ class MemberController(
     fun updateMember(
         @PathVariable memberId: Long,
         @RequestBody memberUpdateRequestDto: MemberUpdateRequestDto
-    ): SuccessDataResponse<MemberResponseDto> {
+    ): MemberResponseDto {
         return memberService.updateMember(
             memberId = memberId,
             memberUpdateRequestDto = memberUpdateRequestDto
@@ -62,8 +60,8 @@ class MemberController(
     @OwnerOnly
     fun sendTestNotification(
         @PathVariable memberId: Long
-    ): SuccessResponse {
-        return memberService.sendTestNotification(memberId)
+    ) {
+        memberService.sendTestNotification(memberId)
     }
 
     @Operation(summary = "회원 탈퇴 (회원과 소유 리소스 논리 삭제)")
@@ -71,7 +69,7 @@ class MemberController(
     @OwnerOnly
     fun deleteMember(
         @PathVariable memberId: Long
-    ): SuccessResponse {
-        return memberService.deleteMember(memberId)
+    ) {
+        memberService.deleteMember(memberId)
     }
 }

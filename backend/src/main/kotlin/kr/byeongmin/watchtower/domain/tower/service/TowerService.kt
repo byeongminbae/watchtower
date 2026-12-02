@@ -15,13 +15,12 @@ import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.external.dns.DnsResolver
 import kr.byeongmin.watchtower.external.google.GoogleFaviconClient
-import kr.byeongmin.watchtower.global.dto.SuccessDataResponse
-import kr.byeongmin.watchtower.global.dto.SuccessResponse
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.entity.persistedId
+import kr.byeongmin.watchtower.global.utils.getOrThrowNotFound
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.server.ResponseStatusException
 
 /**
  * 특정 사이트 공격이 될수도 있으니 요청은 스케줄러에게 맡기고 유저는 스케줄러에 만족하도록 상태만 바꿔주도록 설계해야함
@@ -44,7 +43,7 @@ class TowerService(
      *  정책을 세워야함
      */
     @Transactional
-    fun createTower(memberId: Long, towerCreateRequestDto: TowerCreateRequestDto): SuccessResponse {
+    fun createTower(memberId: Long, towerCreateRequestDto: TowerCreateRequestDto) {
         /** 외부 크롤러는 이 검사에 절대 의지하지 말고 매번 요청마다 검사->요청 단계를 밟아야함 */
         validateIsExternalIp(towerCreateRequestDto.url)
 
@@ -69,12 +68,10 @@ class TowerService(
 
         // 첫 크롤링 요청을 큐에 넣지 못하면 예외로 트랜잭션을 롤백해 타워 등록도 취소함
         sendCrawlRequest(savedTower, member)
-
-        return SuccessResponse()
     }
 
     private fun sendCrawlRequest(tower: Tower, triggeredBy: Member) {
-        val producer = crawlRequestProducerService ?: throw BusinessException(CommonError.EXTERNAL_API_ERROR)
+        val producer = crawlRequestProducerService ?: throw IllegalStateException("크롤링 큐를 끈 환경에서는 크롤링을 요청할 수 없음")
         producer.requestCrawls(listOf(tower), triggeredBy)
     }
 
@@ -85,15 +82,15 @@ class TowerService(
     private fun checkIsTowerQuotaExceeded(memberId: Long, member: Member) {
         val creatorTowerCount = towerAccessor.countOwnedTowers(memberId)
         if (!member.isTowerAddable(creatorTowerCount)) {
-            throw BusinessException(CommonError.RESOURCE_QUOTA_EXCEEDED)
+            throw ResponseStatusException(HttpStatus.CONFLICT, "등록할 수 있는 타워 수를 넘었어요.")
         }
     }
 
     @Transactional(readOnly = true)
-    fun getTower(memberId: Long, towerId: Long): SuccessDataResponse<TowerResponseDto> {
+    fun getTower(memberId: Long, towerId: Long): TowerResponseDto {
         val existTower = towerAccessor.getOwnedTower(towerId = towerId, memberId = memberId)
 
-        return SuccessDataResponse(toTowerResponse(existTower))
+        return toTowerResponse(existTower)
     }
 
     @Transactional
@@ -101,7 +98,7 @@ class TowerService(
         memberId: Long,
         towerId: Long,
         towerUpdateRequestDto: TowerUpdateRequestDto
-    ): SuccessDataResponse<TowerResponseDto> {
+    ): TowerResponseDto {
         val existTower = towerAccessor.getOwnedTowerForUpdate(towerId = towerId, memberId = memberId)
 
         existTower.throwIfNotMemberChangeable()
@@ -114,62 +111,61 @@ class TowerService(
         existTower.changeDetectionAreaSelector(towerUpdateRequestDto.detectionAreaSelector?.let { CssSelector(it) })
         existTower.throwIfNothingToDetect()
 
-        return SuccessDataResponse(toTowerResponse(existTower))
+        return toTowerResponse(existTower)
     }
 
     private fun toTowerResponse(tower: Tower): TowerResponseDto {
-        val latestAiSummary = towerSnapshotAccessor.findLatestChangeAiSummary(tower.id.ifNullThrow())
+        val latestAiSummary = towerSnapshotAccessor.findLatestChangeAiSummary(tower.persistedId)
         return TowerResponseDto.from(tower, latestAiSummary)
     }
 
     @Transactional
-    fun deleteTower(memberId: Long, towerId: Long): SuccessResponse {
+    fun deleteTower(memberId: Long, towerId: Long) {
         val existTower = towerAccessor.getOwnedTower(towerId = towerId, memberId = memberId)
         existTower.delete()
         // TODO: S3 객체 삭제 필요
-        return SuccessResponse()
     }
 
     /** 같은 타워를 동시에 재시도해 크롤링 요청이 두 번 들어가지 않도록 락을 검. 큐에 넣지 못하면 롤백되어 실패 상태로 남음 */
     @Transactional
-    fun retryCrawl(memberId: Long, towerId: Long): SuccessDataResponse<TowerResponseDto> {
+    fun retryCrawl(memberId: Long, towerId: Long): TowerResponseDto {
         val existTower = towerAccessor.getOwnedTowerForUpdate(towerId = towerId, memberId = memberId)
 
         existTower.markCrawlRetryRequested()
         sendCrawlRequest(existTower, existTower.createdBy)
 
-        return SuccessDataResponse(toTowerResponse(existTower))
+        return toTowerResponse(existTower)
     }
 
     @Transactional
-    fun pauseTower(memberId: Long, towerId: Long): SuccessDataResponse<TowerResponseDto> {
+    fun pauseTower(memberId: Long, towerId: Long): TowerResponseDto {
         val existTower = towerAccessor.getOwnedTowerForUpdate(towerId = towerId, memberId = memberId)
 
         existTower.pause()
 
-        return SuccessDataResponse(toTowerResponse(existTower))
+        return toTowerResponse(existTower)
     }
 
     @Transactional
-    fun resumeTower(memberId: Long, towerId: Long): SuccessDataResponse<TowerResponseDto> {
+    fun resumeTower(memberId: Long, towerId: Long): TowerResponseDto {
         val existTower = towerAccessor.getOwnedTowerForUpdate(towerId = towerId, memberId = memberId)
 
         existTower.resume()
 
-        return SuccessDataResponse(toTowerResponse(existTower))
+        return toTowerResponse(existTower)
     }
 
     @Transactional(readOnly = true)
     fun getDetectionConditions(
         memberId: Long,
         towerId: Long
-    ): SuccessDataResponse<List<DetectionConditionResponseDto>> {
+    ): List<DetectionConditionResponseDto> {
         val existCondition = detectionConditionAccessor.getOwnedDetectionConditions(
             towerId = towerId,
             memberId = memberId
         )
 
-        return SuccessDataResponse(existCondition.map { DetectionConditionResponseDto.from(it) })
+        return existCondition.map { DetectionConditionResponseDto.from(it) }
     }
 
     @Transactional
@@ -177,14 +173,12 @@ class TowerService(
         memberId: Long,
         towerId: Long,
         detectionConditionCreateRequestDto: DetectionConditionCreateRequestDto
-    ): SuccessResponse {
+    ) {
         val existTower = towerAccessor.getOwnedTowerForUpdate(towerId = towerId, memberId = memberId)
 
         val condition = detectionConditionCreateRequestDto.to(existTower)
         existTower.throwIfConditionQuotaExceeded()
         detectionConditionAccessor.save(condition)
-
-        return SuccessResponse()
     }
 
     @Transactional
@@ -193,7 +187,7 @@ class TowerService(
         towerId: Long,
         conditionId: Long,
         detectionConditionUpdateRequestDto: DetectionConditionUpdateRequestDto
-    ): SuccessDataResponse<DetectionConditionResponseDto> {
+    ): DetectionConditionResponseDto {
         val condition = detectionConditionAccessor.getOwnedDetectionCondition(
             conditionId = conditionId,
             towerId = towerId,
@@ -207,14 +201,14 @@ class TowerService(
                 condition.satisfiedWhen = detectionConditionUpdateRequestDto.satisfiedWhen
             }
 
-            else -> throw BusinessException(CommonError.RESOURCE_NOT_FOUND)
+            else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "등록된 감지 조건과 종류가 달라요.")
         }
 
-        return SuccessDataResponse(DetectionConditionResponseDto.from(condition))
+        return DetectionConditionResponseDto.from(condition)
     }
 
     @Transactional
-    fun deleteDetectionCondition(memberId: Long, towerId: Long, conditionId: Long): SuccessResponse {
+    fun deleteDetectionCondition(memberId: Long, towerId: Long, conditionId: Long) {
         val condition = detectionConditionAccessor.getOwnedDetectionCondition(
             conditionId = conditionId,
             towerId = towerId,
@@ -223,16 +217,14 @@ class TowerService(
 
         condition.delete()
         towerAccessor.getOwnedTower(towerId = towerId, memberId = memberId).throwIfNothingToDetect()
-
-        return SuccessResponse()
     }
 
     @Transactional(readOnly = true)
-    fun getTowerChangedSnapshots(memberId: Long, towerId: Long): SuccessDataResponse<List<TowerSnapshotResponseDto>> {
+    fun getTowerChangedSnapshots(memberId: Long, towerId: Long): List<TowerSnapshotResponseDto> {
         val tower = towerAccessor.getOwnedTower(towerId, memberId)
         val snapshots = towerSnapshotAccessor.findChangedSnapshots(tower)
 
-        return SuccessDataResponse(snapshots.map { TowerSnapshotResponseDto.from(it) })
+        return snapshots.map { TowerSnapshotResponseDto.from(it) }
     }
 
     @Transactional(readOnly = true)
@@ -240,9 +232,10 @@ class TowerService(
         val tower = towerAccessor.getOwnedTower(towerId, memberId)
         val snapshot = towerSnapshotAccessor.getSnapshot(tower, snapshotId)
         val objectName = snapshot.highlightedScreenshotObjectName
-            ?: throw BusinessException(CommonError.RESOURCE_NOT_FOUND)
+            .getOrThrowNotFound("변화를 표시한 스크린샷이 없어요.")
 
-        val storageClient = snapshotStorageClient ?: throw BusinessException(CommonError.EXTERNAL_API_ERROR)
+        val storageClient = snapshotStorageClient
+            ?: throw IllegalStateException("스냅샷 저장소를 끈 환경에서는 스크린샷을 조회할 수 없음")
         return storageClient.getScreenshotBytes(objectName)
     }
 }

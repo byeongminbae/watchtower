@@ -13,8 +13,6 @@ import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
 import kr.byeongmin.watchtower.domain.tower.vo.LatestChangeAiSummary
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.config.TimeProvider
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import kr.byeongmin.watchtower.global.pagination.BaseSortField
 import kr.byeongmin.watchtower.global.pagination.OffsetPaginationRequestDto
 import org.junit.jupiter.api.Test
@@ -25,6 +23,8 @@ import org.mockito.kotlin.whenever
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.time.Duration
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
@@ -83,7 +83,7 @@ class AdminServiceTest {
         )
 
         /** then */
-        assertEquals(TowerStatus.SUSPENDED, response.data.status)
+        assertEquals(TowerStatus.SUSPENDED, response.status)
         assertEquals(TowerStatus.SUSPENDED, tower.status)
     }
 
@@ -91,10 +91,10 @@ class AdminServiceTest {
     fun `관리자도 존재하지 않는 타워의 상태는 변경할 수 없음`() {
         /** given */
         whenever(towerAccessor.getTower(towerId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             adminService.updateTowerStatus(
                 towerId,
                 towerStatusUpdateRequestDto = TowerStatusUpdateRequestDto(TowerStatus.SUSPENDED)
@@ -102,7 +102,7 @@ class AdminServiceTest {
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 
     @Test
@@ -127,11 +127,11 @@ class AdminServiceTest {
         )
 
         /** then */
-        assertEquals(1, response.data.data.size)
-        assertEquals(tower.id, response.data.data.first().id)
-        assertEquals(tower.name, response.data.data.first().name)
-        assertEquals(tower.url, response.data.data.first().url)
-        assertEquals("재입고됨", response.data.data.first().latestAiSummary)
+        assertEquals(1, response.data.size)
+        assertEquals(tower.id, response.data.first().id)
+        assertEquals(tower.name, response.data.first().name)
+        assertEquals(tower.url, response.data.first().url)
+        assertEquals("재입고됨", response.data.first().latestAiSummary)
     }
 
     @Test
@@ -154,7 +154,7 @@ class AdminServiceTest {
         )
 
         /** then */
-        assertTrue(response.data.data.isEmpty())
+        assertTrue(response.data.isEmpty())
     }
 
     @Test
@@ -177,10 +177,10 @@ class AdminServiceTest {
         )
 
         /** then */
-        assertEquals(1, response.data.data.size)
-        assertEquals(memberId, response.data.data.first().id)
-        assertEquals(MemberRole.NORMAL, response.data.data.first().role)
-        assertNull(response.data.data.first().bannedAt)
+        assertEquals(1, response.data.size)
+        assertEquals(memberId, response.data.first().id)
+        assertEquals(MemberRole.NORMAL, response.data.first().role)
+        assertNull(response.data.first().bannedAt)
     }
 
     @Test
@@ -192,7 +192,7 @@ class AdminServiceTest {
         val response = adminService.updateMemberRole(memberId, MemberRoleUpdateRequestDto(MemberRole.ADMIN))
 
         /** then */
-        assertEquals(MemberRole.ADMIN, response.data.role)
+        assertEquals(MemberRole.ADMIN, response.role)
         assertEquals(MemberRole.ADMIN, member.role)
     }
 
@@ -200,15 +200,15 @@ class AdminServiceTest {
     fun `관리자도 존재하지 않는 회원의 권한은 변경할 수 없음`() {
         /** given */
         whenever(memberAccessor.getMember(memberId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             adminService.updateMemberRole(memberId, MemberRoleUpdateRequestDto(MemberRole.ADMIN))
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 
     @Test
@@ -225,8 +225,8 @@ class AdminServiceTest {
         )
 
         /** then */
-        assertEquals(now, response.data.bannedAt)
-        assertEquals(banReason, response.data.banReason)
+        assertEquals(now, response.bannedAt)
+        assertEquals(banReason, response.banReason)
         assertEquals(now, member.bannedAt)
         assertEquals(banReason, member.banReason)
     }
@@ -245,8 +245,8 @@ class AdminServiceTest {
         )
 
         /** then */
-        assertNull(response.data.bannedAt)
-        assertNull(response.data.banReason)
+        assertNull(response.bannedAt)
+        assertNull(response.banReason)
         assertNull(member.bannedAt)
         assertNull(member.banReason)
     }
@@ -255,10 +255,10 @@ class AdminServiceTest {
     fun `관리자도 존재하지 않는 회원을 정지할 수 없음`() {
         /** given */
         whenever(memberAccessor.getMember(memberId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             adminService.updateMemberStatus(
                 memberId,
                 MemberStatusUpdateRequestDto(banned = true, banReason = "반복적인 정책 위반")
@@ -266,6 +266,6 @@ class AdminServiceTest {
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 }

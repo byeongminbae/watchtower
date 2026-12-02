@@ -2,7 +2,6 @@ package kr.byeongmin.watchtower.domain.auth.service
 
 import kr.byeongmin.watchtower.domain.auth.accessor.DiscordAccountAccessor
 import kr.byeongmin.watchtower.domain.auth.entity.DiscordAccount
-import kr.byeongmin.watchtower.domain.auth.error.SocialAccountError
 import kr.byeongmin.watchtower.domain.member.accessor.MemberAccessor
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.member.enums.MemberRole
@@ -12,15 +11,15 @@ import kr.byeongmin.watchtower.domain.subscription.enums.PlanType
 import kr.byeongmin.watchtower.external.discord.client.DiscordClient
 import kr.byeongmin.watchtower.external.discord.dto.DiscordUserResponseDto
 import kr.byeongmin.watchtower.global.config.TimeProvider
-import kr.byeongmin.watchtower.global.error.AuthError
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
+import kr.byeongmin.watchtower.global.security.LoginErrorCode
 import kr.byeongmin.watchtower.global.security.MemberPrinciple
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.*
+import org.springframework.security.authentication.InternalAuthenticationServiceException
+import org.springframework.security.authentication.LockedException
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.oauth2.client.registration.ClientRegistration
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest
@@ -139,18 +138,19 @@ class DiscordAuthServiceTest {
         }
 
         @Test
-        fun `로그인할 수 없는 회원은 로그인 시각을 갱신하지 않고 오류 코드를 담은 OAuth 인증 오류로 거부함`() {
+        fun `로그인할 수 없는 회원은 로그인 시각을 갱신하지 않고 거부함`() {
             /** given */
             whenever(discordAccountAccessor.findDiscordAccount(discordUser.id)).thenReturn(discordAccount)
-            doThrow(BusinessException(AuthError.BANNED_ACCOUNT)).whenever(member).ensureSignInAllowed()
+            val rejection = LockedException("정지된 계정")
+            doThrow(rejection).whenever(member).ensureSignInAllowed()
 
             /** when */
-            val exception = assertFailsWith<OAuth2AuthenticationException> {
+            val exception = assertFailsWith<LockedException> {
                 discordAuthService.loadUser(userRequest)
             }
 
             /** then */
-            assertEquals(AuthError.BANNED_ACCOUNT.statusCode, exception.error.errorCode)
+            assertSame(rejection, exception)
             verify(member, never()).lastSignInAt = any()
         }
 
@@ -161,12 +161,12 @@ class DiscordAuthServiceTest {
             whenever(planAccessor.findPlan(PlanType.FREE)).thenReturn(null)
 
             /** when */
-            val exception = assertFailsWith<OAuth2AuthenticationException> {
+            val exception = assertFailsWith<InternalAuthenticationServiceException> {
                 discordAuthService.loadUser(userRequest)
             }
 
             /** then */
-            assertEquals(CommonError.INTERNAL_SERVER_ERROR.statusCode, exception.error.errorCode)
+            assertIs<IllegalStateException>(exception.cause)
             verifyNoInteractions(memberAccessor)
             verify(discordClient, never()).addGuildMember(any(), any())
             verify(discordAccountAccessor, never()).save(any())
@@ -219,7 +219,7 @@ class DiscordAuthServiceTest {
             }
 
             /** then */
-            assertEquals(SocialAccountError.LINKED_TO_OTHER_MEMBER.statusCode, exception.error.errorCode)
+            assertEquals(LoginErrorCode.LINKED_TO_OTHER_MEMBER.toString(), exception.error.errorCode)
             verify(discordAccountAccessor, never()).save(any())
         }
 
@@ -235,7 +235,7 @@ class DiscordAuthServiceTest {
             }
 
             /** then */
-            assertEquals(SocialAccountError.PROVIDER_ALREADY_LINKED.statusCode, exception.error.errorCode)
+            assertEquals(LoginErrorCode.PROVIDER_ALREADY_LINKED.toString(), exception.error.errorCode)
             verify(discordClient, never()).addGuildMember(any(), any())
             verify(discordAccountAccessor, never()).save(any())
         }

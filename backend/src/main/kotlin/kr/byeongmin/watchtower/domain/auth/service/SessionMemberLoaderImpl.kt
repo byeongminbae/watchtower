@@ -1,10 +1,9 @@
 package kr.byeongmin.watchtower.domain.auth.service
 
 import kr.byeongmin.watchtower.domain.member.accessor.MemberAccessor
-import kr.byeongmin.watchtower.global.error.AuthError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import kr.byeongmin.watchtower.global.security.MemberPrinciple
 import kr.byeongmin.watchtower.global.security.SessionMemberLoader
+import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -21,7 +20,7 @@ class SessionMemberLoaderImpl(
     @Transactional(readOnly = true)
     override fun getMemberPrinciple(memberId: Long): MemberPrinciple {
         val member = memberAccessor.findMember(memberId)
-            ?: throw BusinessException(AuthError.ACCOUNT_NOT_FOUND)
+            ?: throw UsernameNotFoundException("계정을 찾을 수 없어요.")
 
         member.ensureSignInAllowed()
         return MemberPrinciple(memberId, member.role.name)

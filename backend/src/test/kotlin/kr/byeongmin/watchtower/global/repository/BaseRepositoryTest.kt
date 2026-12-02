@@ -1,12 +1,12 @@
 package kr.byeongmin.watchtower.global.repository
 
 import kr.byeongmin.watchtower.global.entity.Base
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import org.mockito.Answers.CALLS_REAL_METHODS
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.util.*
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -38,13 +38,13 @@ class BaseRepositoryTest {
 
         /** when */
         val found = repository.find(1L)
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             repository.get(1L)
         }
 
         /** then */
         assertNull(found)
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 
     @Test
@@ -69,12 +69,12 @@ class BaseRepositoryTest {
 
         /** when */
         val found = repository.findAny(1L)
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             repository.getAny(1L)
         }
 
         /** then */
         assertNull(found)
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 }

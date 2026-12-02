@@ -1,6 +1,5 @@
 package kr.byeongmin.watchtower.external.oci.queue.client
 
-import com.oracle.bmc.model.BmcException
 import com.oracle.bmc.queue.QueueClient
 import com.oracle.bmc.queue.model.DeleteMessagesDetails
 import com.oracle.bmc.queue.model.DeleteMessagesDetailsEntry
@@ -12,8 +11,6 @@ import com.oracle.bmc.queue.requests.PutMessagesRequest
 import kr.byeongmin.watchtower.domain.tower.client.CrawlQueueClient
 import kr.byeongmin.watchtower.domain.tower.dto.CrawlRequestMessageDto
 import kr.byeongmin.watchtower.domain.tower.dto.QueueResultMessageDto
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component
@@ -35,7 +32,7 @@ class OciQueueClient(
     /** 요청을 한 번에 넣음. OCI Queue 는 일부만 넣지 않고, 실패하면 모두 넣지 않음 */
     override fun sendCrawlRequests(crawlRequestMessageDtos: List<CrawlRequestMessageDto>) {
         if (crawlRequestMessageDtos.size > CrawlQueueClient.MAX_BATCH_SIZE) {
-            throw BusinessException(CommonError.INTERNAL_SERVER_ERROR)
+            throw IllegalStateException("한 번에 넣을 수 있는 크롤링 요청 수를 넘음 size=${crawlRequestMessageDtos.size}")
         }
 
         val putMessagesRequest = PutMessagesRequest.builder()
@@ -53,11 +50,7 @@ class OciQueueClient(
             )
             .build()
 
-        try {
-            queueClient.putMessages(putMessagesRequest)
-        } catch (exception: BmcException) {
-            throw BusinessException(error = CommonError.EXTERNAL_API_ERROR, cause = exception)
-        }
+        queueClient.putMessages(putMessagesRequest)
     }
 
     /** 결과가 하나라도 있으면 바로, 없으면 [LONG_POLLING_SECONDS] 동안 기다렸다가 빈 목록을 돌려줌 */

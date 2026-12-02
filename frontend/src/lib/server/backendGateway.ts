@@ -8,12 +8,12 @@ type ForwardOptions = {
 };
 export const BACKEND_REQUEST_TIMEOUT_MS = 10_000;
 
-export function bffError(status: number, statusCode: string, message: string): NextResponse {
-  return NextResponse.json({ isSuccess: false, statusCode, message, timestamp: new Date().toISOString() }, { status });
+export function bffError(status: number, detail: string): NextResponse {
+  return NextResponse.json({ status, detail }, { status, headers: { "content-type": "application/problem+json" } });
 }
 
 export function invalidBffRequest(message: string): NextResponse {
-  return bffError(400, "INVALID_BFF_REQUEST", message);
+  return bffError(400, message);
 }
 
 export function selectedSearchParams(request: NextRequest, names: readonly string[]): URLSearchParams {
@@ -28,11 +28,11 @@ export function selectedSearchParams(request: NextRequest, names: readonly strin
 export async function forwardBackendRequest(request: NextRequest, pathname: string, options: ForwardOptions = {}): Promise<Response> {
   const rawBaseUrl = process.env.INTERNAL_API_BASE_URL;
   if (rawBaseUrl === undefined || !URL.canParse(rawBaseUrl)) {
-    return bffError(503, "FRONTEND_BACKEND_UNAVAILABLE", "서버에 연결할 수 없어요.");
+    return bffError(503, "서버에 연결할 수 없어요.");
   }
   const baseUrl = new URL(rawBaseUrl);
   if (!["http:", "https:"].includes(baseUrl.protocol) || baseUrl.username || baseUrl.password) {
-    return bffError(503, "FRONTEND_BACKEND_UNAVAILABLE", "서버에 연결할 수 없어요.");
+    return bffError(503, "서버에 연결할 수 없어요.");
   }
   const url = new URL(pathname, baseUrl);
   url.search = (options.searchParams ?? request.nextUrl.searchParams).toString();
@@ -56,7 +56,7 @@ export async function forwardBackendRequest(request: NextRequest, pathname: stri
     return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
   } catch (error) {
     if (!(error instanceof Error)) throw error;
-    return bffError(502, "FRONTEND_BACKEND_REQUEST_FAILED", "서버 요청을 처리할 수 없어요.");
+    return bffError(502, "서버 요청을 처리할 수 없어요.");
   }
 }
 

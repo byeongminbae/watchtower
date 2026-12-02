@@ -1,7 +1,7 @@
 package kr.byeongmin.watchtower.domain.member.dto
 
 import kr.byeongmin.watchtower.domain.member.entity.Member
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.entity.persistedId
 import java.time.LocalDateTime
 
 data class MemberResponseDto(
@@ -13,7 +13,7 @@ data class MemberResponseDto(
     companion object {
         fun from(member: Member): MemberResponseDto {
             return MemberResponseDto(
-                id = member.id.ifNullThrow(),
+                id = member.persistedId,
                 nickname = member.nickname,
                 profileImageUrl = member.profileImageUrl,
                 lastSignInAt = member.lastSignInAt

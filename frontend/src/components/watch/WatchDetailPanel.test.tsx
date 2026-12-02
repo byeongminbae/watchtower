@@ -7,7 +7,7 @@ vi.mock("@/lib/api", () => ({ watchApi: api }));
 const watch: Watch = { id: 9, name: "굿글!", url: "https://google.com", faviconUrl: null, status: "READY", fetchInterval: "PT5M", includeInStat: true, detectTextChange: true, detectImageChange: false, ignoreDateTime: false, detectionAreaSelector: null, lastFetchedAt: "2026-11-03T20:55:38", lastCrawlerResultCode: null, lastNotifiedAt: null, latestAiSummary: null };
 beforeEach(() => {
   vi.useFakeTimers();
-  api.getWatch.mockReset(); api.getWatchConditions.mockResolvedValue({ data: [] }); api.listWatchSnapshots.mockResolvedValue({ data: [] });
+  api.getWatch.mockReset(); api.getWatchConditions.mockResolvedValue([]); api.listWatchSnapshots.mockResolvedValue([]);
   Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
 });
 afterEach(() => { vi.useRealTimers(); });
@@ -15,7 +15,7 @@ async function advance(millis: number) { await act(async () => { await vi.advanc
 it("크롤링 대기 중인 타워를 서버가 크롤링하기 시작하면 새로고침 없이 화면을 다시 불러올 것이다", async () => {
   // given
   const onChanged = vi.fn();
-  api.getWatch.mockResolvedValue({ data: { ...watch, status: "RUNNING" } });
+  api.getWatch.mockResolvedValue({ ...watch, status: "RUNNING" });
   render(<WatchDetailPanel watch={watch} onChanged={onChanged} />);
   // when
   await advance(30_000);
@@ -26,7 +26,7 @@ it("크롤링 대기 중인 타워를 서버가 크롤링하기 시작하면 새
 it("크롤링 중인 타워의 확인 시각이 바뀌면 화면을 다시 불러올 것이다", async () => {
   // given
   const onChanged = vi.fn();
-  api.getWatch.mockResolvedValue({ data: { ...watch, status: "READY", lastFetchedAt: "2026-11-03T21:01:02" } });
+  api.getWatch.mockResolvedValue({ ...watch, status: "READY", lastFetchedAt: "2026-11-03T21:01:02" });
   render(<WatchDetailPanel watch={{ ...watch, status: "RUNNING" }} onChanged={onChanged} />);
   // when
   await advance(5_000);
@@ -36,7 +36,7 @@ it("크롤링 중인 타워의 확인 시각이 바뀌면 화면을 다시 불�
 it("서버의 상태와 확인 시각이 화면과 같으면 화면을 다시 불러오지 않을 것이다", async () => {
   // given
   const onChanged = vi.fn();
-  api.getWatch.mockResolvedValue({ data: watch });
+  api.getWatch.mockResolvedValue(watch);
   render(<WatchDetailPanel watch={watch} onChanged={onChanged} />);
   // when
   await advance(30_000);

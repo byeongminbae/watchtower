@@ -32,8 +32,8 @@ type WatchDetailProps = {
 };
 
 export default function WatchDetailPanel({ watch, onChanged, onDeleted, headingLevel = 1 }: WatchDetailProps) {
-  const conditions = useApiData(() => watchApi.getWatchConditions(watch.id).then(r => r.data), [watch.id]);
-  const snapshots = useApiData(() => watchApi.listWatchSnapshots(watch.id).then(r => r.data), [watch.id, watch.lastFetchedAt]);
+  const conditions = useApiData(() => watchApi.getWatchConditions(watch.id), [watch.id]);
+  const snapshots = useApiData(() => watchApi.listWatchSnapshots(watch.id), [watch.id, watch.lastFetchedAt]);
   const pollMillis = watch.status === "RUNNING" ? RUNNING_POLL_MILLIS : watch.status === "READY" ? READY_POLL_MILLIS : null;
 
   // 서버가 상태나 확인 시각을 바꿨는지 이 타워만 조용히 다시 조회하고, 바뀌었을 때만 화면 전체를 새로 불러옴. 탭이 보이지 않으면 조회하지 않음
@@ -42,7 +42,7 @@ export default function WatchDetailPanel({ watch, onChanged, onDeleted, headingL
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
       watchApi.getWatch(watch.id)
-        .then(response => { if (response.data.status !== watch.status || response.data.lastFetchedAt !== watch.lastFetchedAt) onChanged(); })
+        .then(response => { if (response.status !== watch.status || response.lastFetchedAt !== watch.lastFetchedAt) onChanged(); })
         .catch(() => undefined);
     }, pollMillis);
     return () => window.clearInterval(timer);

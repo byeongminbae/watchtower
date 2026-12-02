@@ -1,11 +1,10 @@
 package kr.byeongmin.watchtower.external.llm.client
 
 import com.openai.client.OpenAIClient
+import com.openai.errors.RateLimitException
 import com.sun.net.httpserver.HttpServer
 import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.external.llm.config.OpenAiClientConfig
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.JsonNode
@@ -14,7 +13,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.time.Duration
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 class LlmTextDiffSummaryClientTest {
     private val objectMapper = jacksonObjectMapper()
@@ -112,32 +111,32 @@ class LlmTextDiffSummaryClientTest {
     }
 
     @Test
-    fun `응답에 요약 줄이 없으면 외부 API 오류로 실패함`() {
+    fun `응답에 요약 줄이 없으면 실패함`() {
         /** given */
         respondToChatCompletion(200, chatCompletion("변화:\n- 가격이 내려갔어요"))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> { llmTextDiffSummaryClient.summarize(textDiff) }
+        val result = runCatching { llmTextDiffSummaryClient.summarize(textDiff) }
 
         /** then */
-        assertEquals(CommonError.EXTERNAL_API_ERROR, exception.error)
+        assertIs<IllegalStateException>(result.exceptionOrNull())
     }
 
     @Test
-    fun `요약이 저장할 수 있는 길이를 넘으면 외부 API 오류로 실패함`() {
+    fun `요약이 저장할 수 있는 길이를 넘으면 실패함`() {
         /** given */
         val tooLongSummary = "가".repeat(LlmTextDiffSummaryClient.MAX_SUMMARY_LENGTH + 1)
         respondToChatCompletion(200, chatCompletion("요약: $tooLongSummary"))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> { llmTextDiffSummaryClient.summarize(textDiff) }
+        val result = runCatching { llmTextDiffSummaryClient.summarize(textDiff) }
 
         /** then */
-        assertEquals(CommonError.EXTERNAL_API_ERROR, exception.error)
+        assertIs<IllegalStateException>(result.exceptionOrNull())
     }
 
     @Test
-    fun `하루 무료 한도를 넘겨 429 를 받으면 외부 API 오류로 실패함`() {
+    fun `하루 무료 한도를 넘겨 429 를 받으면 요청 한도 초과 오류로 실패함`() {
         /** given */
         respondToChatCompletion(
             429,
@@ -148,9 +147,9 @@ class LlmTextDiffSummaryClientTest {
         )
 
         /** when */
-        val exception = assertFailsWith<BusinessException> { llmTextDiffSummaryClient.summarize(textDiff) }
+        val result = runCatching { llmTextDiffSummaryClient.summarize(textDiff) }
 
         /** then */
-        assertEquals(CommonError.EXTERNAL_API_ERROR, exception.error)
+        assertIs<RateLimitException>(result.exceptionOrNull())
     }
 }

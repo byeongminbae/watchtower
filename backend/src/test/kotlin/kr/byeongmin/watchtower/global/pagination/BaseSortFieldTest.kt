@@ -2,13 +2,13 @@ package kr.byeongmin.watchtower.global.pagination
 
 import kr.byeongmin.watchtower.domain.tower.entity.QTower
 import kr.byeongmin.watchtower.global.entity.Base
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.springframework.data.domain.Sort
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -65,7 +65,7 @@ class BaseSortFieldTest {
     @EnumSource(BaseSortField::class, names = ["CREATED_AT", "UPDATED_AT"])
     fun `시각으로 정렬할 때 날짜 형식이 아닌 커서값은 사용할 수 없음`(sortField: BaseSortField) {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             sortField.getCursorCondition(
                 QTower.tower._super,
                 QTower.tower.id,
@@ -74,6 +74,6 @@ class BaseSortFieldTest {
         }
 
         /** then */
-        assertEquals(CommonError.INVALID_INPUT_VALUE, exception.error)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
     }
 }

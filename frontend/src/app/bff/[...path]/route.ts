@@ -23,8 +23,8 @@ type Context = { readonly params: Promise<{ readonly path: string[] }> };
 async function forward(request: NextRequest, context: Context): Promise<Response> {
   const pathname = (await context.params).path.join("/");
   const route = routes.find(([pattern]) => pattern.test(pathname));
-  if (route === undefined) return bffError(404, "BFF_ROUTE_NOT_FOUND", "지원하지 않는 요청이에요.");
-  if (!route[1].includes(request.method)) return bffError(405, "BFF_METHOD_NOT_ALLOWED", "허용하지 않는 요청 방식이에요.");
+  if (route === undefined) return bffError(404, "지원하지 않는 요청이에요.");
+  if (!route[1].includes(request.method)) return bffError(405, "허용하지 않는 요청 방식이에요.");
   return forwardBackendRequest(request, `/api/v1/${pathname}`);
 }
 export { forward as GET, forward as POST, forward as PUT, forward as DELETE };

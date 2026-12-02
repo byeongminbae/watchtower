@@ -3,7 +3,6 @@ package kr.byeongmin.watchtower.global.security
 import kr.byeongmin.watchtower.domain.auth.accessor.DiscordAccountAccessor
 import kr.byeongmin.watchtower.domain.auth.controller.AuthController
 import kr.byeongmin.watchtower.domain.auth.entity.DiscordAccount
-import kr.byeongmin.watchtower.domain.auth.error.SocialAccountError
 import kr.byeongmin.watchtower.domain.auth.service.DiscordAuthService
 import kr.byeongmin.watchtower.domain.member.accessor.MemberAccessor
 import kr.byeongmin.watchtower.domain.member.entity.Member
@@ -14,24 +13,28 @@ import kr.byeongmin.watchtower.external.discord.dto.DiscordUserResponseDto
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.config.WebMvcConfig
-import kr.byeongmin.watchtower.global.dto.SuccessDataResponse
-import kr.byeongmin.watchtower.global.dto.SuccessResponse
-import kr.byeongmin.watchtower.global.error.AuthError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import kr.byeongmin.watchtower.global.exception.GlobalExceptionHandler
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.utils.forceNotNull
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.*
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration
+import org.springframework.boot.autoconfigure.context.MessageSourceAutoConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.mock.web.MockHttpSession
+import org.springframework.security.authentication.DisabledException
+import org.springframework.security.authentication.InternalAuthenticationServiceException
+import org.springframework.security.authentication.LockedException
+import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient
 import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest
 import org.springframework.security.oauth2.client.registration.ClientRegistration
@@ -40,6 +43,7 @@ import org.springframework.security.oauth2.client.registration.InMemoryClientReg
 import org.springframework.security.oauth2.core.AuthorizationGrantType
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod
 import org.springframework.security.oauth2.core.OAuth2AccessToken
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes
 import org.springframework.security.oauth2.core.endpoint.OAuth2AccessTokenResponse
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
@@ -57,6 +61,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextS
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.client.RestClientException
 import org.springframework.web.context.WebApplicationContext
 import org.springframework.web.servlet.config.annotation.EnableWebMvc
 import org.springframework.web.util.UriComponentsBuilder
@@ -85,6 +90,9 @@ class SessionAuthenticationTest {
     private lateinit var context: WebApplicationContext
 
     @Autowired
+    private lateinit var adminNotifier: AdminNotifier
+
+    @Autowired
     private lateinit var discordClient: DiscordClient
 
     @Autowired
@@ -111,7 +119,7 @@ class SessionAuthenticationTest {
 
     @BeforeEach
     fun setUp() {
-        reset(discordClient, discordAccountAccessor, timeProvider, sessionMemberLoader, accessTokenResponseClient)
+        reset(adminNotifier, discordClient, discordAccountAccessor, timeProvider, sessionMemberLoader, accessTokenResponseClient)
         whenever(accessTokenResponseClient.getTokenResponse(any())).thenReturn(
             OAuth2AccessTokenResponse.withToken("access")
                 .tokenType(OAuth2AccessToken.TokenType.BEARER)
@@ -140,7 +148,7 @@ class SessionAuthenticationTest {
 
         /** then */
         result.andExpect(status().isFound)
-        val authorizationUrl = result.andReturn().response.redirectedUrl.ifNullThrow()
+        val authorizationUrl = result.andReturn().response.redirectedUrl.forceNotNull()
         assertTrue(authorizationUrl.startsWith("https://discord.com/oauth2/authorize?"))
         assertEquals("discord-application-id", getQueryParameter(authorizationUrl, "client_id"))
         assertEquals("$FRONTEND_URL/bff/oauth2/callback/discord", getQueryParameter(authorizationUrl, "redirect_uri"))
@@ -165,7 +173,7 @@ class SessionAuthenticationTest {
         callbackResult.andExpect(redirectedUrl(LOGIN_CALLBACK_URL))
         assertNotEquals(originalId, session.id)
         sessionResult
-            .andExpect(jsonPath("$.data.memberId").value(principal.memberId))
+            .andExpect(jsonPath("$.memberId").value(principal.memberId))
         verify(sessionMemberLoader).getMemberPrinciple(principal.memberId)
     }
 
@@ -182,16 +190,20 @@ class SessionAuthenticationTest {
 
         /** then */
         callbackResult.andExpect(
-            redirectedUrl("$LOGIN_CALLBACK_URL?error=${SocialAccountError.PROVIDER_ALREADY_LINKED.statusCode}")
+            redirectedUrl("$LOGIN_CALLBACK_URL?error=${LoginErrorCode.PROVIDER_ALREADY_LINKED}")
         )
-        sessionResult.andExpect(jsonPath("$.data.memberId").value(principal.memberId))
+        sessionResult.andExpect(jsonPath("$.memberId").value(principal.memberId))
         verify(discordAccountAccessor, never()).save(any())
     }
 
-    @Test
-    fun `로그인을 막는 오류가 나면 오류 코드와 함께 프론트 로그인 콜백 화면으로 보내고 로그인하지 않음`() {
+    @ParameterizedTest
+    @MethodSource("signInRejectionsWithErrorCode")
+    fun `로그인할 수 없는 회원이면 오류 코드와 함께 프론트 로그인 콜백 화면으로 보내고 로그인하지 않음`(
+        rejection: AuthenticationException,
+        errorCode: String
+    ) {
         /** given */
-        doThrow(BusinessException(AuthError.BANNED_ACCOUNT)).whenever(member).ensureSignInAllowed()
+        doThrow(rejection).whenever(member).ensureSignInAllowed()
         val session = MockHttpSession()
         val state = startDiscordLogin(session)
 
@@ -200,8 +212,25 @@ class SessionAuthenticationTest {
         val sessionResult = mvc.perform(get("/api/v1/auth/session").session(session))
 
         /** then */
-        callbackResult.andExpect(redirectedUrl("$LOGIN_CALLBACK_URL?error=${AuthError.BANNED_ACCOUNT.statusCode}"))
-        sessionResult.andExpect(jsonPath("$.statusCode").value(AuthError.UNAUTHORIZED.statusCode))
+        callbackResult.andExpect(redirectedUrl("$LOGIN_CALLBACK_URL?error=$errorCode"))
+        sessionResult
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.detail").value("로그인이 필요해요."))
+    }
+
+    @Test
+    fun `로그인 처리 중 예상하지 못한 오류가 나면 프론트 로그인 콜백 화면으로 보내고 운영자에게 알림`() {
+        /** given */
+        whenever(discordClient.fetchUser("access")).thenThrow(RestClientException("Discord 응답 실패"))
+        val session = MockHttpSession()
+        val state = startDiscordLogin(session)
+
+        /** when */
+        val callbackResult = finishDiscordLogin(session, state)
+
+        /** then */
+        callbackResult.andExpect(redirectedUrl("$LOGIN_CALLBACK_URL?error=${OAuth2ErrorCodes.SERVER_ERROR}"))
+        verify(adminNotifier).sendErrorAlert(any(), any<InternalAuthenticationServiceException>())
     }
 
     @Test
@@ -256,7 +285,6 @@ class SessionAuthenticationTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.isSuccess").value(true))
     }
 
     @Test
@@ -272,7 +300,8 @@ class SessionAuthenticationTest {
 
         /** then */
         result
-            .andExpect(jsonPath("$.statusCode").value(AuthError.ACCESS_DENIED.statusCode))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.detail").value("권한이 없어요."))
     }
 
     @Test
@@ -285,7 +314,8 @@ class SessionAuthenticationTest {
 
         /** then */
         result
-            .andExpect(jsonPath("$.statusCode").value(AuthError.ACCESS_DENIED.statusCode))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.detail").value("권한이 없어요."))
     }
 
     @Test
@@ -299,7 +329,8 @@ class SessionAuthenticationTest {
 
         /** then */
         result
-            .andExpect(jsonPath("$.statusCode").value(AuthError.ACCESS_DENIED.statusCode))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.detail").value("권한이 없어요."))
     }
 
     @Test
@@ -315,12 +346,13 @@ class SessionAuthenticationTest {
         val sessionResult = mvc.perform(get("/api/v1/auth/session"))
 
         /** then */
-        result.andExpect(jsonPath("$.isSuccess").value(true))
+        result.andExpect(status().isOk)
         assertTrue(session.isInvalid)
         val cookie = result.andReturn().response.cookies.last { it.name == "SESSION" }
         assertEquals(0, cookie.maxAge)
         sessionResult
-            .andExpect(jsonPath("$.statusCode").value(AuthError.UNAUTHORIZED.statusCode))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.detail").value("로그인이 필요해요."))
     }
 
     @Test
@@ -335,7 +367,7 @@ class SessionAuthenticationTest {
 
         /** then */
         result
-            .andExpect(jsonPath("$.isSuccess").value(true))
+            .andExpect(status().isOk)
 
         assertTrue(session.isInvalid)
         verifyNoInteractions(accessTokenResponseClient)
@@ -351,7 +383,8 @@ class SessionAuthenticationTest {
 
         /** then */
         result
-            .andExpect(jsonPath("$.statusCode").value(AuthError.UNAUTHORIZED.statusCode))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.detail").value("로그인이 필요해요."))
 
         verifyNoInteractions(sessionMemberLoader)
     }
@@ -369,28 +402,27 @@ class SessionAuthenticationTest {
 
         /** then */
         adminResult
-            .andExpect(jsonPath("$.isSuccess").value(true))
+            .andExpect(status().isOk)
         memberResult
-            .andExpect(jsonPath("$.statusCode").value(AuthError.ACCESS_DENIED.statusCode))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.detail").value("권한이 없어요."))
     }
 
     @ParameterizedTest
-    @EnumSource(
-        value = AuthError::class,
-        names = ["UNAUTHORIZED", "ALREADY_DELETED_ACCOUNT", "BANNED_ACCOUNT", "ACCOUNT_NOT_FOUND"]
-    )
-    fun `세션 회원을 더 이상 인증할 수 없으면 해당 오류를 반환하고 세션을 무효화함`(error: AuthError) {
+    @MethodSource("sessionRejections")
+    fun `세션 회원을 더 이상 인증할 수 없으면 이유를 반환하고 세션을 무효화함`(rejection: AuthenticationException) {
         /** given */
         val session = signIn()
         whenever(sessionMemberLoader.getMemberPrinciple(principal.memberId))
-            .thenThrow(BusinessException(error))
+            .thenThrow(rejection)
 
         /** when */
         val result = mvc.perform(get("/api/v1/auth/session").session(session))
 
         /** then */
         result
-            .andExpect(jsonPath("$.statusCode").value(error.statusCode))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.detail").value(rejection.message))
 
         assertTrue(session.isInvalid)
     }
@@ -408,7 +440,7 @@ class SessionAuthenticationTest {
         val result = mvc.perform(get("/api/v1/auth/session").session(session))
 
         /** then */
-        result.andExpect(jsonPath("$.data.memberId").value(principal.memberId))
+        result.andExpect(jsonPath("$.memberId").value(principal.memberId))
         assertTrue(session.isInvalid)
         assertNull(
             result.andReturn().request.getSession(false)
@@ -423,15 +455,35 @@ class SessionAuthenticationTest {
 
         /** then */
         result
-            .andExpect(jsonPath("$.statusCode").value(AuthError.UNAUTHORIZED.statusCode))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.detail").value("로그인이 필요해요."))
     }
 
+
+    companion object {
+        @JvmStatic
+        fun signInRejectionsWithErrorCode(): List<Arguments> {
+            return listOf(
+                Arguments.of(LockedException("정지된 계정"), LoginErrorCode.BANNED_ACCOUNT.toString()),
+                Arguments.of(DisabledException("탈퇴한 계정"), LoginErrorCode.ALREADY_DELETED_ACCOUNT.toString())
+            )
+        }
+
+        @JvmStatic
+        fun sessionRejections(): List<AuthenticationException> {
+            return listOf(
+                LockedException("정지된 계정"),
+                DisabledException("탈퇴한 계정"),
+                UsernameNotFoundException("없는 계정")
+            )
+        }
+    }
 
     private fun startDiscordLogin(session: MockHttpSession): String {
         val result = mvc.perform(get(AUTHORIZATION_PATH).session(session))
             .andExpect(status().isFound)
             .andReturn()
-        return getQueryParameter(result.response.redirectedUrl.ifNullThrow(), "state").ifNullThrow()
+        return getQueryParameter(result.response.redirectedUrl.forceNotNull(), "state").forceNotNull()
     }
 
     private fun finishDiscordLogin(session: MockHttpSession, state: String): ResultActions {
@@ -454,7 +506,7 @@ class SessionAuthenticationTest {
         val result = mvc.perform(get("/api/v1/auth/csrf").session(session))
             .andExpect(status().isOk)
             .andReturn()
-        val data = objectMapper.readTree(result.response.contentAsString)["data"]
+        val data = objectMapper.readTree(result.response.contentAsString)
         return data["headerName"].stringValue() to data["token"].stringValue()
     }
 
@@ -465,6 +517,7 @@ class SessionAuthenticationTest {
 
     @Configuration
     @EnableWebMvc
+    @ImportAutoConfiguration(MessageSourceAutoConfiguration::class)
     @Import(
         SecurityConfig::class,
         WebMvcConfig::class,
@@ -542,19 +595,17 @@ class SessionAuthenticationTest {
     class ProtectedController {
         @PostMapping("/session-test/write")
         @MemberOnly
-        fun write(): SuccessResponse {
-            return SuccessResponse()
+        fun write() {
         }
 
         @GetMapping("/session-test/admin")
         @AdminOnly
-        fun getAdminResource(): SuccessResponse {
-            return SuccessResponse()
+        fun getAdminResource() {
         }
 
         @GetMapping("/session-test/member-id")
-        fun getMemberId(@MemberId memberId: Long): SuccessDataResponse<Long> {
-            return SuccessDataResponse(memberId)
+        fun getMemberId(@MemberId memberId: Long): Long {
+            return memberId
         }
     }
 }

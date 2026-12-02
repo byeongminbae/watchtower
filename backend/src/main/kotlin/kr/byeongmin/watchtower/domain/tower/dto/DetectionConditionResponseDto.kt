@@ -5,9 +5,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo
 import kr.byeongmin.watchtower.domain.tower.entity.DetectionCondition
 import kr.byeongmin.watchtower.domain.tower.entity.KeywordCondition
 import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
-import kr.byeongmin.watchtower.domain.tower.error.TowerError
-import kr.byeongmin.watchtower.global.exception.BusinessException
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.entity.persistedId
 
 @JsonTypeInfo(
     use = JsonTypeInfo.Id.NAME,
@@ -26,7 +24,7 @@ sealed interface DetectionConditionResponseDto {
             return when (condition) {
                 // TODO: OCP 를 위반하는데 다른 방법은 없을까?
                 is KeywordCondition -> KeywordConditionResponseDto.from(condition)
-                else -> throw BusinessException(TowerError.UNSUPPORTED_CONDITION)
+                else -> throw IllegalStateException("응답으로 바꿀 수 없는 감지 조건 id=${condition.id}")
             }
         }
     }
@@ -42,7 +40,7 @@ data class KeywordConditionResponseDto(
     companion object {
         fun from(condition: KeywordCondition): KeywordConditionResponseDto {
             return KeywordConditionResponseDto(
-                id = condition.id.ifNullThrow(),
+                id = condition.persistedId,
                 keyword = condition.keyword,
                 satisfiedWhen = condition.satisfiedWhen
             )

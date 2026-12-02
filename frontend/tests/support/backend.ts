@@ -28,8 +28,6 @@ function makeState(): State {
       { ...member, id: 10, nickname: "탈퇴 회원", role: "NORMAL", bannedAt: null, banReason: null, deletedAt: timestamp }
     ] };
 }
-function success(data?: unknown) { return data === undefined ? { isSuccess: true, timestamp } : { isSuccess: true, timestamp, data }; }
-function failure(code: string, message: string) { return { isSuccess: false, statusCode: code, message, timestamp }; }
 function record(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
 function condition(body: Record<string, unknown>, id: number): WatchCondition | null {
   if (body.type === "KEYWORD" && typeof body.keyword === "string" && (body.satisfiedWhen === "APPEAR" || body.satisfiedWhen === "DISAPPEAR")) {
@@ -70,23 +68,28 @@ const server = createServer(async (request, response) => {
   const csrfHeader = request.headers["x-csrf-token"];
   const csrf = typeof csrfHeader === "string" ? csrfHeader : undefined;
   response.setHeader("content-type", "application/json");
-  const send = (data: unknown) => { response.end(JSON.stringify(data)); };
+  const send = (data?: unknown) => { response.end(data === undefined ? undefined : JSON.stringify(data)); };
+  const fail = (status: number, detail: string) => {
+    response.statusCode = status;
+    response.setHeader("content-type", "application/problem+json");
+    response.end(JSON.stringify({ status, detail }));
+  };
   const redirect = (location: string) => { response.statusCode = 302; response.setHeader("location", location); response.end(); };
-  if (path === "/health") { send(success()); return; }
-  if (path === "/__test/invalidate") { invalidSessions.add(url.searchParams.get("session") ?? ""); send(success()); return; }
+  if (path === "/health") { send(); return; }
+  if (path === "/__test/invalidate") { invalidSessions.add(url.searchParams.get("session") ?? ""); send(); return; }
   if (path === "/__test/fail-crawl") {
     const failedSession = url.searchParams.get("session") ?? "";
     const failed = states.get(failedSession) ?? makeState();
     const towerId = Number(url.searchParams.get("towerId"));
     failed.towers = failed.towers.map(item => item.id === towerId ? { ...item, status: "ERROR" } : item);
     states.set(failedSession, failed);
-    send(success()); return;
+    send(); return;
   }
-  if (path === "/__test/records") { send(success(states.get(url.searchParams.get("session") ?? "")?.records ?? [])); return; }
+  if (path === "/__test/records") { send(states.get(url.searchParams.get("session") ?? "")?.records ?? []); return; }
   state.records.push({ method, path: url.pathname, body, csrf });
   if (path === "/auth/csrf") {
     if (!session) response.setHeader("set-cookie", `SESSION=fixture-guest-${++sequence}; Path=/; HttpOnly; SameSite=Lax`);
-    send(success({ token: "csrf-fixture", headerName: "X-CSRF-TOKEN" })); return;
+    send({ token: "csrf-fixture", headerName: "X-CSRF-TOKEN" }); return;
   }
   if (path === "/oauth2/authorization/discord") {
     const loginSession = session || `fixture-guest-${++sequence}`;
@@ -107,32 +110,32 @@ const server = createServer(async (request, response) => {
     redirect(`${frontendUrl}/login/callback`); return;
   }
   if (method !== "GET" && csrf !== "csrf-fixture") {
-    send(failure("AUT_002", "CSRF 검증 실패")); return;
+    fail(403, "CSRF 검증 실패"); return;
   }
-  if (path === "/towers/trending") { send(success([{ domain: "example.com", url: "https://example.com/jobs", detectionCount: 12 }])); return; }
-  if (!authenticated) { send(failure("AUT_001", "인증이 필요해요.")); return; }
-  if (path.startsWith("/admin/") && role !== "ADMIN") { send(failure("AUT_002", "권한이 부족해요.")); return; }
-  if (path === "/auth/session") { send(success({ memberId: 7, role })); return; }
+  if (path === "/towers/trending") { send([{ domain: "example.com", url: "https://example.com/jobs", detectionCount: 12 }]); return; }
+  if (!authenticated) { fail(401, "인증이 필요해요."); return; }
+  if (path.startsWith("/admin/") && role !== "ADMIN") { fail(403, "권한이 부족해요."); return; }
+  if (path === "/auth/session") { send({ memberId: 7, role }); return; }
   if (path === "/auth/logout") {
     states.delete(session);
     response.setHeader("set-cookie", "SESSION=; Max-Age=0; Path=/; HttpOnly");
-    send(success()); return;
+    send(); return;
   }
-  if (path === "/member/7/test-notification" && method === "POST") { send(success()); return; }
+  if (path === "/member/7/test-notification" && method === "POST") { send(); return; }
   if (path === "/member/7") {
     if (method === "PUT" && typeof body.nickname === "string" && typeof body.profileImageUrl === "string") state.member = { ...state.member, nickname: body.nickname, profileImageUrl: body.profileImageUrl };
-    if (method === "DELETE") { states.delete(session); response.setHeader("set-cookie", "SESSION=; Max-Age=0; Path=/; HttpOnly"); send(success()); return; }
-    send(success(state.member)); return;
+    if (method === "DELETE") { states.delete(session); response.setHeader("set-cookie", "SESSION=; Max-Age=0; Path=/; HttpOnly"); send(); return; }
+    send(state.member); return;
   }
   const query = url.searchParams.get("query") ?? "";
-  if (path === "/member/7/towers" || path === "/admin/towers") { send(success(page(state.towers.filter(tower => tower.name.startsWith(query)), url, path.startsWith("/admin/")))); return; }
+  if (path === "/member/7/towers" || path === "/admin/towers") { send(page(state.towers.filter(tower => tower.name.startsWith(query)), url, path.startsWith("/admin/"))); return; }
   if (path === "/towers" && method === "POST") {
     const createdDetection = detection(body);
-    if (typeof body.name !== "string" || typeof body.url !== "string" || typeof body.fetchInterval !== "string" || typeof body.includeInStat !== "boolean" || createdDetection === null || !Array.isArray(body.conditions)) { send(failure("COM_001", "타워 요청 오류")); return; }
+    if (typeof body.name !== "string" || typeof body.url !== "string" || typeof body.fetchInterval !== "string" || typeof body.includeInStat !== "boolean" || createdDetection === null || !Array.isArray(body.conditions)) { fail(400, "타워 요청 오류"); return; }
     const id = ++sequence;
     state.towers.push({ id, name: body.name, url: body.url, fetchInterval: body.fetchInterval, includeInStat: body.includeInStat, ...createdDetection, status: "RUNNING", faviconUrl: null, lastFetchedAt: null, lastCrawlerResultCode: null, lastNotifiedAt: null, latestAiSummary: null });
     state.conditions.set(id, body.conditions.flatMap(item => { const result = record(item) ? condition(item, ++sequence) : null; return result ? [result] : []; }));
-    send(success()); return;
+    send(); return;
   }
   if (/^\/towers\/\d+\/snapshots\/\d+\/screenshot$/.test(path)) {
     response.setHeader("content-type", "image/svg+xml");
@@ -142,70 +145,69 @@ const server = createServer(async (request, response) => {
   if (towerMatch) {
     const id = Number(towerMatch[1]);
     const tower = state.towers.find(item => item.id === id);
-    if (!tower) { send(failure("TOW_001", "타워가 없어요.")); return; }
+    if (!tower) { fail(404, "타워가 없어요."); return; }
     if (towerMatch[2] === "conditions") {
       const items = state.conditions.get(id) ?? [];
       const cid = Number(towerMatch[3]);
-      if (method === "GET") { send(success(items)); return; }
-      if (method === "DELETE") { state.conditions.set(id, items.filter(item => item.id !== cid)); send(success()); return; }
+      if (method === "GET") { send(items); return; }
+      if (method === "DELETE") { state.conditions.set(id, items.filter(item => item.id !== cid)); send(); return; }
       const item = condition(body, cid || ++sequence);
-      if (!item) { send(failure("COM_001", "조건 요청 오류")); return; }
+      if (!item) { fail(400, "조건 요청 오류"); return; }
       state.conditions.set(id, method === "PUT" ? items.map(old => old.id === cid ? item : old) : [...items, item]);
-      send(method === "PUT" ? success(item) : success()); return;
+      send(method === "PUT" ? item : undefined); return;
     }
     if (towerMatch[2] === "crawl-retry" && method === "POST") {
-      if (tower.status !== "ERROR") { send(failure("TOW_005", "크롤링에 실패한 타워만 다시 시도할 수 있습니다.")); return; }
+      if (tower.status !== "ERROR") { fail(409, "크롤링에 실패한 타워만 다시 시도할 수 있어요."); return; }
       const retried: Watch = { ...tower, status: "RUNNING" };
-      state.towers = state.towers.map(item => item.id === id ? retried : item); send(success(retried)); return;
+      state.towers = state.towers.map(item => item.id === id ? retried : item); send(retried); return;
     }
     if (towerMatch[2] === "pause" && method === "POST") {
-      if (tower.status === "PAUSED" || tower.status === "SUSPENDED") { send(failure("TOW_010", "이미 일시정지했거나 관리자가 정지한 타워는 일시정지할 수 없습니다.")); return; }
+      if (tower.status === "PAUSED" || tower.status === "SUSPENDED") { fail(409, "이미 일시정지했거나 관리자가 정지한 타워는 일시정지할 수 없어요."); return; }
       const paused: Watch = { ...tower, status: "PAUSED" };
-      state.towers = state.towers.map(item => item.id === id ? paused : item); send(success(paused)); return;
+      state.towers = state.towers.map(item => item.id === id ? paused : item); send(paused); return;
     }
     if (towerMatch[2] === "resume" && method === "POST") {
-      if (tower.status !== "PAUSED") { send(failure("TOW_011", "일시정지한 타워만 다시 시작할 수 있습니다.")); return; }
+      if (tower.status !== "PAUSED") { fail(409, "일시정지한 타워만 다시 시작할 수 있어요."); return; }
       const resumed: Watch = { ...tower, status: "READY" };
-      state.towers = state.towers.map(item => item.id === id ? resumed : item); send(success(resumed)); return;
+      state.towers = state.towers.map(item => item.id === id ? resumed : item); send(resumed); return;
     }
     if (towerMatch[2] === "snapshots") {
       const hoursAgo = (hours: number) => new Date(Date.now() - (hours * 3_600_000)).toISOString();
-      send(success([
+      send([
         { id: 1, detectedAt: hoursAgo(1), hasHighlightedScreenshot: true, hasDifferentText: true, hasDifferentImage: true, aiDiffSummary: "신규 채용 공고", notifiedAt: timestamp },
         { id: 2, detectedAt: hoursAgo(26), hasHighlightedScreenshot: false, hasDifferentText: true, hasDifferentImage: false, aiDiffSummary: "마감된 공고 정리", notifiedAt: null }
-      ])); return;
+      ]); return;
     }
-    if (method === "DELETE") { state.towers = state.towers.filter(item => item.id !== id); send(success()); return; }
+    if (method === "DELETE") { state.towers = state.towers.filter(item => item.id !== id); send(); return; }
     const updatedDetection = detection(body);
     if (method === "PUT" && typeof body.name === "string" && typeof body.fetchInterval === "string" && typeof body.includeInStat === "boolean" && updatedDetection !== null) {
-      if (tower.status === "SUSPENDED") { send(failure("PER_001", "접근 권한이 없습니다.")); return; }
+      if (tower.status === "SUSPENDED") { fail(403, "관리자가 정지한 타워는 바꿀 수 없어요."); return; }
       const updated: Watch = { ...tower, name: body.name, fetchInterval: body.fetchInterval, includeInStat: body.includeInStat, ...updatedDetection };
-      state.towers = state.towers.map(item => item.id === id ? updated : item); send(success(updated)); return;
+      state.towers = state.towers.map(item => item.id === id ? updated : item); send(updated); return;
     }
-    send(success(tower)); return;
+    send(tower); return;
   }
-  if (path === "/admin/members") { send(success(page(state.members.filter(item => item.nickname.startsWith(query)), url, true))); return; }
+  if (path === "/admin/members") { send(page(state.members.filter(item => item.nickname.startsWith(query)), url, true)); return; }
   const memberMatch = /^\/admin\/members\/(\d+)\/(roles|status)$/.exec(path);
   if (memberMatch) {
     const id = Number(memberMatch[1]);
     const member = state.members.find(item => item.id === id);
-    if (!member || member.deletedAt) { send(failure("AUT_006", "탈퇴한 회원")); return; }
+    if (!member || member.deletedAt) { fail(404, "탈퇴한 회원"); return; }
     const updated: AdminMember = memberMatch[2] === "roles" && (body.role === "NORMAL" || body.role === "ADMIN") ? { ...member, role: body.role } :
       { ...member, bannedAt: body.banned ? timestamp : null, banReason: body.banned && typeof body.banReason === "string" ? body.banReason : null };
-    state.members = state.members.map(item => item.id === id ? updated : item); send(success(updated)); return;
+    state.members = state.members.map(item => item.id === id ? updated : item); send(updated); return;
   }
   const adminTower = /^\/admin\/towers\/(\d+)$/.exec(path);
   if (adminTower && (body.status === "READY" || body.status === "ERROR" || body.status === "PAUSED" || body.status === "SUSPENDED")) {
     const id = Number(adminTower[1]);
     const status = body.status;
     state.towers = state.towers.map(item => item.id === id ? { ...item, status } : item);
-    send(success(state.towers.find(item => item.id === id))); return;
+    send(state.towers.find(item => item.id === id)); return;
   }
-  if (path === "/admin/stats/towers") { send(success({ totalCount: 1, readyCount: 1, errorCount: 0, runningCount: 0, pausedCount: 0, suspendedCount: 0 })); return; }
-  if (path === "/admin/stats/members") { send(success({ totalCount: 3, activeCount: 1, bannedCount: 1, deletedCount: 1 })); return; }
-  if (path === "/admin/stats/auth") { send(success({ signUps: { last7Days: 3, last30Days: 8 }, signIns: { last7Days: 12, last30Days: 40 } })); return; }
-  response.statusCode = 404;
-  send(failure("COM_404", "테스트 API 없음"));
+  if (path === "/admin/stats/towers") { send({ totalCount: 1, readyCount: 1, errorCount: 0, runningCount: 0, pausedCount: 0, suspendedCount: 0 }); return; }
+  if (path === "/admin/stats/members") { send({ totalCount: 3, activeCount: 1, bannedCount: 1, deletedCount: 1 }); return; }
+  if (path === "/admin/stats/auth") { send({ signUps: { last7Days: 3, last30Days: 8 }, signIns: { last7Days: 12, last30Days: 40 } }); return; }
+  fail(404, "테스트 API 없음");
 });
 server.listen(4100, "127.0.0.1");
 process.on("SIGTERM", () => server.close());

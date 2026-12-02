@@ -37,13 +37,13 @@ function failureMessageFor(errorCode: string | null): string {
       return "Discord 로그인을 취소했거나 거부했어요.";
     case "authorization_request_not_found":
       return "로그인 요청이 유효하지 않거나 만료됐어요.";
-    case "AUT_006":
+    case "ALREADY_DELETED_ACCOUNT":
       return "탈퇴한 계정이에요.";
-    case "AUT_007":
+    case "BANNED_ACCOUNT":
       return "이용이 정지된 계정이에요.";
-    case "IDP_002":
+    case "LINKED_TO_OTHER_MEMBER":
       return "다른 회원에 연결된 Discord 계정이에요.";
-    case "IDP_003":
+    case "PROVIDER_ALREADY_LINKED":
       return "이미 Discord 계정이 연결되어 있어요.";
     default:
       return "로그인을 완료할 수 없어요. 다시\u00a0시도해 주세요.";
@@ -95,7 +95,7 @@ export default function OAuthCallbackPage(): React.JSX.Element {
         void authApi.getSession().then(
           (response) => {
             if (!mounted.current) return;
-            if (!acceptSession(response.data)) {
+            if (!acceptSession(response)) {
               setStatus({ kind: "failure", errorCode: null });
               return;
             }

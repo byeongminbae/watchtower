@@ -5,9 +5,8 @@ import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.repository.TowerSnapshotQuerydslRepository
 import kr.byeongmin.watchtower.domain.tower.repository.TowerSnapshotRepository
 import kr.byeongmin.watchtower.domain.tower.vo.LatestChangeAiSummary
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.entity.persistedId
+import kr.byeongmin.watchtower.global.utils.getOrThrowNotFound
 import org.springframework.stereotype.Component
 import java.time.LocalDateTime
 
@@ -26,7 +25,7 @@ class TowerSnapshotAccessor(
 
     fun getSnapshot(tower: Tower, snapshotId: Long): TowerSnapshot {
         return towerSnapshotRepository.findByIdAndTowerAndDeletedAtIsNull(snapshotId, tower)
-            ?: throw BusinessException(CommonError.RESOURCE_NOT_FOUND)
+            .getOrThrowNotFound("변화 기록을 찾을 수 없어요.")
     }
 
     fun findChangedSnapshots(tower: Tower): List<TowerSnapshot> {
@@ -42,7 +41,7 @@ class TowerSnapshotAccessor(
         if (towerIds.isEmpty()) {
             return emptyMap()
         }
-        return towerSnapshotQuerydslRepository.findLatestByTowerIds(towerIds).associateBy { it.tower.id.ifNullThrow() }
+        return towerSnapshotQuerydslRepository.findLatestByTowerIds(towerIds).associateBy { it.tower.persistedId }
     }
 
     /** @return 변경이 없던 타워는 목록에 없음 */

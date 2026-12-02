@@ -7,9 +7,9 @@ import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.core.types.dsl.ComparableExpressionBase
 import com.querydsl.core.types.dsl.Expressions
 import com.querydsl.core.types.dsl.NumberPath
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.utils.forceNotNull
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 
 /**
  * 커서 페이지네이션 조회 조건과 정렬 순서를 만드는 객체
@@ -35,7 +35,7 @@ object CursorQuery {
 
         return createComparisonBySortDirection(
             idPath,
-            cursorPaginationRequestDto.cursorId.ifNullThrow(),
+            cursorPaginationRequestDto.cursorId.forceNotNull(),
             cursorPaginationRequestDto
         )
     }
@@ -57,7 +57,7 @@ object CursorQuery {
         val idCondition = createIdCursorCondition(idPath, cursorPaginationRequestDto) ?: return null
         // 이전 페이지의 마지막 항목도 정렬값이 null 이면 null 인 항목 안에서 ID 로 이어서 조회함
         val cursorValue = cursorPaginationRequestDto.cursorValue ?: return path.isNull.and(idCondition)
-        val value = parseCursor(cursorValue) ?: throw BusinessException(CommonError.INVALID_INPUT_VALUE)
+        val value = parseCursor(cursorValue) ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "목록을 이어서 불러올 수 없어요. 새로고침해 주세요.")
 
         /**
          * CREATED_AT + ASC 인 경우 SQL 예시

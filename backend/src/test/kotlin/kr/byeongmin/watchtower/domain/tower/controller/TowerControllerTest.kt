@@ -7,8 +7,6 @@ import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
 import kr.byeongmin.watchtower.domain.tower.service.HotTowerService
 import kr.byeongmin.watchtower.domain.tower.service.TowerService
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
-import kr.byeongmin.watchtower.global.dto.SuccessDataResponse
-import kr.byeongmin.watchtower.global.dto.SuccessResponse
 import kr.byeongmin.watchtower.global.security.MemberIdArgumentResolver
 import kr.byeongmin.watchtower.global.security.MemberPrinciple
 import org.junit.jupiter.api.AfterEach
@@ -72,10 +70,6 @@ class TowerControllerTest {
 
     @Test
     fun `로그인한 회원의 타워 등록 요청을 처리할 수 있음`() {
-        /** given */
-        whenever(towerService.createTower(eq(21L), any()))
-            .thenReturn(SuccessResponse())
-
         /** when */
         val result = mvc.perform(
             post("/api/v1/towers")
@@ -96,7 +90,6 @@ class TowerControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.isSuccess").value(true))
 
         verify(towerService).createTower(
             memberId = 21L,
@@ -114,7 +107,7 @@ class TowerControllerTest {
     fun `타워 상세에서 수집 주기와 운영 상태와 마지막 변경의 AI 요약을 확인할 수 있음`() {
         /** given */
         whenever(towerService.getTower(21L, 7L))
-            .thenReturn(SuccessDataResponse(towerResponseDto))
+            .thenReturn(towerResponseDto)
 
         /** when */
         val result = mvc.perform(get("/api/v1/towers/7"))
@@ -122,10 +115,10 @@ class TowerControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.id").value(7))
-            .andExpect(jsonPath("$.data.fetchInterval").value("PT10M"))
-            .andExpect(jsonPath("$.data.status").value(TowerStatus.READY.name))
-            .andExpect(jsonPath("$.data.latestAiSummary").value("재입고됨"))
+            .andExpect(jsonPath("$.id").value(7))
+            .andExpect(jsonPath("$.fetchInterval").value("PT10M"))
+            .andExpect(jsonPath("$.status").value(TowerStatus.READY.name))
+            .andExpect(jsonPath("$.latestAiSummary").value("재입고됨"))
     }
 
     @Test
@@ -133,16 +126,14 @@ class TowerControllerTest {
         /** given */
         whenever(towerService.updateTower(eq(21L), eq(7L), any()))
             .thenReturn(
-                SuccessDataResponse(
-                    towerResponseDto.copy(
-                        name = "배송 감시",
-                        fetchInterval = Duration.ofMinutes(15),
-                        includeInStat = false,
-                        detectTextChange = true,
-                        detectImageChange = false,
-                        ignoreDateTime = false,
-                        detectionAreaSelector = null
-                    )
+                towerResponseDto.copy(
+                    name = "배송 감시",
+                    fetchInterval = Duration.ofMinutes(15),
+                    includeInStat = false,
+                    detectTextChange = true,
+                    detectImageChange = false,
+                    ignoreDateTime = false,
+                    detectionAreaSelector = null
                 )
             )
 
@@ -168,8 +159,8 @@ class TowerControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.name").value("배송 감시"))
-            .andExpect(jsonPath("$.data.fetchInterval").value("PT15M"))
+            .andExpect(jsonPath("$.name").value("배송 감시"))
+            .andExpect(jsonPath("$.fetchInterval").value("PT15M"))
 
         verify(towerService).updateTower(
             memberId = 21L,
@@ -188,17 +179,12 @@ class TowerControllerTest {
 
     @Test
     fun `타워를 삭제할 수 있음`() {
-        /** given */
-        whenever(towerService.deleteTower(21L, 7L))
-            .thenReturn(SuccessResponse())
-
         /** when */
         val result = mvc.perform(delete("/api/v1/towers/7"))
 
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.isSuccess").value(true))
 
         verify(towerService).deleteTower(memberId = 21L, towerId = 7L)
     }
@@ -207,7 +193,7 @@ class TowerControllerTest {
     fun `크롤링에 실패한 타워를 재시도하면 바뀐 타워 상태를 응답함`() {
         /** given */
         whenever(towerService.retryCrawl(21L, 7L))
-            .thenReturn(SuccessDataResponse(towerResponseDto.copy(status = TowerStatus.RUNNING)))
+            .thenReturn(towerResponseDto.copy(status = TowerStatus.RUNNING))
 
         /** when */
         val result = mvc.perform(post("/api/v1/towers/7/crawl-retry"))
@@ -215,7 +201,7 @@ class TowerControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.status").value(TowerStatus.RUNNING.name))
+            .andExpect(jsonPath("$.status").value(TowerStatus.RUNNING.name))
 
         verify(towerService).retryCrawl(memberId = 21L, towerId = 7L)
     }
@@ -224,7 +210,7 @@ class TowerControllerTest {
     fun `타워를 일시정지하면 바뀐 타워 상태를 응답함`() {
         /** given */
         whenever(towerService.pauseTower(21L, 7L))
-            .thenReturn(SuccessDataResponse(towerResponseDto.copy(status = TowerStatus.PAUSED)))
+            .thenReturn(towerResponseDto.copy(status = TowerStatus.PAUSED))
 
         /** when */
         val result = mvc.perform(post("/api/v1/towers/7/pause"))
@@ -232,7 +218,7 @@ class TowerControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.status").value(TowerStatus.PAUSED.name))
+            .andExpect(jsonPath("$.status").value(TowerStatus.PAUSED.name))
 
         verify(towerService).pauseTower(memberId = 21L, towerId = 7L)
     }
@@ -241,7 +227,7 @@ class TowerControllerTest {
     fun `일시정지한 타워를 다시 시작하면 바뀐 타워 상태를 응답함`() {
         /** given */
         whenever(towerService.resumeTower(21L, 7L))
-            .thenReturn(SuccessDataResponse(towerResponseDto.copy(status = TowerStatus.READY)))
+            .thenReturn(towerResponseDto.copy(status = TowerStatus.READY))
 
         /** when */
         val result = mvc.perform(post("/api/v1/towers/7/resume"))
@@ -249,7 +235,7 @@ class TowerControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.status").value(TowerStatus.READY.name))
+            .andExpect(jsonPath("$.status").value(TowerStatus.READY.name))
 
         verify(towerService).resumeTower(memberId = 21L, towerId = 7L)
     }
@@ -258,9 +244,7 @@ class TowerControllerTest {
     fun `타워에 등록된 감지 조건 목록을 조회할 수 있음`() {
         /** given */
         whenever(towerService.getDetectionConditions(21L, 7L)).thenReturn(
-            SuccessDataResponse(
-                listOf(KeywordConditionResponseDto(id = 2L, keyword = "품절", satisfiedWhen = PresenceChange.DISAPPEAR))
-            )
+            listOf(KeywordConditionResponseDto(id = 2L, keyword = "품절", satisfiedWhen = PresenceChange.DISAPPEAR))
         )
 
         /** when */
@@ -269,16 +253,12 @@ class TowerControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data[0].id").value(2))
+            .andExpect(jsonPath("$[0].id").value(2))
 
     }
 
     @Test
     fun `기존 타워에 키워드 감지 조건을 추가할 수 있음`() {
-        /** given */
-        whenever(towerService.createDetectionCondition(eq(21L), eq(7L), any()))
-            .thenReturn(SuccessResponse())
-
         /** when */
         val result = mvc.perform(
             post("/api/v1/towers/7/conditions")
@@ -293,7 +273,6 @@ class TowerControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.isSuccess").value(true))
 
         verify(towerService).createDetectionCondition(
             memberId = 21L,
@@ -304,17 +283,12 @@ class TowerControllerTest {
 
     @Test
     fun `타워에서 더 이상 사용하지 않을 감지 조건을 삭제할 수 있음`() {
-        /** given */
-        whenever(towerService.deleteDetectionCondition(21L, 7L, 3L))
-            .thenReturn(SuccessResponse())
-
         /** when */
         val result = mvc.perform(delete("/api/v1/towers/7/conditions/3"))
 
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.isSuccess").value(true))
 
         verify(towerService).deleteDetectionCondition(memberId = 21L, towerId = 7L, conditionId = 3L)
     }
@@ -323,17 +297,15 @@ class TowerControllerTest {
     fun `타워의 변경 기록에서 감지 시각과 칠한 스크린샷 여부와 변경 요약 및 알림 시각을 확인할 수 있음`() {
         /** given */
         whenever(towerService.getTowerChangedSnapshots(21L, 7L)).thenReturn(
-            SuccessDataResponse(
-                listOf(
-                    TowerSnapshotResponseDto(
-                        id = 41L,
-                        detectedAt = LocalDateTime.of(2026, 10, 20, 12, 30, 1),
-                        hasHighlightedScreenshot = true,
-                        hasDifferentText = true,
-                        hasDifferentImage = true,
-                        aiDiffSummary = "상품이 재입고됨",
-                        notifiedAt = LocalDateTime.of(2026, 10, 20, 12, 35, 6)
-                    )
+            listOf(
+                TowerSnapshotResponseDto(
+                    id = 41L,
+                    detectedAt = LocalDateTime.of(2026, 10, 20, 12, 30, 1),
+                    hasHighlightedScreenshot = true,
+                    hasDifferentText = true,
+                    hasDifferentImage = true,
+                    aiDiffSummary = "상품이 재입고됨",
+                    notifiedAt = LocalDateTime.of(2026, 10, 20, 12, 35, 6)
                 )
             )
         )
@@ -344,13 +316,13 @@ class TowerControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data[0].id").value(41))
-            .andExpect(jsonPath("$.data[0].detectedAt").value("2026-10-20T12:30:01"))
-            .andExpect(jsonPath("$.data[0].hasHighlightedScreenshot").value(true))
-            .andExpect(jsonPath("$.data[0].hasDifferentText").value(true))
-            .andExpect(jsonPath("$.data[0].hasDifferentImage").value(true))
-            .andExpect(jsonPath("$.data[0].aiDiffSummary").value("상품이 재입고됨"))
-            .andExpect(jsonPath("$.data[0].notifiedAt").value("2026-10-20T12:35:06"))
+            .andExpect(jsonPath("$[0].id").value(41))
+            .andExpect(jsonPath("$[0].detectedAt").value("2026-10-20T12:30:01"))
+            .andExpect(jsonPath("$[0].hasHighlightedScreenshot").value(true))
+            .andExpect(jsonPath("$[0].hasDifferentText").value(true))
+            .andExpect(jsonPath("$[0].hasDifferentImage").value(true))
+            .andExpect(jsonPath("$[0].aiDiffSummary").value("상품이 재입고됨"))
+            .andExpect(jsonPath("$[0].notifiedAt").value("2026-10-20T12:35:06"))
 
     }
 
@@ -376,12 +348,10 @@ class TowerControllerTest {
         /** given */
         whenever(towerService.updateDetectionCondition(eq(21L), eq(7L), eq(3L), any()))
             .thenReturn(
-                SuccessDataResponse(
-                    KeywordConditionResponseDto(
-                        id = 3L,
-                        keyword = "품절",
-                        satisfiedWhen = PresenceChange.DISAPPEAR
-                    )
+                KeywordConditionResponseDto(
+                    id = 3L,
+                    keyword = "품절",
+                    satisfiedWhen = PresenceChange.DISAPPEAR
                 )
             )
 
@@ -403,8 +373,8 @@ class TowerControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.keyword").value("품절"))
-            .andExpect(jsonPath("$.data.satisfiedWhen").value(PresenceChange.DISAPPEAR.name))
+            .andExpect(jsonPath("$.keyword").value("품절"))
+            .andExpect(jsonPath("$.satisfiedWhen").value(PresenceChange.DISAPPEAR.name))
 
         verify(towerService).updateDetectionCondition(
             memberId = 21L,
@@ -422,13 +392,11 @@ class TowerControllerTest {
         /** given */
         whenever(hotService.getTrendingTowers())
             .thenReturn(
-                SuccessDataResponse(
-                    listOf(
-                        HotTowerResponseDto(
-                            domain = "example.com",
-                            url = "https://example.com",
-                            detectionCount = 12
-                        )
+                listOf(
+                    HotTowerResponseDto(
+                        domain = "example.com",
+                        url = "https://example.com",
+                        detectionCount = 12
                     )
                 )
             )
@@ -440,7 +408,7 @@ class TowerControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data[0].detectionCount").value(12))
+            .andExpect(jsonPath("$[0].detectionCount").value(12))
 
         verifyNoInteractions(towerService)
     }

@@ -1,72 +1,75 @@
 package kr.byeongmin.watchtower.global.security
 
 import jakarta.servlet.FilterChain
-import kr.byeongmin.watchtower.global.error.AuthError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.whenever
+import org.springframework.http.HttpStatus
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException
-import tools.jackson.module.kotlin.jacksonObjectMapper
-import java.time.LocalDateTime
+import org.springframework.security.authentication.LockedException
+import org.springframework.web.server.ResponseStatusException
+import org.springframework.web.servlet.HandlerExceptionResolver
+import org.springframework.web.servlet.ModelAndView
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNotNull
 
 class SecurityExceptionHandlerFilterTest {
-    private val objectMapper = jacksonObjectMapper()
-    private val filter = SecurityExceptionHandlerFilter(objectMapper)
+    private val handlerExceptionResolver = mock<HandlerExceptionResolver>()
+    private val filter = SecurityExceptionHandlerFilter(handlerExceptionResolver)
+    private val request = MockHttpServletRequest()
+    private val response = MockHttpServletResponse()
 
     @Test
-    fun `후속 처리에서 발생한 비즈니스 예외를 응답으로 변환함`() {
+    fun `후속 필터에서 발생한 예외는 전역 예외 처리기가 응답하도록 넘김`() {
         /** given */
-        val request = MockHttpServletRequest()
-        val response = MockHttpServletResponse()
-        val chain = mock<FilterChain>()
-        doThrow(
-            BusinessException(
-                AuthError.UNAUTHORIZED,
-                LocalDateTime.of(2026, 8, 2, 12, 34, 56)
-            )
-        ).`when`(chain).doFilter(request, response)
+        val exception = ResponseStatusException(HttpStatus.NOT_FOUND)
+        val chain = mock<FilterChain> {
+            on { doFilter(request, response) } doThrow exception
+        }
+        whenever(handlerExceptionResolver.resolveException(request, response, null, exception)).thenReturn(ModelAndView())
 
         /** when */
         filter.doFilter(request, response, chain)
 
         /** then */
-        assertEquals(200, response.status)
-        assertEquals("application/json;charset=UTF-8", response.contentType)
-        val body = objectMapper.readTree(response.contentAsString)
-        assertEquals(false, assertNotNull(body["isSuccess"], response.contentAsString).booleanValue())
-        assertEquals(AuthError.UNAUTHORIZED.statusCode, body["statusCode"].stringValue())
+        verify(handlerExceptionResolver).resolveException(eq(request), eq(response), isNull(), eq(exception))
     }
 
     @Test
-    fun `인증 오류가 없는 요청은 그대로 처리를 이어감`() {
+    fun `후속 필터에서 인증 예외가 발생하면 예외의 이유를 담은 401 로 응답하게 넘김`() {
         /** given */
-        val request = MockHttpServletRequest()
-        val response = MockHttpServletResponse()
-        val chain = mock<FilterChain>()
+        val chain = mock<FilterChain> {
+            on { doFilter(request, response) } doThrow LockedException("정지된 계정")
+        }
 
         /** when */
         filter.doFilter(request, response, chain)
 
         /** then */
-        verify(chain).doFilter(request, response)
+        verify(handlerExceptionResolver).resolveException(
+            eq(request),
+            eq(response),
+            isNull(),
+            argThat { this is ResponseStatusException && statusCode == HttpStatus.UNAUTHORIZED && reason == "정지된 계정" }
+        )
     }
 
     @Test
-    fun `일반 예외는 인증 오류 응답으로 바꾸지 않고 그대로 전파함`() {
+    fun `전역 예외 처리기가 처리하지 못한 예외는 그대로 전파함`() {
         /** given */
-        val request = MockHttpServletRequest()
-        val response = MockHttpServletResponse()
-        val chain = mock<FilterChain>()
         val exception = IllegalStateException("예상하지 못한 예외")
-        doThrow(exception).`when`(chain).doFilter(request, response)
+        val chain = mock<FilterChain> {
+            on { doFilter(request, response) } doThrow exception
+        }
 
         /** when */
         val thrown = assertFailsWith<IllegalStateException> {
@@ -78,36 +81,43 @@ class SecurityExceptionHandlerFilterTest {
     }
 
     @Test
-    fun `인증 정보가 없으면 인증이 필요하다는 오류를 응답함`() {
+    fun `예외가 없는 요청은 그대로 처리를 이어감`() {
         /** given */
-        val response = MockHttpServletResponse()
+        val chain = mock<FilterChain>()
 
         /** when */
-        filter.commence(MockHttpServletRequest(), response, AuthenticationCredentialsNotFoundException("인증 정보 없음"))
+        filter.doFilter(request, response, chain)
 
         /** then */
-        assertEquals(200, response.status)
-        assertEquals("application/json;charset=UTF-8", response.contentType)
-        assertEquals(
-            AuthError.UNAUTHORIZED.statusCode,
-            objectMapper.readTree(response.contentAsString)["statusCode"].stringValue()
+        verify(chain).doFilter(request, response)
+        verifyNoInteractions(handlerExceptionResolver)
+    }
+
+    @Test
+    fun `인증 정보가 없으면 예외의 이유를 담은 401 로 응답하게 넘김`() {
+        /** when */
+        filter.commence(request, response, AuthenticationCredentialsNotFoundException("인증 정보 없음"))
+
+        /** then */
+        verify(handlerExceptionResolver).resolveException(
+            eq(request),
+            eq(response),
+            isNull(),
+            argThat { this is ResponseStatusException && statusCode == HttpStatus.UNAUTHORIZED && reason == "인증 정보 없음" }
         )
     }
 
     @Test
-    fun `접근이 거부되면 권한이 없다는 오류를 응답함`() {
-        /** given */
-        val response = MockHttpServletResponse()
-
+    fun `접근이 거부되면 403 으로 응답하게 넘김`() {
         /** when */
-        filter.handle(MockHttpServletRequest(), response, AccessDeniedException("접근 거부"))
+        filter.handle(request, response, AccessDeniedException("접근 거부"))
 
         /** then */
-        assertEquals(200, response.status)
-        assertEquals("application/json;charset=UTF-8", response.contentType)
-        assertEquals(
-            AuthError.ACCESS_DENIED.statusCode,
-            objectMapper.readTree(response.contentAsString)["statusCode"].stringValue()
+        verify(handlerExceptionResolver).resolveException(
+            eq(request),
+            eq(response),
+            isNull(),
+            argThat { this is ResponseStatusException && statusCode == HttpStatus.FORBIDDEN }
         )
     }
 }

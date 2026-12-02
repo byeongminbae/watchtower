@@ -8,7 +8,6 @@ import kr.byeongmin.watchtower.domain.admin.dto.MemberStatusUpdateRequestDto
 import kr.byeongmin.watchtower.domain.admin.dto.TowerStatusUpdateRequestDto
 import kr.byeongmin.watchtower.domain.admin.service.AdminService
 import kr.byeongmin.watchtower.domain.tower.dto.TowerResponseDto
-import kr.byeongmin.watchtower.global.dto.SuccessDataResponse
 import kr.byeongmin.watchtower.global.pagination.BaseSortField
 import kr.byeongmin.watchtower.global.pagination.OffsetPaginationRequestDto
 import kr.byeongmin.watchtower.global.pagination.OffsetPaginationResponseDto
@@ -27,7 +26,7 @@ class AdminController(
     fun updateTowerStatus(
         @PathVariable towerId: Long,
         @RequestBody towerStatusUpdateRequestDto: TowerStatusUpdateRequestDto
-    ): SuccessDataResponse<TowerResponseDto> {
+    ): TowerResponseDto {
         return adminService.updateTowerStatus(
             towerId = towerId,
             towerStatusUpdateRequestDto = towerStatusUpdateRequestDto
@@ -39,7 +38,7 @@ class AdminController(
     fun getTowers(
         @Valid @ParameterObject offsetPaginationRequestDto: OffsetPaginationRequestDto,
         @RequestParam(defaultValue = "ID") sortField: BaseSortField
-    ): SuccessDataResponse<OffsetPaginationResponseDto<TowerResponseDto>> {
+    ): OffsetPaginationResponseDto<TowerResponseDto> {
         return adminService.getTowers(offsetPaginationRequestDto, sortField)
     }
 
@@ -48,7 +47,7 @@ class AdminController(
     fun getMembers(
         @Valid @ParameterObject offsetPaginationRequestDto: OffsetPaginationRequestDto,
         @RequestParam(defaultValue = "ID") sortField: BaseSortField
-    ): SuccessDataResponse<OffsetPaginationResponseDto<MemberResponseDto>> {
+    ): OffsetPaginationResponseDto<MemberResponseDto> {
         return adminService.getMembers(offsetPaginationRequestDto, sortField)
     }
 
@@ -57,7 +56,7 @@ class AdminController(
     fun updateMemberRole(
         @PathVariable memberId: Long,
         @RequestBody memberRoleUpdateRequestDto: MemberRoleUpdateRequestDto
-    ): SuccessDataResponse<MemberResponseDto> {
+    ): MemberResponseDto {
         return adminService.updateMemberRole(
             memberId = memberId,
             memberRoleUpdateRequestDto = memberRoleUpdateRequestDto
@@ -69,7 +68,7 @@ class AdminController(
     fun updateMemberStatus(
         @PathVariable memberId: Long,
         @Valid @RequestBody memberStatusUpdateRequestDto: MemberStatusUpdateRequestDto
-    ): SuccessDataResponse<MemberResponseDto> {
+    ): MemberResponseDto {
         return adminService.updateMemberStatus(
             memberId = memberId,
             memberStatusUpdateRequestDto = memberStatusUpdateRequestDto

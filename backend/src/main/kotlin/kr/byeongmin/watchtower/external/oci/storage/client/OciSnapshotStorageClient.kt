@@ -7,8 +7,6 @@ import com.oracle.bmc.objectstorage.requests.GetObjectRequest
 import com.oracle.bmc.objectstorage.requests.PutObjectRequest
 import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.vo.Screenshot
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
@@ -50,11 +48,7 @@ class OciSnapshotStorageClient(
             .putObjectBody(png.inputStream())
             .build()
 
-        try {
-            objectStorageClient.putObject(putObjectRequest)
-        } catch (exception: BmcException) {
-            throw BusinessException(error = CommonError.EXTERNAL_API_ERROR, cause = exception)
-        }
+        objectStorageClient.putObject(putObjectRequest)
     }
 
     /** 앞선 정리가 객체만 지우고 실패했을 때 다시 지울 수 있도록 이미 없는 객체는 지운 것으로 봄 */
@@ -68,10 +62,9 @@ class OciSnapshotStorageClient(
         try {
             objectStorageClient.deleteObject(deleteObjectRequest)
         } catch (exception: BmcException) {
-            if (isObjectNotFound(exception)) {
-                return
+            if (!isObjectNotFound(exception)) {
+                throw exception
             }
-            throw BusinessException(error = CommonError.EXTERNAL_API_ERROR, cause = exception)
         }
     }
 
@@ -82,11 +75,7 @@ class OciSnapshotStorageClient(
             .objectName(objectName)
             .build()
 
-        try {
-            return objectStorageClient.getObject(getObjectRequest).inputStream.use { it.readAllBytes() }
-        } catch (exception: BmcException) {
-            throw BusinessException(error = CommonError.EXTERNAL_API_ERROR, cause = exception)
-        }
+        return objectStorageClient.getObject(getObjectRequest).inputStream.use { it.readAllBytes() }
     }
 
     private fun isObjectNotFound(exception: BmcException): Boolean {

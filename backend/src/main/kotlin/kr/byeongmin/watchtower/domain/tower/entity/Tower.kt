@@ -4,16 +4,15 @@ import jakarta.persistence.*
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
-import kr.byeongmin.watchtower.domain.tower.error.TowerError
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.entity.Base
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.hibernate.annotations.DynamicUpdate
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.time.Duration
 import java.time.LocalDateTime
 
@@ -93,7 +92,7 @@ class Tower private constructor(
 
     fun throwIfNothingToDetect() {
         if (!detectTextChange && !detectImageChange && conditions.all { it.isDeleted() }) {
-            throw BusinessException(TowerError.HAS_NO_DETECTION)
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "텍스트 변화, 이미지 변화, 감지 조건 중 하나 이상은 켜야 해요.")
         }
     }
 
@@ -134,48 +133,51 @@ class Tower private constructor(
     // TODO: 요청이 DLQ 로 가거나 만료돼 결과가 오지 않으면 RUNNING 에서 벗어나지 못함. 요청 시각을 기록하고 오래 RUNNING 인 타워를 ERROR 로 돌리는 스케줄러 추가
     fun markCrawlRequested() {
         if (status != TowerStatus.READY) {
-            throw BusinessException(TowerError.CRAWL_NOT_REQUESTABLE)
+            throw ResponseStatusException(HttpStatus.CONFLICT, "크롤링 대기 중인 타워만 크롤링을 요청할 수 있어요.")
         }
         this.status = TowerStatus.RUNNING
     }
 
     fun markCrawlRetryRequested() {
         if (status != TowerStatus.ERROR) {
-            throw BusinessException(TowerError.CRAWL_NOT_RETRYABLE)
+            throw ResponseStatusException(HttpStatus.CONFLICT, "크롤링에 실패한 타워만 다시 시도할 수 있어요.")
         }
         this.status = TowerStatus.RUNNING
     }
 
     fun changeStatusByAdmin(status: TowerStatus) {
         if (!status.isAdminChangeable()) {
-            throw BusinessException(CommonError.INVALID_INPUT_VALUE)
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "관리자가 바꿀 수 없는 타워 상태예요.")
         }
         this.status = status
     }
 
     fun throwIfNotMemberChangeable() {
         if (!status.isMemberChangeable()) {
-            throw BusinessException(CommonError.PERMISSION_DENIED)
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "관리자가 정지한 타워는 바꿀 수 없어요.")
         }
     }
 
     fun pause() {
         if (!status.isPausable()) {
-            throw BusinessException(TowerError.NOT_PAUSABLE)
+            throw ResponseStatusException(HttpStatus.CONFLICT, "이미 일시정지했거나 관리자가 정지한 타워는 일시정지할 수 없어요.")
         }
         this.status = TowerStatus.PAUSED
     }
 
     fun resume() {
         if (!status.isResumable()) {
-            throw BusinessException(TowerError.NOT_RESUMABLE)
+            throw ResponseStatusException(HttpStatus.CONFLICT, "일시정지한 타워만 다시 시작할 수 있어요.")
         }
         this.status = TowerStatus.READY
     }
 
     fun throwIfConditionQuotaExceeded() {
         if (conditions.count { !it.isDeleted() } > createdBy.plan.maxConditionQuantity) {
-            throw BusinessException(TowerError.CONDITION_QUOTA_EXCEEDED)
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "타워 하나에 조건을 ${createdBy.plan.maxConditionQuantity}개까지 등록할 수 있어요."
+            )
         }
     }
 

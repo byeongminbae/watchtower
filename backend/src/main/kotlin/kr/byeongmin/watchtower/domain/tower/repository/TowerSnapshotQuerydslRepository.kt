@@ -9,7 +9,7 @@ import kr.byeongmin.watchtower.domain.tower.entity.QTowerSnapshot.towerSnapshot
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.vo.LatestChangeAiSummary
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.utils.forceNotNull
 import org.springframework.stereotype.Repository
 import java.time.LocalDateTime
 
@@ -59,7 +59,7 @@ class TowerSnapshotQuerydslRepository(
             .fetch()
             .map {
                 LatestChangeAiSummary(
-                    towerId = it.get(towerSnapshot.tower.id).ifNullThrow(),
+                    towerId = it.get(towerSnapshot.tower.id).forceNotNull(),
                     aiSummary = it.get(towerSnapshot.aiDiffSummary)
                 )
             }

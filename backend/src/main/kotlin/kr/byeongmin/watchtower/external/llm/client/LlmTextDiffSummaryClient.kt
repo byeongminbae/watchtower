@@ -2,13 +2,10 @@ package kr.byeongmin.watchtower.external.llm.client
 
 import com.openai.client.OpenAIClient
 import com.openai.core.JsonValue
-import com.openai.errors.OpenAIException
 import com.openai.models.chat.completions.ChatCompletionCreateParams
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kr.byeongmin.watchtower.domain.tower.client.TextDiffSummaryClient
 import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 
@@ -28,11 +25,7 @@ class LlmTextDiffSummaryClient(
             .addUserMessage(truncateDiff(textDiff.unifiedDiff))
             .build()
 
-        val answer = try {
-            openAiClient.chat().completions().create(request).choices().first().message().content().orElse("")
-        } catch (exception: OpenAIException) {
-            throw BusinessException(error = CommonError.EXTERNAL_API_ERROR, cause = exception)
-        }
+        val answer = openAiClient.chat().completions().create(request).choices().first().message().content().orElse("")
         return extractSummary(answer)
     }
 
@@ -52,7 +45,7 @@ class LlmTextDiffSummaryClient(
             ?.trim()
         if (summary.isNullOrEmpty() || (summary.length > MAX_SUMMARY_LENGTH)) {
             logger.warn { "한 줄 요약으로 쓸 수 없는 응답 answer=$answer" }
-            throw BusinessException(error = CommonError.EXTERNAL_API_ERROR)
+            throw IllegalStateException("LLM 응답을 한 줄 요약으로 쓸 수 없음")
         }
         return summary
     }

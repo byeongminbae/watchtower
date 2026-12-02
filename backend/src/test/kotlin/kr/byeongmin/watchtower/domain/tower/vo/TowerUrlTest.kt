@@ -1,18 +1,18 @@
 package kr.byeongmin.watchtower.domain.tower.vo
 
-import kr.byeongmin.watchtower.domain.tower.error.TowerError
 import kr.byeongmin.watchtower.external.dns.DnsResolver
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import tools.jackson.databind.exc.ValueInstantiationException
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.net.InetAddress
 import kotlin.test.*
+import kotlin.test.assertIs
 
 class TowerUrlTest {
     private val mapper = jacksonObjectMapper()
@@ -80,12 +80,13 @@ class TowerUrlTest {
         whenever(dnsResolver.resolveAll(url.host)).thenReturn(listOf(InetAddress.ofLiteral("127.0.0.1")))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             url.validateIsExternalIp(dnsResolver)
         }
 
         /** then */
-        assertEquals(TowerError.URL_NOT_ALLOWED, exception.error)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("내부망처럼 허용되지 않는 주소는 등록할 수 없어요.", exception.reason)
     }
 
     @ParameterizedTest
@@ -102,7 +103,7 @@ class TowerUrlTest {
     )
     fun `HTTP 또는 HTTPS 절대 주소가 아니면 감시 대상 URL로 사용할 수 없음`(value: String) {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             TowerUrl.from(value)
         }
         val deserializationException = assertFailsWith<ValueInstantiationException> {
@@ -110,10 +111,10 @@ class TowerUrlTest {
         }
 
         /** then */
-        assertEquals(CommonError.INVALID_INPUT_VALUE, exception.error)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
         assertEquals(
-            CommonError.INVALID_INPUT_VALUE,
-            assertIs<BusinessException>(deserializationException.cause).error
+            HttpStatus.BAD_REQUEST,
+            assertIs<ResponseStatusException>(deserializationException.cause).statusCode
         )
     }
 }

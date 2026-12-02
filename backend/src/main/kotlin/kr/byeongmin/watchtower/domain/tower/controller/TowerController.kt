@@ -6,8 +6,6 @@ import kr.byeongmin.watchtower.domain.tower.dto.*
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.domain.tower.service.HotTowerService
 import kr.byeongmin.watchtower.domain.tower.service.TowerService
-import kr.byeongmin.watchtower.global.dto.SuccessDataResponse
-import kr.byeongmin.watchtower.global.dto.SuccessResponse
 import kr.byeongmin.watchtower.global.security.MemberId
 import org.springframework.http.CacheControl
 import org.springframework.http.MediaType
@@ -26,13 +24,13 @@ class TowerController(
     fun createTower(
         @MemberId memberId: Long,
         @Valid @RequestBody towerCreateRequestDto: TowerCreateRequestDto
-    ): SuccessResponse {
-        return towerService.createTower(memberId = memberId, towerCreateRequestDto = towerCreateRequestDto)
+    ) {
+        towerService.createTower(memberId = memberId, towerCreateRequestDto = towerCreateRequestDto)
     }
 
     @Operation(summary = "실시간 인기 URL 조회")
     @GetMapping("/trending")
-    fun getTrendingTowers(): SuccessDataResponse<List<HotTowerResponseDto>> {
+    fun getTrendingTowers(): List<HotTowerResponseDto> {
         return hotTowerService.getTrendingTowers()
     }
 
@@ -41,7 +39,7 @@ class TowerController(
     fun getTower(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
-    ): SuccessDataResponse<TowerResponseDto> {
+    ): TowerResponseDto {
         return towerService.getTower(memberId = memberId, towerId = towerId)
     }
 
@@ -51,7 +49,7 @@ class TowerController(
         @MemberId memberId: Long,
         @PathVariable towerId: Long,
         @Valid @RequestBody towerUpdateRequestDto: TowerUpdateRequestDto
-    ): SuccessDataResponse<TowerResponseDto> {
+    ): TowerResponseDto {
         return towerService.updateTower(
             memberId = memberId,
             towerId = towerId,
@@ -64,8 +62,8 @@ class TowerController(
     fun deleteTower(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
-    ): SuccessResponse {
-        return towerService.deleteTower(memberId = memberId, towerId = towerId)
+    ) {
+        towerService.deleteTower(memberId = memberId, towerId = towerId)
     }
 
     @Operation(summary = "크롤링에 실패한 타워 재시도")
@@ -73,7 +71,7 @@ class TowerController(
     fun retryCrawl(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
-    ): SuccessDataResponse<TowerResponseDto> {
+    ): TowerResponseDto {
         return towerService.retryCrawl(memberId = memberId, towerId = towerId)
     }
 
@@ -82,7 +80,7 @@ class TowerController(
     fun pauseTower(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
-    ): SuccessDataResponse<TowerResponseDto> {
+    ): TowerResponseDto {
         return towerService.pauseTower(memberId = memberId, towerId = towerId)
     }
 
@@ -91,7 +89,7 @@ class TowerController(
     fun resumeTower(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
-    ): SuccessDataResponse<TowerResponseDto> {
+    ): TowerResponseDto {
         return towerService.resumeTower(memberId = memberId, towerId = towerId)
     }
 
@@ -100,7 +98,7 @@ class TowerController(
     fun getDetectionConditions(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
-    ): SuccessDataResponse<List<DetectionConditionResponseDto>> {
+    ): List<DetectionConditionResponseDto> {
         return towerService.getDetectionConditions(memberId = memberId, towerId = towerId)
     }
 
@@ -110,8 +108,8 @@ class TowerController(
         @MemberId memberId: Long,
         @PathVariable towerId: Long,
         @Valid @RequestBody detectionConditionCreateRequestDto: DetectionConditionCreateRequestDto
-    ): SuccessResponse {
-        return towerService.createDetectionCondition(
+    ) {
+        towerService.createDetectionCondition(
             memberId = memberId,
             towerId = towerId,
             detectionConditionCreateRequestDto = detectionConditionCreateRequestDto
@@ -125,7 +123,7 @@ class TowerController(
         @PathVariable towerId: Long,
         @PathVariable conditionId: Long,
         @Valid @RequestBody detectionConditionUpdateRequestDto: DetectionConditionUpdateRequestDto
-    ): SuccessDataResponse<DetectionConditionResponseDto> {
+    ): DetectionConditionResponseDto {
         return towerService.updateDetectionCondition(
             memberId = memberId,
             towerId = towerId,
@@ -140,8 +138,8 @@ class TowerController(
         @MemberId memberId: Long,
         @PathVariable towerId: Long,
         @PathVariable conditionId: Long
-    ): SuccessResponse {
-        return towerService.deleteDetectionCondition(
+    ) {
+        towerService.deleteDetectionCondition(
             memberId = memberId,
             towerId = towerId,
             conditionId = conditionId
@@ -153,7 +151,7 @@ class TowerController(
     fun getTowerChangedSnapshots(
         @MemberId memberId: Long,
         @PathVariable towerId: Long
-    ): SuccessDataResponse<List<TowerSnapshotResponseDto>> {
+    ): List<TowerSnapshotResponseDto> {
         return towerService.getTowerChangedSnapshots(memberId = memberId, towerId = towerId)
     }
 

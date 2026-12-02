@@ -1,9 +1,7 @@
 package kr.byeongmin.watchtower.external.discord.client
 
-import kr.byeongmin.watchtower.domain.auth.error.SocialAccountError
+import kr.byeongmin.watchtower.domain.notification.exception.RecipientUnreachableException
 import kr.byeongmin.watchtower.external.discord.dto.DiscordUserResponseDto
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import net.dv8tion.jda.api.JDA
 import net.dv8tion.jda.api.entities.UserSnowflake
 import net.dv8tion.jda.api.entities.channel.concrete.PrivateChannel
@@ -35,11 +33,12 @@ class DiscordClient(
             .header(AUTHORIZATION, "Bearer $accessToken")
             .retrieve()
             .body<DiscordUserResponseDto>()
-            ?: throw BusinessException(CommonError.EXTERNAL_API_ERROR)
+            ?: throw IllegalStateException("Discord 사용자 응답 본문이 비어 있음")
     }
 
     fun addGuildMember(userId: String, accessToken: String) {
-        val guild = getDiscordBot().getGuildById(guildId) ?: throw BusinessException(CommonError.EXTERNAL_API_ERROR)
+        val guild = getDiscordBot().getGuildById(guildId)
+            ?: throw IllegalStateException("Discord 봇이 서버를 찾지 못함 guildId=$guildId")
         guild.addMember(accessToken, UserSnowflake.fromId(userId)).complete()
     }
 
@@ -47,8 +46,15 @@ class DiscordClient(
         sendDirectMessage(userId) { it.sendMessage(content) }
     }
 
-    fun sendMessageWithImage(userId: String, content: String, image: ByteArray) {
-        sendDirectMessage(userId) { it.sendMessage(content).addFiles(FileUpload.fromData(image, IMAGE_FILE_NAME)) }
+    fun sendMessageWithImageOrTextOnly(userId: String, content: String, image: ByteArray) {
+        try {
+            sendDirectMessage(userId) { it.sendMessage(content).addFiles(FileUpload.fromData(image, IMAGE_FILE_NAME)) }
+        } catch (exception: ErrorResponseException) {
+            if (exception.errorResponse != ErrorResponse.REQUEST_ENTITY_TOO_LARGE) {
+                throw exception
+            }
+            sendMessage(userId, content)
+        }
     }
 
     private fun sendDirectMessage(userId: String, createMessage: (PrivateChannel) -> MessageCreateAction) {
@@ -56,21 +62,15 @@ class DiscordClient(
             val directMessageChannel = getDiscordBot().openPrivateChannelById(userId).complete()
             createMessage(directMessageChannel).setAllowedMentions(emptySet()).complete()
         } catch (exception: ErrorResponseException) {
-            throw toMessageRejectedException(exception)
+            if (exception.errorResponse == ErrorResponse.CANNOT_SEND_TO_USER) {
+                throw RecipientUnreachableException(exception)
+            }
+            throw exception
         }
     }
 
     private fun getDiscordBot(): JDA {
-        return discordBot ?: throw BusinessException(CommonError.EXTERNAL_API_ERROR)
-    }
-
-    private fun toMessageRejectedException(exception: ErrorResponseException): BusinessException {
-        val error = when (exception.errorResponse) {
-            ErrorResponse.CANNOT_SEND_TO_USER -> SocialAccountError.DISCORD_DIRECT_MESSAGE_BLOCKED
-            ErrorResponse.REQUEST_ENTITY_TOO_LARGE -> SocialAccountError.DISCORD_ATTACHMENT_TOO_LARGE
-            else -> CommonError.EXTERNAL_API_ERROR
-        }
-        return BusinessException(error = error, cause = exception)
+        return discordBot ?: throw IllegalStateException("Discord 봇 접속을 끈 환경임")
     }
 
     companion object {

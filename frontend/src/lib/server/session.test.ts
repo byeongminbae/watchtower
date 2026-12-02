@@ -8,7 +8,7 @@ beforeEach(() => vi.stubEnv("INTERNAL_API_BASE_URL", "http://backend:8080"));
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); mocks.redirect.mockClear(); });
 it("관리자 페이지의 서버 검사는 일반 회원을 관리자 화면에 진입시키지 않을 것이다", async () => {
   // given
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ isSuccess: true, data: { memberId: 7, role: "NORMAL" }, timestamp: "2026-10-26" }));
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ memberId: 7, role: "NORMAL" }));
   // when
   const pending = requireServerSession(true);
   // then
@@ -16,7 +16,7 @@ it("관리자 페이지의 서버 검사는 일반 회원을 관리자 화면에
 });
 it("위조된 쿠키라도 서버가 인증을 거부하면 로그인 화면으로 이동할 것이다", async () => {
   // given
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ isSuccess: false, statusCode: "AUT_001", message: "인증 필요" }));
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ status: 401, detail: "인증 필요" }, { status: 401 }));
   // when
   const pending = requireServerSession(true);
   // then
@@ -24,7 +24,7 @@ it("위조된 쿠키라도 서버가 인증을 거부하면 로그인 화면으�
 });
 it("서버가 관리자라고 확인한 경우에만 관리자 페이지 접근을 허용할 것이다", async () => {
   // given
-  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ isSuccess: true, data: { memberId: 7, role: "ADMIN" }, timestamp: "2026-10-26" }));
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ memberId: 7, role: "ADMIN" }));
   // when
   const session = await requireServerSession(true);
   // then

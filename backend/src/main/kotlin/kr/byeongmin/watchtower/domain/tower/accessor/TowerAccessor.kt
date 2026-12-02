@@ -4,11 +4,10 @@ import kr.byeongmin.watchtower.domain.tower.entity.DetectionCondition
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
 import kr.byeongmin.watchtower.domain.tower.repository.*
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import kr.byeongmin.watchtower.global.pagination.BaseSortField
 import kr.byeongmin.watchtower.global.pagination.CursorPaginationRequestDto
 import kr.byeongmin.watchtower.global.pagination.OffsetPaginationRequestDto
+import kr.byeongmin.watchtower.global.utils.getOrThrowNotFound
 import org.springframework.data.domain.Page
 import org.springframework.stereotype.Component
 import java.time.LocalDateTime
@@ -31,12 +30,12 @@ class TowerAccessor(
 
     fun getOwnedTower(towerId: Long, memberId: Long): Tower {
         return towerRepository.findByIdAndCreatedBy_IdAndDeletedAtIsNull(towerId, memberId)
-            ?: throw BusinessException(CommonError.RESOURCE_NOT_FOUND)
+            .getOrThrowNotFound("타워를 찾을 수 없어요.")
     }
 
     fun getOwnedTowerForUpdate(towerId: Long, memberId: Long): Tower {
         return towerRepository.findTowerForUpdateByIdAndCreatedBy_IdAndDeletedAtIsNull(towerId, memberId)
-            ?: throw BusinessException(CommonError.RESOURCE_NOT_FOUND)
+            .getOrThrowNotFound("타워를 찾을 수 없어요.")
     }
 
     fun findTowers(offsetPaginationRequestDto: OffsetPaginationRequestDto, sortField: BaseSortField): Page<Tower> {

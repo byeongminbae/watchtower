@@ -3,16 +3,16 @@ package kr.byeongmin.watchtower.domain.member.entity
 import kr.byeongmin.watchtower.domain.auth.entity.DiscordAccount
 import kr.byeongmin.watchtower.domain.member.enums.MemberRole
 import kr.byeongmin.watchtower.domain.subscription.entity.Plan
-import kr.byeongmin.watchtower.global.error.AuthError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import org.springframework.security.authentication.DisabledException
+import org.springframework.security.authentication.LockedException
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 
 class MemberTest {
@@ -51,12 +51,12 @@ class MemberTest {
         member.ban(now, "반복적인 정책 위반")
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val result = runCatching {
             member.ensureSignInAllowed()
         }
 
         /** then */
-        assertEquals(AuthError.BANNED_ACCOUNT, exception.error)
+        assertIs<LockedException>(result.exceptionOrNull())
     }
 
     @Test
@@ -71,12 +71,12 @@ class MemberTest {
         member.delete()
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val result = runCatching {
             member.ensureSignInAllowed()
         }
 
         /** then */
-        assertEquals(AuthError.ALREADY_DELETED_ACCOUNT, exception.error)
+        assertIs<DisabledException>(result.exceptionOrNull())
     }
 
     @ParameterizedTest

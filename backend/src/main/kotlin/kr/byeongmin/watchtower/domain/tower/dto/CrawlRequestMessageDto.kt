@@ -3,7 +3,7 @@ package kr.byeongmin.watchtower.domain.tower.dto
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.entity.persistedId
 import java.time.LocalDateTime
 
 /**
@@ -46,7 +46,7 @@ data class CrawlRequestMessageDto(
         ): CrawlRequestMessageDto {
             val comparableSnapshot = latestSnapshot?.takeIf { it.hasSameDetectionArea(tower.detectionAreaSelector) }
             return CrawlRequestMessageDto(
-                towerId = tower.id.ifNullThrow(),
+                towerId = tower.persistedId,
                 url = tower.url,
                 extraction = Extraction(
                     detectionAreaSelector = tower.detectionAreaSelector,

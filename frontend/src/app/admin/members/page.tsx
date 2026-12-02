@@ -33,7 +33,7 @@ export default function AdminMembersPage() {
   const [reason, setReason] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
-  const { data, loading, error, refetch } = useApiData(() => adminApi.getMembers({ ...criteria, page }).then(r => r.data), [criteria, page]);
+  const { data, loading, error, refetch } = useApiData(() => adminApi.getMembers({ ...criteria, page }), [criteria, page]);
 
   async function update() {
     if (target === null || busy) return;
