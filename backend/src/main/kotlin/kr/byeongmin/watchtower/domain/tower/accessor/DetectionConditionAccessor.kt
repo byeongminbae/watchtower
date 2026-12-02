@@ -3,8 +3,7 @@ package kr.byeongmin.watchtower.domain.tower.accessor
 import kr.byeongmin.watchtower.domain.tower.entity.DetectionCondition
 import kr.byeongmin.watchtower.domain.tower.repository.DetectionConditionQuerydslRepository
 import kr.byeongmin.watchtower.domain.tower.repository.DetectionConditionRepository
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
+import kr.byeongmin.watchtower.global.utils.getOrThrowNotFound
 import org.springframework.stereotype.Component
 
 @Component
@@ -14,7 +13,7 @@ class DetectionConditionAccessor(
 ) {
     fun getOwnedDetectionConditions(towerId: Long, memberId: Long): List<DetectionCondition> {
         return detectionConditionQuerydslRepository.findByTowerIdAndMemberId(towerId, memberId)
-            ?: throw BusinessException(CommonError.RESOURCE_NOT_FOUND)
+            .getOrThrowNotFound("감지 조건을 찾을 수 없어요.")
     }
 
     fun getOwnedDetectionCondition(conditionId: Long, towerId: Long, memberId: Long): DetectionCondition {
@@ -22,7 +21,7 @@ class DetectionConditionAccessor(
             conditionId,
             towerId,
             memberId
-        ) ?: throw BusinessException(CommonError.RESOURCE_NOT_FOUND)
+        ).getOrThrowNotFound("감지 조건을 찾을 수 없어요.")
     }
 
     fun save(condition: DetectionCondition): DetectionCondition {

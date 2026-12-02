@@ -1,12 +1,12 @@
 package kr.byeongmin.watchtower.domain.tower.vo
 
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 
 data class Keyword(val value: String) {
     init {
         if (value.isBlank()) {
-            throw BusinessException(CommonError.INVALID_INPUT_VALUE)
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "키워드를 입력해 주세요.")
         }
     }
 }

@@ -1,8 +1,7 @@
 package kr.byeongmin.watchtower.global.repository
 
 import kr.byeongmin.watchtower.global.entity.HistoryBase
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
+import kr.byeongmin.watchtower.global.utils.getOrThrowNotFound
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.repository.NoRepositoryBean
 import kotlin.jvm.optionals.getOrNull
@@ -15,6 +14,6 @@ interface HistoryBaseRepository<T : HistoryBase, ID : Any> : JpaRepository<T, ID
     }
 
     fun get(id: ID): T {
-        return find(id) ?: throw BusinessException(CommonError.RESOURCE_NOT_FOUND)
+        return find(id).getOrThrowNotFound("요청한 정보를 찾을 수 없어요.")
     }
 }

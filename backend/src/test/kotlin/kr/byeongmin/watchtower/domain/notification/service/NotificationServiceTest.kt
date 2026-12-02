@@ -8,13 +8,11 @@ import kr.byeongmin.watchtower.domain.notification.accessor.NotificationAccessor
 import kr.byeongmin.watchtower.domain.notification.accessor.NotificationDeliveryAccessor
 import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.notification.entity.NotificationDelivery
-import kr.byeongmin.watchtower.domain.notification.error.NotificationError
 import kr.byeongmin.watchtower.domain.notification.event.NotificationDeliverySucceededEvent
+import kr.byeongmin.watchtower.domain.notification.exception.RecipientUnreachableException
 import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.*
 import org.springframework.context.ApplicationEventPublisher
@@ -176,7 +174,7 @@ class NotificationServiceTest {
     fun `알림을 받을 수 없는 계정의 발송은 재시도하지 않고 포기함`() {
         /** given */
         stubSendableUntilProcessed()
-        doThrow(BusinessException(NotificationError.RECIPIENT_UNREACHABLE))
+        doThrow(RecipientUnreachableException(RuntimeException("DM 차단")))
             .whenever(socialAccount).sendNotification(socialAccountNotifier, content, null)
 
         /** when */
@@ -192,7 +190,7 @@ class NotificationServiceTest {
     fun `일시적인 오류로 보내지 못한 발송은 지수 백오프로 계산한 시각에 다시 보냄`() {
         /** given */
         whenever(notificationDeliveryAccessor.findFirstSendableDeliveryForUpdate(now)).thenReturn(notificationDelivery, null)
-        doThrow(BusinessException(CommonError.EXTERNAL_API_ERROR))
+        doThrow(RuntimeException("외부 서비스 실패"))
             .whenever(socialAccount).sendNotification(socialAccountNotifier, content, null)
 
         /** when */
@@ -213,7 +211,7 @@ class NotificationServiceTest {
     fun `재시도 한도를 넘겨도 보내지 못한 발송은 포기하고 운영자에게 알림`() {
         /** given */
         stubSendableUntilProcessed()
-        val exception = BusinessException(CommonError.EXTERNAL_API_ERROR)
+        val exception = RuntimeException("외부 서비스 실패")
         doThrow(exception).whenever(socialAccount).sendNotification(socialAccountNotifier, content, null)
 
         /** when */

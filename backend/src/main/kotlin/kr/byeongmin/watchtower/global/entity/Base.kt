@@ -3,12 +3,13 @@ package kr.byeongmin.watchtower.global.entity
 import jakarta.persistence.Column
 import jakarta.persistence.EntityListeners
 import jakarta.persistence.MappedSuperclass
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
+import kr.byeongmin.watchtower.global.utils.forceNotNull
 import kr.byeongmin.watchtower.global.utils.isNotNull
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.annotation.LastModifiedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -49,8 +50,13 @@ abstract class Base {
 
     fun delete() {
         if (deletedAt.isNotNull()) {
-            throw BusinessException(CommonError.RESOURCE_ALREADY_DELETED)
+            throw ResponseStatusException(HttpStatus.CONFLICT, "이미 삭제됐어요.")
         }
         deletedAt = LocalDateTime.now(ZoneId.of("UTC"))
     }
 }
+
+val Base.persistedId: Long
+    get() {
+        return id.forceNotNull()
+    }

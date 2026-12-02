@@ -56,9 +56,9 @@ function ShareRow({ label, count, total }: { readonly label: React.ReactNode; re
 }
 
 export default function AdminPage() {
-  const towers = useApiData(() => adminApi.getWatchStats().then(r => r.data), []);
-  const members = useApiData(() => adminApi.getMemberStats().then(r => r.data), []);
-  const auth = useApiData(() => adminApi.getAuthStats().then(r => r.data), []);
+  const towers = useApiData(() => adminApi.getWatchStats(), []);
+  const members = useApiData(() => adminApi.getMemberStats(), []);
+  const auth = useApiData(() => adminApi.getAuthStats(), []);
   const watchingCount = towers.data ? towers.data.readyCount + towers.data.runningCount : undefined;
 
   return <main className="flex flex-col gap-6 py-6">

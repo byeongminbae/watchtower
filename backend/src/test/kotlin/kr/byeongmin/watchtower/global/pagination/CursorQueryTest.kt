@@ -1,9 +1,9 @@
 package kr.byeongmin.watchtower.global.pagination
 
 import com.querydsl.core.types.dsl.Expressions
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -15,7 +15,7 @@ class CursorQueryTest {
     @Test
     fun `커서 변환 람다가 null을 반환하면 입력 오류로 처리함`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             CursorQuery.createFieldCursorCondition(
                 quantity,
                 id,
@@ -24,7 +24,7 @@ class CursorQueryTest {
         }
 
         /** then */
-        assertEquals(CommonError.INVALID_INPUT_VALUE, exception.error)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
     }
 
     @Test

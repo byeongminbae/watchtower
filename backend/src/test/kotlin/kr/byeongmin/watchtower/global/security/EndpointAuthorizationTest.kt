@@ -140,7 +140,7 @@ class EndpointAuthorizationTest {
         val response = authController.getSession(MemberPrinciple(21L, "NORMAL"))
 
         /** then */
-        assertEquals(21L, response.data.memberId)
+        assertEquals(21L, response.memberId)
     }
 
     @Test

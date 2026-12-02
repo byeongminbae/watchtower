@@ -3,7 +3,6 @@ package kr.byeongmin.watchtower.domain.auth.controller
 import io.swagger.v3.oas.annotations.Operation
 import kr.byeongmin.watchtower.domain.auth.dto.CsrfTokenResponseDto
 import kr.byeongmin.watchtower.domain.auth.dto.MemberSessionResponseDto
-import kr.byeongmin.watchtower.global.dto.SuccessDataResponse
 import kr.byeongmin.watchtower.global.security.MemberOnly
 import kr.byeongmin.watchtower.global.security.MemberPrinciple
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -20,8 +19,8 @@ class AuthController {
     @MemberOnly
     fun getSession(
         @AuthenticationPrincipal principal: MemberPrinciple
-    ): SuccessDataResponse<MemberSessionResponseDto> {
-        return SuccessDataResponse(MemberSessionResponseDto(principal.memberId, principal.role))
+    ): MemberSessionResponseDto {
+        return MemberSessionResponseDto(principal.memberId, principal.role)
     }
 
     /**
@@ -32,7 +31,7 @@ class AuthController {
         description = "기존 토큰이 없으면 스프링이 토큰을 생성해서 세션(없으면 같이 생성)에 저장함"
     )
     @GetMapping("/csrf")
-    fun getCsrfToken(csrfToken: CsrfToken): SuccessDataResponse<CsrfTokenResponseDto> {
-        return SuccessDataResponse(CsrfTokenResponseDto(csrfToken.token, csrfToken.headerName))
+    fun getCsrfToken(csrfToken: CsrfToken): CsrfTokenResponseDto {
+        return CsrfTokenResponseDto(csrfToken.token, csrfToken.headerName)
     }
 }

@@ -3,7 +3,7 @@ package kr.byeongmin.watchtower.domain.tower.sender
 import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.notification.service.NotificationService
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.utils.forceNotNull
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import java.time.ZoneOffset
@@ -31,7 +31,7 @@ class TowerNotificationSender(
                     aiDiffSummaryLine +
                     differentImageLine +
                     "> \uD83D\uDD59 **감지된 시각** <t:${
-                        tower.lastFetchedAt.ifNullThrow().toEpochSecond(ZoneOffset.UTC)
+                        tower.lastFetchedAt.forceNotNull().toEpochSecond(ZoneOffset.UTC)
                     }:f>\n" +
                     "> \uD83D\uDC40 **대상 페이지** <${tower.url}>\n" +
                     "$frontendUrl/watches/${tower.id}",

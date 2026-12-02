@@ -2,10 +2,9 @@ package kr.byeongmin.watchtower.domain.member.accessor
 
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.member.repository.MemberRepository
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
-import kr.byeongmin.watchtower.global.pagination.OffsetPaginationRequestDto
 import kr.byeongmin.watchtower.global.pagination.BaseSortField
+import kr.byeongmin.watchtower.global.pagination.OffsetPaginationRequestDto
+import kr.byeongmin.watchtower.global.utils.getOrThrowNotFound
 import org.springframework.data.domain.Page
 import org.springframework.stereotype.Component
 import java.time.LocalDateTime
@@ -20,12 +19,12 @@ class MemberAccessor(
 
     fun getMember(memberId: Long): Member {
         return findMember(memberId)
-            ?: throw BusinessException(CommonError.RESOURCE_NOT_FOUND)
+            .getOrThrowNotFound("회원을 찾을 수 없어요.")
     }
 
     fun getMemberForUpdate(memberId: Long): Member {
         return memberRepository.findMemberForUpdateByIdAndDeletedAtIsNull(memberId)
-            ?: throw BusinessException(CommonError.RESOURCE_NOT_FOUND)
+            .getOrThrowNotFound("회원을 찾을 수 없어요.")
     }
 
     fun save(member: Member): Member {

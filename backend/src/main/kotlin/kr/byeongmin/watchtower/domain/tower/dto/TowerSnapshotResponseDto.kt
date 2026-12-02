@@ -1,7 +1,8 @@
 package kr.byeongmin.watchtower.domain.tower.dto
 
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.entity.persistedId
+import kr.byeongmin.watchtower.global.utils.forceNotNull
 import kr.byeongmin.watchtower.global.utils.isNotNull
 import java.time.LocalDateTime
 
@@ -18,8 +19,8 @@ data class TowerSnapshotResponseDto(
     companion object {
         fun from(towerSnapshot: TowerSnapshot): TowerSnapshotResponseDto {
             return TowerSnapshotResponseDto(
-                id = towerSnapshot.id.ifNullThrow(),
-                detectedAt = towerSnapshot.createdAt.ifNullThrow(),
+                id = towerSnapshot.persistedId,
+                detectedAt = towerSnapshot.createdAt.forceNotNull(),
                 hasHighlightedScreenshot = towerSnapshot.highlightedScreenshotObjectName.isNotNull(),
                 hasDifferentText = towerSnapshot.hasDifferentText,
                 hasDifferentImage = towerSnapshot.hasDifferentImage,

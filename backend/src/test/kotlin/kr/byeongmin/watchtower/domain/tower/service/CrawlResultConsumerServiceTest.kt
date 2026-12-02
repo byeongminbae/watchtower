@@ -26,8 +26,6 @@ import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.*
 import org.springframework.transaction.PlatformTransactionManager
@@ -380,7 +378,7 @@ class CrawlResultConsumerServiceTest {
         whenever(towerAccessor.findTower(7L)).thenReturn(tower)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
         doReturn(true).whenever(tower).detectsChange(any(), any())
-        whenever(snapshotStorageClient.getScreenshot(any())).thenThrow(BusinessException(CommonError.EXTERNAL_API_ERROR))
+        whenever(snapshotStorageClient.getScreenshot(any())).thenThrow(RuntimeException("외부 서비스 실패"))
 
         /** when */
         crawlResultConsumerService.applyCrawlResults()
@@ -621,7 +619,7 @@ class CrawlResultConsumerServiceTest {
         whenever(crawlQueueClient.fetchCrawlResults()).thenReturn(listOf(fetchedResultMessage("receipt")))
         whenever(towerAccessor.findTower(7L)).thenReturn(tower)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
-        whenever(textDiffSummaryClient.summarize(any())).thenThrow(BusinessException(CommonError.EXTERNAL_API_ERROR))
+        whenever(textDiffSummaryClient.summarize(any())).thenThrow(RuntimeException("외부 서비스 실패"))
 
         /** when */
         crawlResultConsumerService.applyCrawlResults()
@@ -709,7 +707,7 @@ class CrawlResultConsumerServiceTest {
         KeywordCondition.from(keywordOnlyTower, Keyword("재입고"), PresenceChange.APPEAR)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
         whenever(snapshotStorageClient.getText(any()))
-            .thenThrow(BusinessException(CommonError.EXTERNAL_API_ERROR))
+            .thenThrow(RuntimeException("외부 서비스 실패"))
 
         /** when */
         crawlResultConsumerService.applyCrawlResults()

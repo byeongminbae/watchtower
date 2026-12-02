@@ -3,8 +3,6 @@ package kr.byeongmin.watchtower.global.config
 import kr.byeongmin.watchtower.domain.auth.controller.AuthController
 import kr.byeongmin.watchtower.domain.member.enums.MemberRole
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
-import kr.byeongmin.watchtower.global.error.AuthError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import kr.byeongmin.watchtower.global.exception.GlobalExceptionHandler
 import kr.byeongmin.watchtower.global.security.MemberPrinciple
 import kr.byeongmin.watchtower.global.security.SecurityConfig
@@ -19,11 +17,14 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration
+import org.springframework.boot.autoconfigure.context.MessageSourceAutoConfiguration
 import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.mock.web.MockHttpSession
+import org.springframework.security.authentication.LockedException
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
@@ -93,10 +94,9 @@ class OpenApiTestSessionTest {
 
         /** then */
         issueResult.andExpect(status().isOk)
-            .andExpect(jsonPath("$.isSuccess").value(true))
         sessionResult
-            .andExpect(jsonPath("$.data.memberId").value(principal.memberId))
-            .andExpect(jsonPath("$.data.role").value(MemberRole.ADMIN.name))
+            .andExpect(jsonPath("$.memberId").value(principal.memberId))
+            .andExpect(jsonPath("$.role").value(MemberRole.ADMIN.name))
     }
 
     @Test
@@ -109,7 +109,8 @@ class OpenApiTestSessionTest {
 
         /** then */
         result
-            .andExpect(jsonPath("$.statusCode").value(AuthError.ACCESS_DENIED.statusCode))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.detail").value("권한이 없어요."))
 
         verifyNoInteractions(sessionMemberLoader)
     }
@@ -119,7 +120,7 @@ class OpenApiTestSessionTest {
         /** given */
         val memberId = 21L
         whenever(sessionMemberLoader.getMemberPrinciple(memberId))
-            .thenThrow(BusinessException(AuthError.BANNED_ACCOUNT))
+            .thenThrow(LockedException("정지된 계정"))
         val session = MockHttpSession()
         val csrf = getCsrfHeader(session)
 
@@ -133,9 +134,12 @@ class OpenApiTestSessionTest {
         val sessionResult = mvc.perform(get("/api/v1/auth/session").session(session))
 
         /** then */
-        issueResult.andExpect(jsonPath("$.statusCode").value(AuthError.BANNED_ACCOUNT.statusCode))
+        issueResult
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.detail").value("정지된 계정"))
         sessionResult
-            .andExpect(jsonPath("$.statusCode").value(AuthError.UNAUTHORIZED.statusCode))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.detail").value("로그인이 필요해요."))
     }
 
     @ParameterizedTest
@@ -158,12 +162,13 @@ class OpenApiTestSessionTest {
         val result = mvc.perform(get("/api/v1/auth/csrf").session(session))
             .andExpect(status().isOk)
             .andReturn()
-        val data = objectMapper.readTree(result.response.contentAsString)["data"]
+        val data = objectMapper.readTree(result.response.contentAsString)
         return data["headerName"].stringValue() to data["token"].stringValue()
     }
 
     @Configuration
     @EnableWebMvc
+    @ImportAutoConfiguration(MessageSourceAutoConfiguration::class)
     @Import(
         SecurityConfig::class,
         OpenApiConfig::class,

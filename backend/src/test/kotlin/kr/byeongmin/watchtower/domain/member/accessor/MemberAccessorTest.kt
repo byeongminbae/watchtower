@@ -2,8 +2,6 @@ package kr.byeongmin.watchtower.domain.member.accessor
 
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.member.repository.MemberRepository
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import kr.byeongmin.watchtower.global.pagination.BaseSortField
 import kr.byeongmin.watchtower.global.pagination.OffsetPaginationRequestDto
 import org.junit.jupiter.api.Test
@@ -13,6 +11,8 @@ import org.mockito.kotlin.whenever
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -23,24 +23,24 @@ class MemberAccessorTest {
     @Test
     fun `회원을 찾을 수 없으면 회원 조회에 실패함`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             memberAccessor.getMember(21L)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verify(memberRepository).findByIdAndDeletedAtIsNull(21L)
     }
 
     @Test
     fun `회원을 찾을 수 없으면 락 획득에 실패함`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             memberAccessor.getMemberForUpdate(21L)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verify(memberRepository).findMemberForUpdateByIdAndDeletedAtIsNull(21L)
     }
 

@@ -6,16 +6,12 @@ import io.swagger.v3.oas.models.Components
 import io.swagger.v3.oas.models.OpenAPI
 import io.swagger.v3.oas.models.Operation
 import io.swagger.v3.oas.models.PathItem
-import io.swagger.v3.oas.models.media.Content
-import io.swagger.v3.oas.models.media.MediaType
-import io.swagger.v3.oas.models.media.Schema
 import io.swagger.v3.oas.models.responses.ApiResponse
 import io.swagger.v3.oas.models.responses.ApiResponses
 import io.swagger.v3.oas.models.security.SecurityRequirement
 import io.swagger.v3.oas.models.security.SecurityScheme
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
-import kr.byeongmin.watchtower.global.dto.SuccessResponse
 import kr.byeongmin.watchtower.global.security.MemberId
 import kr.byeongmin.watchtower.global.security.SessionMemberLoader
 import org.springdoc.core.utils.SpringDocUtils
@@ -70,12 +66,7 @@ class OpenApiConfig {
                     .responses(
                         ApiResponses().addApiResponse(
                             "200",
-                            ApiResponse().description("로그아웃 성공").content(
-                                Content().addMediaType(
-                                    "application/json",
-                                    MediaType().schema(Schema<Any>().`$ref`("#/components/schemas/SuccessResponse"))
-                                )
-                            )
+                            ApiResponse().description("로그아웃 성공")
                         )
                     )
             )
@@ -99,11 +90,10 @@ class OpenApiConfig {
             @RequestParam("memberId") memberId: Long,
             request: HttpServletRequest,
             response: HttpServletResponse
-        ): SuccessResponse {
+        ) {
             val securityContext = SecurityContextHolder.createEmptyContext()
             securityContext.authentication = sessionMemberLoader.getMemberPrinciple(memberId).to()
             securityContextRepository.saveContext(securityContext, request, response)
-            return SuccessResponse()
         }
     }
 }

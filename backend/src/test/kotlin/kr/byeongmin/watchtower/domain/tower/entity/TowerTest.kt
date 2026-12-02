@@ -6,18 +6,17 @@ import kr.byeongmin.watchtower.domain.tower.dto.TowerCreateRequestDto
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
-import kr.byeongmin.watchtower.domain.tower.error.TowerError
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.time.Duration
 import java.time.LocalDateTime
 import kotlin.test.*
@@ -111,24 +110,26 @@ class TowerTest {
         tower.changeStatusByAdmin(status)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             tower.markCrawlRetryRequested()
         }
 
         /** then */
-        assertEquals(TowerError.CRAWL_NOT_RETRYABLE, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("크롤링에 실패한 타워만 다시 시도할 수 있어요.", exception.reason)
         assertEquals(status, tower.status)
     }
 
     @Test
     fun `크롤링 중인 타워는 재시도해 크롤링 요청을 또 넣을 수 없음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             tower.markCrawlRetryRequested()
         }
 
         /** then */
-        assertEquals(TowerError.CRAWL_NOT_RETRYABLE, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("크롤링에 실패한 타워만 다시 시도할 수 있어요.", exception.reason)
     }
 
     @Test
@@ -150,24 +151,26 @@ class TowerTest {
         tower.changeStatusByAdmin(status)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             tower.markCrawlRequested()
         }
 
         /** then */
-        assertEquals(TowerError.CRAWL_NOT_REQUESTABLE, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("크롤링 대기 중인 타워만 크롤링을 요청할 수 있어요.", exception.reason)
         assertEquals(status, tower.status)
     }
 
     @Test
     fun `크롤링 중인 타워는 크롤링을 또 시작할 수 없음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             tower.markCrawlRequested()
         }
 
         /** then */
-        assertEquals(TowerError.CRAWL_NOT_REQUESTABLE, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("크롤링 대기 중인 타워만 크롤링을 요청할 수 있어요.", exception.reason)
         assertEquals(TowerStatus.RUNNING, tower.status)
     }
 
@@ -177,12 +180,12 @@ class TowerTest {
         tower.changeStatusByAdmin(TowerStatus.READY)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             tower.changeStatusByAdmin(TowerStatus.RUNNING)
         }
 
         /** then */
-        assertEquals(CommonError.INVALID_INPUT_VALUE, exception.error)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
         assertEquals(TowerStatus.READY, tower.status)
     }
 
@@ -283,10 +286,11 @@ class TowerTest {
         val nothingDetectingTower = request.copy(detectTextChange = false, detectImageChange = false).to(owner)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> { nothingDetectingTower.throwIfNothingToDetect() }
+        val exception = assertFailsWith<ResponseStatusException> { nothingDetectingTower.throwIfNothingToDetect() }
 
         /** then */
-        assertEquals(TowerError.HAS_NO_DETECTION, exception.error)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("텍스트 변화, 이미지 변화, 감지 조건 중 하나 이상은 켜야 해요.", exception.reason)
     }
 
     @Test
@@ -296,10 +300,11 @@ class TowerTest {
         KeywordCondition.from(keywordOnlyTower, Keyword("재입고"), PresenceChange.APPEAR).delete()
 
         /** when */
-        val exception = assertFailsWith<BusinessException> { keywordOnlyTower.throwIfNothingToDetect() }
+        val exception = assertFailsWith<ResponseStatusException> { keywordOnlyTower.throwIfNothingToDetect() }
 
         /** then */
-        assertEquals(TowerError.HAS_NO_DETECTION, exception.error)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("텍스트 변화, 이미지 변화, 감지 조건 중 하나 이상은 켜야 해요.", exception.reason)
     }
 
     @Test
@@ -417,12 +422,13 @@ class TowerTest {
     @Test
     fun `크롤링 중인 타워는 다시 시작할 수 없음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             tower.resume()
         }
 
         /** then */
-        assertEquals(TowerError.NOT_RESUMABLE, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("일시정지한 타워만 다시 시작할 수 있어요.", exception.reason)
         assertEquals(TowerStatus.RUNNING, tower.status)
     }
 
@@ -433,12 +439,13 @@ class TowerTest {
         tower.changeStatusByAdmin(status)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             tower.resume()
         }
 
         /** then */
-        assertEquals(TowerError.NOT_RESUMABLE, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("일시정지한 타워만 다시 시작할 수 있어요.", exception.reason)
         assertEquals(status, tower.status)
     }
 
@@ -471,12 +478,13 @@ class TowerTest {
         tower.changeStatusByAdmin(status)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             tower.pause()
         }
 
         /** then */
-        assertEquals(TowerError.NOT_PAUSABLE, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("이미 일시정지했거나 관리자가 정지한 타워는 일시정지할 수 없어요.", exception.reason)
         assertEquals(status, tower.status)
     }
 
@@ -486,12 +494,12 @@ class TowerTest {
         tower.changeStatusByAdmin(TowerStatus.SUSPENDED)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             tower.throwIfNotMemberChangeable()
         }
 
         /** then */
-        assertEquals(CommonError.PERMISSION_DENIED, exception.error)
+        assertEquals(HttpStatus.FORBIDDEN, exception.statusCode)
     }
 
     @Test
@@ -512,12 +520,13 @@ class TowerTest {
         repeat(4) { KeywordCondition.from(tower, Keyword("재고$it"), PresenceChange.APPEAR) }
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             tower.throwIfConditionQuotaExceeded()
         }
 
         /** then */
-        assertEquals(TowerError.CONDITION_QUOTA_EXCEEDED, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("타워 하나에 조건을 3개까지 등록할 수 있어요.", exception.reason)
     }
 
     @Test

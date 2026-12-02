@@ -5,9 +5,9 @@ import kr.byeongmin.watchtower.domain.auth.entity.SocialAccount
 import kr.byeongmin.watchtower.domain.member.enums.MemberRole
 import kr.byeongmin.watchtower.domain.subscription.entity.Plan
 import kr.byeongmin.watchtower.global.entity.Base
-import kr.byeongmin.watchtower.global.error.AuthError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import kr.byeongmin.watchtower.global.utils.isNotNull
+import org.springframework.security.authentication.DisabledException
+import org.springframework.security.authentication.LockedException
 import java.time.LocalDateTime
 
 /**
@@ -62,10 +62,10 @@ class Member private constructor(
 
     fun ensureSignInAllowed() {
         if (isDeleted()) {
-            throw BusinessException(AuthError.ALREADY_DELETED_ACCOUNT)
+            throw DisabledException("이미 탈퇴한 계정이에요.")
         }
         if (bannedAt.isNotNull()) {
-            throw BusinessException(AuthError.BANNED_ACCOUNT)
+            throw LockedException("정지된 계정이에요.")
         }
     }
 

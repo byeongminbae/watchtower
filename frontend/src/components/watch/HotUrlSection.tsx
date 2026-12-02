@@ -11,7 +11,7 @@ const ROTATION_INTERVAL_MS = 5_000;
 const MAX_HOT_URLS = 10;
 
 export default function HotUrlSection() {
-  const { data: hotUrls, loading, error } = useApiData(() => watchApi.getTrendingWatches().then(r => r.data), []);
+  const { data: hotUrls, loading, error } = useApiData(() => watchApi.getTrendingWatches(), []);
   const rankedUrls = hotUrls?.slice(0, MAX_HOT_URLS) ?? [];
   const [activeIndex, setActiveIndex] = React.useState(0);
 

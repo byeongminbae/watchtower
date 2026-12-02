@@ -6,7 +6,7 @@ import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
 import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.global.config.TimeProvider
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.entity.persistedId
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
@@ -48,10 +48,10 @@ class TowerMaintenanceService(
 
             deletedCount += transactionTemplate.execute {
                 towerSnapshotAccessor.deleteSnapshots(
-                    snapshotIds = expiredSnapshots.map { it.id.ifNullThrow() },
+                    snapshotIds = expiredSnapshots.map { it.persistedId },
                     deletedAt = now
                 )
-            }.ifNullThrow()
+            }
         }
     }
 

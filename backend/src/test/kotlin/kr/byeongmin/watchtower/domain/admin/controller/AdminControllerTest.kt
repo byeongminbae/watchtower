@@ -8,7 +8,6 @@ import kr.byeongmin.watchtower.domain.admin.service.AdminService
 import kr.byeongmin.watchtower.domain.member.enums.MemberRole
 import kr.byeongmin.watchtower.domain.tower.dto.TowerResponseDto
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
-import kr.byeongmin.watchtower.global.dto.SuccessDataResponse
 import kr.byeongmin.watchtower.global.pagination.BaseSortField
 import kr.byeongmin.watchtower.global.pagination.OffsetPaginationRequestDto
 import kr.byeongmin.watchtower.global.pagination.OffsetPaginationResponseDto
@@ -54,14 +53,12 @@ class AdminControllerTest {
             sortDirection = Sort.Direction.ASC
         )
         whenever(adminService.getTowers(request, BaseSortField.ID)).thenReturn(
-            SuccessDataResponse(
-                OffsetPaginationResponseDto(
-                    data = emptyList(),
-                    page = 0,
-                    size = 10,
-                    totalElements = 0,
-                    totalPages = 0
-                )
+            OffsetPaginationResponseDto(
+                data = emptyList(),
+                page = 0,
+                size = 10,
+                totalElements = 0,
+                totalPages = 0
             )
         )
 
@@ -86,32 +83,30 @@ class AdminControllerTest {
     fun `관리자는 검색어와 정렬 기준을 지정해 타워 목록을 조회할 수 있음`(sortField: BaseSortField) {
         /** given */
         whenever(adminService.getTowers(any(), eq(sortField))).thenReturn(
-            SuccessDataResponse(
-                OffsetPaginationResponseDto(
-                    data = listOf(
-                        TowerResponseDto(
-                            id = 7L,
-                            name = "재고 감시",
-                            url = "https://example.com/products",
-                            fetchInterval = Duration.ofMinutes(10),
-                            includeInStat = true,
-                            detectTextChange = true,
-                            detectImageChange = false,
-                            ignoreDateTime = false,
-                            detectionAreaSelector = null,
-                            status = TowerStatus.SUSPENDED,
-                            faviconUrl = null,
-                            lastFetchedAt = null,
-                            lastCrawlerResultCode = null,
-                            lastNotifiedAt = null,
-                            latestAiSummary = null
-                        )
-                    ),
-                    page = 2,
-                    size = 10,
-                    totalElements = 21,
-                    totalPages = 3
-                )
+            OffsetPaginationResponseDto(
+                data = listOf(
+                    TowerResponseDto(
+                        id = 7L,
+                        name = "재고 감시",
+                        url = "https://example.com/products",
+                        fetchInterval = Duration.ofMinutes(10),
+                        includeInStat = true,
+                        detectTextChange = true,
+                        detectImageChange = false,
+                        ignoreDateTime = false,
+                        detectionAreaSelector = null,
+                        status = TowerStatus.SUSPENDED,
+                        faviconUrl = null,
+                        lastFetchedAt = null,
+                        lastCrawlerResultCode = null,
+                        lastNotifiedAt = null,
+                        latestAiSummary = null
+                    )
+                ),
+                page = 2,
+                size = 10,
+                totalElements = 21,
+                totalPages = 3
             )
         )
 
@@ -128,7 +123,7 @@ class AdminControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.data[0].id").value(7))
+            .andExpect(jsonPath("$.data[0].id").value(7))
 
         verify(adminService).getTowers(
             OffsetPaginationRequestDto(query = "재고", page = 2, size = 10, sortDirection = Sort.Direction.ASC),
@@ -142,14 +137,12 @@ class AdminControllerTest {
         /** given */
         whenever(adminService.getMembers(any(), eq(sortField)))
             .thenReturn(
-                SuccessDataResponse(
-                    OffsetPaginationResponseDto(
-                        data = listOf(memberResponseDto),
-                        page = 2,
-                        size = 10,
-                        totalElements = 21,
-                        totalPages = 3
-                    )
+                OffsetPaginationResponseDto(
+                    data = listOf(memberResponseDto),
+                    page = 2,
+                    size = 10,
+                    totalElements = 21,
+                    totalPages = 3
                 )
             )
 
@@ -167,7 +160,7 @@ class AdminControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.data[0].id").value(21))
+            .andExpect(jsonPath("$.data[0].id").value(21))
 
         verify(adminService).getMembers(
             OffsetPaginationRequestDto(query = "회원", page = 2, size = 10, sortDirection = Sort.Direction.ASC),
@@ -180,24 +173,22 @@ class AdminControllerTest {
         /** given */
         whenever(adminService.updateTowerStatus(eq(7L), any()))
             .thenReturn(
-                SuccessDataResponse(
-                    TowerResponseDto(
-                        id = 7L,
-                        name = "타워",
-                        url = "https://example.com",
-                        fetchInterval = Duration.ofMinutes(10),
-                        includeInStat = true,
-                        detectTextChange = true,
-                        detectImageChange = false,
-                        ignoreDateTime = false,
-                        detectionAreaSelector = null,
-                        status = TowerStatus.SUSPENDED,
-                        faviconUrl = null,
-                        lastFetchedAt = null,
-                        lastCrawlerResultCode = null,
-                        lastNotifiedAt = null,
-                        latestAiSummary = null
-                    )
+                TowerResponseDto(
+                    id = 7L,
+                    name = "타워",
+                    url = "https://example.com",
+                    fetchInterval = Duration.ofMinutes(10),
+                    includeInStat = true,
+                    detectTextChange = true,
+                    detectImageChange = false,
+                    ignoreDateTime = false,
+                    detectionAreaSelector = null,
+                    status = TowerStatus.SUSPENDED,
+                    faviconUrl = null,
+                    lastFetchedAt = null,
+                    lastCrawlerResultCode = null,
+                    lastNotifiedAt = null,
+                    latestAiSummary = null
                 )
             )
 
@@ -216,7 +207,7 @@ class AdminControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.status").value(TowerStatus.SUSPENDED.name))
+            .andExpect(jsonPath("$.status").value(TowerStatus.SUSPENDED.name))
 
         verify(adminService).updateTowerStatus(
             towerId = 7L,
@@ -228,7 +219,7 @@ class AdminControllerTest {
     fun `관리자는 회원에게 관리자 권한을 부여할 수 있음`() {
         /** given */
         whenever(adminService.updateMemberRole(eq(21L), any()))
-            .thenReturn(SuccessDataResponse(memberResponseDto.copy(role = MemberRole.ADMIN)))
+            .thenReturn(memberResponseDto.copy(role = MemberRole.ADMIN))
 
         /** when */
         val result = mockMvc
@@ -245,7 +236,7 @@ class AdminControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.role").value(MemberRole.ADMIN.name))
+            .andExpect(jsonPath("$.role").value(MemberRole.ADMIN.name))
 
         verify(adminService).updateMemberRole(
             memberId = 21L,
@@ -264,7 +255,7 @@ class AdminControllerTest {
         val banReason = if (banned) "반복적인 정책 위반" else null
 
         whenever(adminService.updateMemberStatus(eq(21L), any()))
-            .thenReturn(SuccessDataResponse(memberResponseDto.copy(bannedAt = bannedAt, banReason = banReason)))
+            .thenReturn(memberResponseDto.copy(bannedAt = bannedAt, banReason = banReason))
 
         /** when */
         val result = mockMvc
@@ -281,8 +272,8 @@ class AdminControllerTest {
         /** then */
         result
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.bannedAt").value(bannedAt?.toString()))
-            .andExpect(jsonPath("$.data.banReason").value(banReason))
+            .andExpect(jsonPath("$.bannedAt").value(bannedAt?.toString()))
+            .andExpect(jsonPath("$.banReason").value(banReason))
 
         verify(adminService).updateMemberStatus(
             memberId = 21L,

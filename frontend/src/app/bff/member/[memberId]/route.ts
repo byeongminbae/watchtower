@@ -14,7 +14,7 @@ export async function GET(
 ): Promise<Response> {
   const { memberId } = await context.params;
   if (!/^[1-9]\d*$/u.test(memberId)) {
-    return invalidBffRequest("회원 식별자가 올바르지 않습니다.");
+    return invalidBffRequest("회원 식별자가 올바르지 않아요.");
   }
 
   return forwardBackendRequest(request, `/api/v1/member/${memberId}`, {

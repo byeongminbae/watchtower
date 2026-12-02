@@ -1,10 +1,11 @@
 package kr.byeongmin.watchtower.global.entity
 
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 
 class BaseTest {
@@ -28,12 +29,35 @@ class BaseTest {
         val originalDeletedAt = entity.deletedAt
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             entity.delete()
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_ALREADY_DELETED, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
         assertEquals(originalDeletedAt, entity.deletedAt)
+    }
+
+    @Test
+    fun `저장한 엔티티면 할당된 id 를 그대로 사용할 수 있음`() {
+        /** given */
+        val persistedEntity = object : Base() {
+            override val id: Long? = 7L
+        }
+
+        /** when */
+        val persistedId = persistedEntity.persistedId
+
+        /** then */
+        assertEquals(7L, persistedId)
+    }
+
+    @Test
+    fun `저장하지 않은 엔티티의 id 를 사용하면 잘못된 상태 예외가 발생함`() {
+        /** when */
+        val result = runCatching { entity.persistedId }
+
+        /** then */
+        assertIs<IllegalStateException>(result.exceptionOrNull())
     }
 }

@@ -12,22 +12,23 @@ import kr.byeongmin.watchtower.domain.tower.entity.*
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
-import kr.byeongmin.watchtower.domain.tower.error.TowerError
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.external.dns.DnsResolver
 import kr.byeongmin.watchtower.external.google.GoogleFaviconClient
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.*
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.net.InetAddress
 import java.time.Duration
 import java.time.LocalDateTime
 import kotlin.test.*
+import kotlin.test.assertIs
+import kotlin.test.assertSame
 
 class TowerServiceTest {
     private val towerAccessor = mock<TowerAccessor>()
@@ -93,13 +94,13 @@ class TowerServiceTest {
         whenever(towerAccessor.getOwnedTower(towerId, ownerId))
             .thenReturn(tower)
         whenever(towerAccessor.getOwnedTower(towerId, strangerId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
         whenever(towerAccessor.getOwnedTowerForUpdate(towerId, ownerId))
             .thenReturn(tower)
         whenever(towerAccessor.getOwnedTowerForUpdate(towerId, strangerId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
         whenever(detectionConditionAccessor.getOwnedDetectionCondition(3L, towerId, strangerId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
     }
 
     @Test
@@ -108,7 +109,7 @@ class TowerServiceTest {
         val towerCreateRequestDto = towerCreateRequest.copy(name = "재고-알림")
 
         /** when */
-        val response = towerService.createTower(ownerId, towerCreateRequestDto)
+        towerService.createTower(ownerId, towerCreateRequestDto)
 
         /** then */
         val savedTower = argumentCaptor<Tower>()
@@ -120,7 +121,6 @@ class TowerServiceTest {
         assertEquals(towerCreateRequestDto.name, savedTower.firstValue.name)
         assertEquals(towerCreateRequestDto.url.value, savedTower.firstValue.url)
         assertEquals(owner, savedTower.firstValue.createdBy)
-        assertEquals(true, response.isSuccess)
     }
 
     @Test
@@ -139,16 +139,17 @@ class TowerServiceTest {
     @Test
     fun `첫 크롤링 요청을 큐에 넣지 못하면 타워 등록이 실패함`() {
         /** given */
+        val queueFailure = RuntimeException("외부 서비스 실패")
         whenever(crawlRequestProducerService.requestCrawls(any(), any()))
-            .thenThrow(BusinessException(CommonError.EXTERNAL_API_ERROR))
+            .thenThrow(queueFailure)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<RuntimeException> {
             towerService.createTower(ownerId, towerCreateRequest)
         }
 
         /** then */
-        assertEquals(CommonError.EXTERNAL_API_ERROR, exception.error)
+        assertSame(queueFailure, exception)
     }
 
     @Test
@@ -168,7 +169,7 @@ class TowerServiceTest {
         val response = towerService.retryCrawl(ownerId, towerId)
 
         /** then */
-        assertEquals(TowerStatus.RUNNING, response.data.status)
+        assertEquals(TowerStatus.RUNNING, response.status)
         verify(crawlRequestProducerService).requestCrawls(listOf(failedTower), owner)
     }
 
@@ -178,24 +179,25 @@ class TowerServiceTest {
         whenever(towerAccessor.getOwnedTowerForUpdate(towerId, ownerId)).thenReturn(tower)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.retryCrawl(ownerId, towerId)
         }
 
         /** then */
-        assertEquals(TowerError.CRAWL_NOT_RETRYABLE, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("크롤링에 실패한 타워만 다시 시도할 수 있어요.", exception.reason)
         verify(crawlRequestProducerService, never()).requestCrawls(any(), anyOrNull())
     }
 
     @Test
     fun `다른 회원의 타워는 재시도할 수 없음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.retryCrawl(strangerId, towerId)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verify(crawlRequestProducerService, never()).requestCrawls(any(), anyOrNull())
     }
 
@@ -205,7 +207,7 @@ class TowerServiceTest {
         val response = towerService.pauseTower(ownerId, towerId)
 
         /** then */
-        assertEquals(TowerStatus.PAUSED, response.data.status)
+        assertEquals(TowerStatus.PAUSED, response.status)
         verify(crawlRequestProducerService, never()).requestCrawls(any(), anyOrNull())
     }
 
@@ -218,19 +220,20 @@ class TowerServiceTest {
         val response = towerService.resumeTower(ownerId, towerId)
 
         /** then */
-        assertEquals(TowerStatus.READY, response.data.status)
+        assertEquals(TowerStatus.READY, response.status)
         verifyNoInteractions(crawlRequestProducerService)
     }
 
     @Test
     fun `일시정지하지 않은 타워는 다시 시작해도 크롤링을 요청하지 않음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.resumeTower(ownerId, towerId)
         }
 
         /** then */
-        assertEquals(TowerError.NOT_RESUMABLE, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("일시정지한 타워만 다시 시작할 수 있어요.", exception.reason)
         verify(crawlRequestProducerService, never()).requestCrawls(any(), anyOrNull())
     }
 
@@ -244,12 +247,12 @@ class TowerServiceTest {
 
         /** when */
         val exceptions = operations.map { operation ->
-            assertFailsWith<BusinessException>(block = operation)
+            assertFailsWith<ResponseStatusException>(block = operation)
         }
 
         /** then */
         exceptions.forEach { exception ->
-            assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+            assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         }
     }
 
@@ -268,12 +271,12 @@ class TowerServiceTest {
         )
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val result = runCatching {
             queueDisabledTowerService.createTower(ownerId, towerCreateRequest)
         }
 
         /** then */
-        assertEquals(CommonError.EXTERNAL_API_ERROR, exception.error)
+        assertIs<IllegalStateException>(result.exceptionOrNull())
     }
 
     @Test
@@ -300,12 +303,13 @@ class TowerServiceTest {
             .thenReturn(false)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.createTower(ownerId, towerCreateRequest)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_QUOTA_EXCEEDED, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("등록할 수 있는 타워 수를 넘었어요.", exception.reason)
         verify(towerAccessor, never()).saveTower(any(), any())
         verifyNoInteractions(detectionConditionAccessor)
     }
@@ -344,15 +348,15 @@ class TowerServiceTest {
     fun `존재하지 않는 회원에게 타워를 등록할 수 없음`() {
         /** given */
         whenever(memberAccessor.getMemberForUpdate(strangerId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.createTower(strangerId, towerCreateRequest)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verify(towerAccessor, never()).saveTower(any(), any())
     }
 
@@ -362,9 +366,9 @@ class TowerServiceTest {
         val response = towerService.getTower(ownerId, towerId)
 
         /** then */
-        assertEquals(towerId, response.data.id)
-        assertEquals(tower.url, response.data.url)
-        assertEquals(TowerStatus.READY, response.data.status)
+        assertEquals(towerId, response.id)
+        assertEquals(tower.url, response.url)
+        assertEquals(TowerStatus.READY, response.status)
     }
 
     @Test
@@ -376,22 +380,22 @@ class TowerServiceTest {
         val response = towerService.getTower(ownerId, towerId)
 
         /** then */
-        assertEquals("재입고됨", response.data.latestAiSummary)
+        assertEquals("재입고됨", response.latestAiSummary)
     }
 
     @Test
     fun `존재하지 않는 타워의 상세 정보는 조회할 수 없음`() {
         /** given */
         whenever(towerAccessor.getOwnedTower(towerId, ownerId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.getTower(ownerId, towerId)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 
     @Test
@@ -406,10 +410,10 @@ class TowerServiceTest {
         )
 
         /** then */
-        assertEquals("변경된-타워-이름", response.data.name)
-        assertEquals("https://byeongmin.kr/notice", response.data.url)
-        assertEquals(Duration.ofSeconds(1800), response.data.fetchInterval)
-        assertEquals(false, response.data.includeInStat)
+        assertEquals("변경된-타워-이름", response.name)
+        assertEquals("https://byeongmin.kr/notice", response.url)
+        assertEquals(Duration.ofSeconds(1800), response.fetchInterval)
+        assertEquals(false, response.includeInStat)
     }
 
     @Test
@@ -424,15 +428,15 @@ class TowerServiceTest {
         )
 
         /** then */
-        assertFalse(response.data.detectTextChange)
-        assertTrue(response.data.detectImageChange)
-        assertTrue(response.data.ignoreDateTime)
+        assertFalse(response.detectTextChange)
+        assertTrue(response.detectImageChange)
+        assertTrue(response.ignoreDateTime)
     }
 
     @Test
     fun `감지 옵션을 모두 끄고 감지 조건도 없는 타워로는 수정할 수 없음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.updateTower(
                 ownerId,
                 towerId,
@@ -441,13 +445,14 @@ class TowerServiceTest {
         }
 
         /** then */
-        assertEquals(TowerError.HAS_NO_DETECTION, exception.error)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("텍스트 변화, 이미지 변화, 감지 조건 중 하나 이상은 켜야 해요.", exception.reason)
     }
 
     @Test
     fun `감지 옵션을 모두 끄고 감지 조건도 없는 타워는 등록할 수 없음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.createTower(
                 ownerId,
                 towerCreateRequest.copy(detectTextChange = false, detectImageChange = false, conditions = emptyList())
@@ -455,7 +460,8 @@ class TowerServiceTest {
         }
 
         /** then */
-        assertEquals(TowerError.HAS_NO_DETECTION, exception.error)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("텍스트 변화, 이미지 변화, 감지 조건 중 하나 이상은 켜야 해요.", exception.reason)
         verify(towerAccessor, never()).saveTower(any(), any())
         verifyNoInteractions(crawlRequestProducerService)
     }
@@ -463,22 +469,22 @@ class TowerServiceTest {
     @Test
     fun `회원은 다른 회원의 타워를 수정할 수 없음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.updateTower(strangerId, towerId, towerUpdateRequest.copy(name = "남의-타워-이름"))
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 
     @Test
     fun `회원이 수정할 수 없는 상태의 타워면 아무것도 변경하지 않음`() {
         /** given */
-        val rejection = BusinessException(CommonError.PERMISSION_DENIED)
+        val rejection = ResponseStatusException(HttpStatus.FORBIDDEN)
         doThrow(rejection).whenever(tower).throwIfNotMemberChangeable()
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.updateTower(
                 ownerId,
                 towerId,
@@ -508,12 +514,12 @@ class TowerServiceTest {
     @Test
     fun `회원은 다른 회원의 타워를 삭제할 수 없음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.deleteTower(strangerId, towerId)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         assertNull(tower.deletedAt)
     }
 
@@ -547,7 +553,7 @@ class TowerServiceTest {
         repeat(existingConditionCount) { KeywordCondition.from(tower, Keyword("기존$it"), PresenceChange.APPEAR) }
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.createDetectionCondition(
                 ownerId, towerId, KeywordConditionCreateRequestDto(
                     keyword = "재고 있음",
@@ -557,14 +563,15 @@ class TowerServiceTest {
         }
 
         /** then */
-        assertEquals(TowerError.CONDITION_QUOTA_EXCEEDED, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("타워 하나에 조건을 3개까지 등록할 수 있어요.", exception.reason)
         verify(detectionConditionAccessor, never()).save(any<KeywordCondition>())
     }
 
     @Test
     fun `감지 조건 생성에 실패하면 조건을 저장하지 않음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.createDetectionCondition(
                 ownerId,
                 towerId,
@@ -573,7 +580,7 @@ class TowerServiceTest {
         }
 
         /** then */
-        assertEquals(CommonError.INVALID_INPUT_VALUE, exception.error)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
         verify(detectionConditionAccessor, never()).save(any<DetectionCondition>())
     }
 
@@ -609,7 +616,7 @@ class TowerServiceTest {
         /** then */
         assertEquals(
             listOf(KeywordConditionResponseDto(id = 1L, keyword = "재고 있음", satisfiedWhen = PresenceChange.APPEAR)),
-            response.data
+            response
         )
     }
 
@@ -623,22 +630,22 @@ class TowerServiceTest {
         val response = towerService.getDetectionConditions(ownerId, towerId)
 
         /** then */
-        assertTrue(response.data.isEmpty())
+        assertTrue(response.isEmpty())
     }
 
     @Test
     fun `회원은 다른 회원의 타워에 있는 감지 조건을 조회할 수 없음`() {
         /** given */
         whenever(detectionConditionAccessor.getOwnedDetectionConditions(towerId, strangerId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.getDetectionConditions(strangerId, towerId)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 
     @Test
@@ -647,7 +654,7 @@ class TowerServiceTest {
         val response = towerService.updateTower(ownerId, towerId, towerUpdateRequest.copy(detectionAreaSelector = ".stock"))
 
         /** then */
-        assertEquals(".stock", response.data.detectionAreaSelector)
+        assertEquals(".stock", response.detectionAreaSelector)
         assertEquals(TowerStatus.READY, tower.status)
         verifyNoInteractions(crawlRequestProducerService)
     }
@@ -679,15 +686,15 @@ class TowerServiceTest {
         /** given */
         val conditionId = 404L
         whenever(detectionConditionAccessor.getOwnedDetectionCondition(conditionId, towerId, ownerId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.deleteDetectionCondition(ownerId, towerId, conditionId)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 
     @Test
@@ -714,23 +721,24 @@ class TowerServiceTest {
             .thenReturn(condition)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.deleteDetectionCondition(ownerId, towerId, 3L)
         }
 
         /** then */
-        assertEquals(TowerError.HAS_NO_DETECTION, exception.error)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("텍스트 변화, 이미지 변화, 감지 조건 중 하나 이상은 켜야 해요.", exception.reason)
     }
 
     @Test
     fun `소유한 타워를 찾을 수 없으면 변경이 감지된 스냅샷을 조회할 수 없음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.getTowerChangedSnapshots(strangerId, towerId)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verifyNoInteractions(towerSnapshotAccessor)
     }
 
@@ -749,9 +757,9 @@ class TowerServiceTest {
         val response = towerService.getTowerChangedSnapshots(ownerId, towerId)
 
         /** then */
-        assertEquals(1, response.data.size)
-        assertEquals(snapshotId, response.data.first().id)
-        assertEquals(now, response.data.first().detectedAt)
+        assertEquals(1, response.size)
+        assertEquals(snapshotId, response.first().id)
+        assertEquals(now, response.first().detectedAt)
     }
 
     @Test
@@ -774,7 +782,7 @@ class TowerServiceTest {
         val response = towerService.getTowerChangedSnapshots(ownerId, towerId)
 
         /** then */
-        assertEquals(listOf(true, false), response.data.map { it.hasHighlightedScreenshot })
+        assertEquals(listOf(true, false), response.map { it.hasHighlightedScreenshot })
         verifyNoInteractions(snapshotStorageClient)
     }
 
@@ -799,12 +807,12 @@ class TowerServiceTest {
     @Test
     fun `소유한 타워를 찾을 수 없으면 칠한 스크린샷을 받을 수 없음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.getHighlightedScreenshotBytes(strangerId, towerId, 11L)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verifyNoInteractions(towerSnapshotAccessor, snapshotStorageClient)
     }
 
@@ -817,12 +825,12 @@ class TowerServiceTest {
         whenever(towerSnapshotAccessor.getSnapshot(tower, 11L)).thenReturn(snapshot)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.getHighlightedScreenshotBytes(ownerId, towerId, 11L)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verifyNoInteractions(snapshotStorageClient)
     }
 
@@ -836,7 +844,7 @@ class TowerServiceTest {
         val response = towerService.getTowerChangedSnapshots(ownerId, towerId)
 
         /** then */
-        assertEquals(0, response.data.size)
+        assertEquals(0, response.size)
     }
 
     @Test
@@ -846,12 +854,13 @@ class TowerServiceTest {
             .thenReturn(listOf(InetAddress.ofLiteral("127.0.0.1")))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.createTower(ownerId, towerCreateRequest)
         }
 
         /** then */
-        assertEquals(TowerError.URL_NOT_ALLOWED, exception.error)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("내부망처럼 허용되지 않는 주소는 등록할 수 없어요.", exception.reason)
         verifyNoInteractions(
             memberAccessor,
             towerAccessor,
@@ -864,7 +873,7 @@ class TowerServiceTest {
     fun `감지 조건이 플랜 한도를 초과하면 타워 등록 전체를 거부함`() {
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.createTower(
                 ownerId, towerCreateRequest.copy(
                     conditions = List(owner.plan.maxConditionQuantity + 1) {
@@ -877,7 +886,8 @@ class TowerServiceTest {
         }
 
         /** then */
-        assertEquals(TowerError.CONDITION_QUOTA_EXCEEDED, exception.error)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("타워 하나에 조건을 3개까지 등록할 수 있어요.", exception.reason)
         verify(towerAccessor, never()).saveTower(any(), any())
         verifyNoInteractions(
             detectionConditionAccessor,
@@ -912,7 +922,7 @@ class TowerServiceTest {
                 keyword = "품절",
                 satisfiedWhen = PresenceChange.DISAPPEAR
             ),
-            response.data
+            response
         )
         assertEquals("품절", condition.keyword)
         assertEquals(PresenceChange.DISAPPEAR, condition.satisfiedWhen)
@@ -921,7 +931,7 @@ class TowerServiceTest {
     @Test
     fun `회원은 다른 회원의 타워에 있는 감지 조건을 수정할 수 없음`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.updateDetectionCondition(
                 strangerId,
                 towerId,
@@ -931,18 +941,18 @@ class TowerServiceTest {
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verifyNoInteractions(crawlRequestProducerService)
     }
 
     @Test
-    fun `타워에서 찾을 수 없는 감지 조건은 수정할 수 없음`() {
+    fun `등록된 감지 조건과 종류가 다른 요청으로는 감지 조건을 수정할 수 없음`() {
         /** given */
         whenever(detectionConditionAccessor.getOwnedDetectionCondition(3L, towerId, ownerId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenReturn(mock<DetectionCondition>())
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             towerService.updateDetectionCondition(
                 ownerId,
                 towerId,
@@ -952,6 +962,26 @@ class TowerServiceTest {
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+    }
+
+    @Test
+    fun `타워에서 찾을 수 없는 감지 조건은 수정할 수 없음`() {
+        /** given */
+        whenever(detectionConditionAccessor.getOwnedDetectionCondition(3L, towerId, ownerId))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
+
+        /** when */
+        val exception = assertFailsWith<ResponseStatusException> {
+            towerService.updateDetectionCondition(
+                ownerId,
+                towerId,
+                3L,
+                KeywordConditionUpdateRequestDto(keyword = "재고", satisfiedWhen = PresenceChange.APPEAR)
+            )
+        }
+
+        /** then */
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 }

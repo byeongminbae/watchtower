@@ -21,9 +21,9 @@ function Probe() {
 }
 beforeEach(() => {
   clearSession(); vi.resetAllMocks();
-  mocks.session.mockResolvedValue({ data: { memberId: 7, role: "NORMAL" } });
-  mocks.member.mockResolvedValue({ data: profile });
-  mocks.logout.mockResolvedValue({ isSuccess: true });
+  mocks.session.mockResolvedValue({ memberId: 7, role: "NORMAL" });
+  mocks.member.mockResolvedValue(profile);
+  mocks.logout.mockResolvedValue(undefined);
 });
 it("새로고침할 때 서버 세션을 복원하면 해당 회원 프로필을 조회할 것이다", async () => {
   // given
@@ -60,7 +60,7 @@ it("뒤로 가기로 복원할 때 서버 권한이 바뀌었으면 최신 권�
   // given
   render(<AuthProvider><Probe /></AuthProvider>);
   await screen.findByText("회원");
-  mocks.session.mockResolvedValue({ data: { memberId: 7, role: "ADMIN" } });
+  mocks.session.mockResolvedValue({ memberId: 7, role: "ADMIN" });
   // when
   await act(async () => window.dispatchEvent(new Event("pageshow")));
   // then

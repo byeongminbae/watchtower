@@ -3,10 +3,10 @@ package kr.byeongmin.watchtower.domain.tower.accessor
 import kr.byeongmin.watchtower.domain.tower.entity.DetectionCondition
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.repository.*
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.*
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -48,12 +48,12 @@ class TowerAccessorTest {
     @Test
     fun `소유한 타워를 찾을 수 없으면 조회에 실패함`() {
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             accessor.getOwnedTower(towerId = 7L, memberId = 21L)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verify(towerRepository).findByIdAndCreatedBy_IdAndDeletedAtIsNull(7L, 21L)
     }
 
@@ -64,12 +64,12 @@ class TowerAccessorTest {
             .thenReturn(null)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             accessor.getOwnedTowerForUpdate(towerId = 7L, memberId = 21L)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verify(towerRepository).findTowerForUpdateByIdAndCreatedBy_IdAndDeletedAtIsNull(7L, 21L)
     }
 

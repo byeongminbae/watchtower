@@ -1,9 +1,7 @@
 package kr.byeongmin.watchtower.external.discord
 
-import kr.byeongmin.watchtower.domain.auth.error.SocialAccountError
+import kr.byeongmin.watchtower.domain.notification.exception.RecipientUnreachableException
 import kr.byeongmin.watchtower.external.discord.client.DiscordClient
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import net.dv8tion.jda.api.JDA
 import net.dv8tion.jda.api.entities.Guild
 import net.dv8tion.jda.api.entities.UserSnowflake
@@ -21,6 +19,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.http.HttpHeaders.AUTHORIZATION
@@ -36,6 +35,8 @@ import tools.jackson.module.kotlin.jacksonObjectMapper
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertSame
 
 class DiscordClientTest {
     private val objectMapper = jacksonObjectMapper()
@@ -48,7 +49,7 @@ class DiscordClientTest {
     private val mockServer = MockRestServiceServer.bindTo(restClientBuilder).build()
     private val discordBot = mock<JDA>()
     private val discordClient = DiscordClient(
-        restClient = restClientBuilder.build(),
+        restClientBuilder = restClientBuilder,
         discordBot = discordBot,
         guildId = guildId
     )
@@ -115,17 +116,17 @@ class DiscordClientTest {
     }
 
     @Test
-    fun `봇이 우리 서버를 찾지 못하면 외부 API 오류로 처리함`() {
+    fun `봇이 우리 서버를 찾지 못하면 서버에 가입시킬 수 없음`() {
         /** given */
         whenever(discordBot.getGuildById(guildId)).thenReturn(null)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val result = runCatching {
             discordClient.addGuildMember(userId, accessToken)
         }
 
         /** then */
-        assertEquals(CommonError.EXTERNAL_API_ERROR, exception.error)
+        assertIs<IllegalStateException>(result.exceptionOrNull())
     }
 
     @Test
@@ -148,7 +149,7 @@ class DiscordClientTest {
         stubDirectMessageChannel()
 
         /** when */
-        discordClient.sendMessageWithImage(userId, message, image)
+        discordClient.sendMessageWithImageOrTextOnly(userId, message, image)
 
         /** then */
         val attachedFile = argumentCaptor<FileUpload>()
@@ -160,68 +161,85 @@ class DiscordClientTest {
     }
 
     @Test
-    fun `회원이 서버 멤버의 DM 을 막아 두었으면 DM 차단 오류로 처리함`() {
-        /** given */
-        stubDirectMessageChannel()
-        val rejection = discordError(ErrorResponse.CANNOT_SEND_TO_USER)
-        whenever(messageCreateAction.complete()).thenThrow(rejection)
-
-        /** when */
-        val exception = assertFailsWith<BusinessException> {
-            discordClient.sendMessage(userId, message)
-        }
-
-        /** then */
-        assertEquals(SocialAccountError.DISCORD_DIRECT_MESSAGE_BLOCKED, exception.error)
-    }
-
-    @Test
-    fun `첨부 이미지가 Discord 가 받을 수 있는 크기를 넘으면 첨부 크기 초과 오류로 처리함`() {
+    fun `이미지가 Discord 가 받을 수 있는 첨부 크기를 넘으면 내용만 다시 보냄`() {
         /** given */
         stubDirectMessageChannel()
         val rejection = discordError(ErrorResponse.REQUEST_ENTITY_TOO_LARGE)
-        whenever(messageCreateAction.complete()).thenThrow(rejection)
+        whenever(messageCreateAction.complete()).thenThrow(rejection).thenReturn(mock())
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
-            discordClient.sendMessageWithImage(userId, message, byteArrayOf(1, 2, 3))
-        }
+        discordClient.sendMessageWithImageOrTextOnly(userId, message, byteArrayOf(1, 2, 3))
 
         /** then */
-        assertEquals(SocialAccountError.DISCORD_ATTACHMENT_TOO_LARGE, exception.error)
+        verify(directMessageChannel, times(2)).sendMessage(message)
+        verify(messageCreateAction, times(1)).addFiles(any<FileUpload>())
+        verify(messageCreateAction, times(2)).complete()
     }
 
     @Test
-    fun `그 밖의 이유로 메시지가 거부되면 외부 API 오류로 처리함`() {
+    fun `첨부 크기가 아닌 이유로 이미지 메시지가 거부되면 내용만 다시 보내지 않고 Discord 오류를 그대로 던짐`() {
         /** given */
         stubDirectMessageChannel()
         val rejection = discordError(ErrorResponse.MISSING_ACCESS)
         whenever(messageCreateAction.complete()).thenThrow(rejection)
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ErrorResponseException> {
+            discordClient.sendMessageWithImageOrTextOnly(userId, message, byteArrayOf(1, 2, 3))
+        }
+
+        /** then */
+        assertSame(rejection, exception)
+        verify(directMessageChannel, times(1)).sendMessage(message)
+    }
+
+    @Test
+    fun `회원이 서버 멤버의 DM 을 막아 두었으면 받을 수 없는 회원 오류로 처리함`() {
+        /** given */
+        stubDirectMessageChannel()
+        val rejection = discordError(ErrorResponse.CANNOT_SEND_TO_USER)
+        whenever(messageCreateAction.complete()).thenThrow(rejection)
+
+        /** when */
+        val exception = assertFailsWith<RecipientUnreachableException> {
             discordClient.sendMessage(userId, message)
         }
 
         /** then */
-        assertEquals(CommonError.EXTERNAL_API_ERROR, exception.error)
+        assertSame(rejection, exception.cause)
     }
 
     @Test
-    fun `Discord 봇 접속을 끈 환경에서는 메시지를 보내지 않고 외부 API 오류로 처리함`() {
+    fun `그 밖의 이유로 메시지가 거부되면 Discord 오류를 그대로 던짐`() {
+        /** given */
+        stubDirectMessageChannel()
+        val rejection = discordError(ErrorResponse.MISSING_ACCESS)
+        whenever(messageCreateAction.complete()).thenThrow(rejection)
+
+        /** when */
+        val exception = assertFailsWith<ErrorResponseException> {
+            discordClient.sendMessage(userId, message)
+        }
+
+        /** then */
+        assertSame(rejection, exception)
+    }
+
+    @Test
+    fun `Discord 봇 접속을 끈 환경에서는 메시지를 보낼 수 없음`() {
         /** given */
         val discordClientWithoutBot = DiscordClient(
-            restClient = restClientBuilder.build(),
+            restClientBuilder = restClientBuilder,
             discordBot = null,
             guildId = guildId
         )
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val result = runCatching {
             discordClientWithoutBot.sendMessage(userId, message)
         }
 
         /** then */
-        assertEquals(CommonError.EXTERNAL_API_ERROR, exception.error)
+        assertIs<IllegalStateException>(result.exceptionOrNull())
     }
 }

@@ -5,8 +5,6 @@ import com.oracle.bmc.objectstorage.ObjectStorageClient
 import com.oracle.bmc.objectstorage.requests.PutObjectRequest
 import com.oracle.bmc.objectstorage.responses.GetObjectResponse
 import kr.byeongmin.watchtower.domain.tower.vo.Screenshot
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
@@ -18,6 +16,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 
 class OciSnapshotStorageClientTest {
     private val objectStorageClient = mock<ObjectStorageClient>()
@@ -87,17 +86,17 @@ class OciSnapshotStorageClientTest {
     }
 
     @Test
-    fun `객체를 지우다 404 외의 오류가 나면 외부 API 오류로 실패함`() {
+    fun `객체를 지우다 404 외의 오류가 나면 실패함`() {
         /** given */
-        whenever(objectStorageClient.deleteObject(any()))
-            .thenThrow(BmcException(500, "InternalServerError", "오류", "request-id"))
+        val storageFailure = BmcException(500, "InternalServerError", "오류", "request-id")
+        whenever(objectStorageClient.deleteObject(any())).thenThrow(storageFailure)
 
         /** when */
-        val exception = assertThrows<BusinessException> {
+        val exception = assertThrows<BmcException> {
             ociSnapshotStorageClient.deleteObject("towers/7/2026-11-04T01:00:00.000Z.txt")
         }
 
         /** then */
-        assertEquals(CommonError.EXTERNAL_API_ERROR, exception.error)
+        assertSame(storageFailure, exception)
     }
 }

@@ -1,15 +1,12 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import {
-  ApiError,
-  BackendFeatureUnavailableError,
-} from "@/lib/api/errors";
+import { ApiError } from "@/lib/api/errors";
 import { useApiData } from "@/lib/useApiData";
 
-describe("useApiData unavailable state", () => {
-  it("Given an unavailable backend feature, when fetched, then surfaces the stable Korean unavailable state", async () => {
+describe("useApiData failure state", () => {
+  it("Given a failing API, when fetched, then surfaces the API error message", async () => {
     // Given
-    const fetcher = () => Promise.reject(new BackendFeatureUnavailableError("admin.getPayments"));
+    const fetcher = () => Promise.reject(new ApiError("타워를 찾을 수 없어요.", 404));
 
     // When
     const { result } = renderHook(() => useApiData(fetcher));
@@ -19,16 +16,16 @@ describe("useApiData unavailable state", () => {
       expect(result.current.loading).toBe(false);
     });
     expect(result.current.data).toBeNull();
-    expect(result.current.error).toBe("백엔드 기능이 아직 제공되지 않습니다.");
+    expect(result.current.error).toBe("타워를 찾을 수 없어요.");
   });
 
-  it("Given stale fake UI data and an unavailable refetch, when refetched, then clears stale data", async () => {
+  it("Given stale fake UI data and a failing refetch, when refetched, then clears stale data", async () => {
     // Given
     let available = true;
     const fetcher = () =>
       available
         ? Promise.resolve(["fixture"])
-        : Promise.reject(new BackendFeatureUnavailableError("admin.getPayments"));
+        : Promise.reject(new ApiError("타워를 찾을 수 없어요.", 404));
     const { result } = renderHook(() => useApiData(fetcher));
     await waitFor(() => {
       expect(result.current.data).toEqual(["fixture"]);
@@ -43,7 +40,7 @@ describe("useApiData unavailable state", () => {
       expect(result.current.loading).toBe(false);
     });
     expect(result.current.data).toBeNull();
-    expect(result.current.error).toBe("백엔드 기능이 아직 제공되지 않습니다.");
+    expect(result.current.error).toBe("타워를 찾을 수 없어요.");
   });
 
   it("Given an untrusted backend message, when fetching fails, then returns it as a text value for React to escape", async () => {
@@ -51,7 +48,7 @@ describe("useApiData unavailable state", () => {
     const externalMessage = "<script>fixture backend message</script>";
     const fetcher = () =>
       Promise.reject(
-        new ApiError(externalMessage, 500, "EXTERNAL_FAILURE"),
+        new ApiError(externalMessage, 500),
       );
 
     // When

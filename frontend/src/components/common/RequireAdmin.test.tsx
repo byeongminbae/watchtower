@@ -39,5 +39,5 @@ it("일반 회원이면 관리자 내용을 표시하지 않을 것이다", () =
   render(<Guard><div>보호된 내용</div></Guard>);
   // then
   expect(screen.queryByText("보호된 내용")).not.toBeInTheDocument();
-  expect(screen.getByText("접근 권한이 없습니다")).toBeVisible();
+  expect(screen.getByText("접근 권한이 없어요")).toBeVisible();
 });

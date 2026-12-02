@@ -39,12 +39,12 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
       const previous = readSessionSnapshot();
       try {
         const response = await authApi.getSession();
-        if (active && readSessionSnapshot() === previous) { commitSession(response.data); setSessionError(null); }
+        if (active && readSessionSnapshot() === previous) { commitSession(response); setSessionError(null); }
       } catch (error) {
         if (!(error instanceof ApiError)) throw error;
         if (active && (readSessionSnapshot() === previous || readSessionSnapshot() === null)) {
           clearSession();
-          if (error.status !== 401 && !["AUT_001", "AUT_006", "AUT_007", "AUT_008"].includes(error.code ?? "")) {
+          if (error.status !== 401) {
             setSessionError(error.message);
           }
         }
@@ -61,9 +61,9 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
     setMemberStatus("loading");
     try {
       const response = await memberApi.getMember(principal.memberId);
-      if (response.data.id !== principal.memberId) throw new ApiError("요청한 회원과 다른 프로필 정보가 반환되었어요.", 200, "INVALID_RESPONSE");
+      if (response.id !== principal.memberId) throw new ApiError("요청한 회원과 다른 프로필 정보가 반환되었어요.", 200);
       if (current === requestId.current) {
-        setProfile({ owner: principal.memberId, member: response.data });
+        setProfile({ owner: principal.memberId, member: response });
         setMemberStatus("ready");
       }
     } catch (error) {

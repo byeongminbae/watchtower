@@ -23,7 +23,7 @@ test("소멸 조건으로 타워를 등록하고 수정과 삭제를 완료할 �
   await expect(page.getByText("영역: .job-list", { exact: true })).toBeVisible();
   await expect(page.getByText("페이지를 확인하고 있어요", { exact: true })).toBeVisible();
   const records = await (await request.get(`http://127.0.0.1:4100/__test/records?session=${session}`)).json();
-  expect(records.data).toContainEqual(expect.objectContaining({
+  expect(records).toContainEqual(expect.objectContaining({
     method: "POST", path: "/api/v1/towers", csrf: "csrf-fixture", body: {
       name: "새 타워", url: "https://example.com/new", fetchInterval: "PT10M", includeInStat: true,
       detectTextChange: true, detectImageChange: true, ignoreDateTime: false, detectionAreaSelector: ".job-list",
@@ -68,7 +68,7 @@ test("크롤링에 실패한 타워를 다시 확인하면 확인 중으로 바�
   await expect(page.getByText("페이지를 확인하고 있어요", { exact: true })).toBeVisible();
   await expect(page.getByText("페이지를 확인하지 못했어요", { exact: true })).toHaveCount(0);
   const records = await (await request.get(`http://127.0.0.1:4100/__test/records?session=${session}`)).json();
-  expect(records.data).toContainEqual(expect.objectContaining({ method: "POST", path: "/api/v1/towers/9/crawl-retry", csrf: "csrf-fixture" }));
+  expect(records).toContainEqual(expect.objectContaining({ method: "POST", path: "/api/v1/towers/9/crawl-retry", csrf: "csrf-fixture" }));
 });
 
 test("변화 기록 히트맵은 처음에 가장 최근 변화가 감지된 시간대를 골라 그 시간의 기록만 보여줄 것이다", async ({ page, login }) => {

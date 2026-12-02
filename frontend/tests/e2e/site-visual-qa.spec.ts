@@ -1,13 +1,17 @@
-import type { Page } from "@playwright/test";
+import type { ConsoleMessage, Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
 
 const browserErrors = new WeakMap<Page, string[]>();
+
+function isUnauthenticatedSessionResponse(message: ConsoleMessage): boolean {
+  return new URL(message.location().url, "http://localhost").pathname === "/bff/auth/session" && message.text().includes("status of 401");
+}
 
 test.beforeEach(({ page }) => {
   const errors: string[] = [];
   browserErrors.set(page, errors);
   page.on("pageerror", error => errors.push(error.message));
-  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+  page.on("console", message => { if (message.type() === "error" && !isUnauthenticatedSessionResponse(message)) errors.push(message.text()); });
 });
 
 test.afterEach(({ page }) => {

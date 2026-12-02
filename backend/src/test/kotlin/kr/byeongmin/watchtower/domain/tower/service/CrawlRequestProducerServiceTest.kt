@@ -11,8 +11,6 @@ import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.config.TimeProvider
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.*
 import org.springframework.transaction.PlatformTransactionManager
@@ -110,10 +108,10 @@ class CrawlRequestProducerServiceTest {
         whenever(towerAccessor.findCrawlScheduledTowersForUpdate(now, CrawlQueueClient.MAX_BATCH_SIZE))
             .thenReturn(listOf(tower))
         whenever(crawlQueueClient.sendCrawlRequests(any()))
-            .thenThrow(BusinessException(CommonError.EXTERNAL_API_ERROR))
+            .thenThrow(RuntimeException("외부 서비스 실패"))
 
         /** when */
-        assertFailsWith<BusinessException> {
+        assertFailsWith<RuntimeException> {
             crawlRequestProducerService.requestScheduledCrawls()
         }
 

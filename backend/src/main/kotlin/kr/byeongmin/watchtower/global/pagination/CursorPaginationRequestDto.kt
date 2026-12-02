@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import kr.byeongmin.watchtower.global.entity.Base
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.entity.persistedId
 import kr.byeongmin.watchtower.global.utils.isNull
 import org.springframework.data.domain.Sort
 
@@ -62,7 +62,7 @@ data class CursorPaginationRequestDto(
         return CursorPaginationResponseDto(
             data = data.map(transform),
             size = size,
-            nextCursorId = last?.let { it.id.ifNullThrow() },
+            nextCursorId = last?.persistedId,
             nextCursorValue = last?.let { sortField.getCursorValue(it) },
             hasNext = hasNext
         )

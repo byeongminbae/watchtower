@@ -13,7 +13,7 @@ function response() {
   const headers = new Headers({ "content-type": "application/json" });
   headers.append("set-cookie", "SESSION=rotated; Path=/; HttpOnly");
   headers.append("set-cookie", "another=fixture; Path=/");
-  return Response.json({ isSuccess: true, timestamp: "2026-10-26", data: "fixture" }, { headers });
+  return Response.json("fixture", { headers });
 }
 it("타워 생성 본문과 CSRF 및 세션 쿠키를 백엔드에 전달할 것이다", async () => {
   // given
@@ -154,7 +154,7 @@ it("Discord 콜백은 인가 응답 값과 세션 쿠키만 백엔드에 전달�
 });
 it("백엔드가 로그인 이동 응답을 주지 못하면 로그인 확인 화면으로 오류와 함께 보낼 것이다", async () => {
   // given
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ isSuccess: false }, { status: 500 }));
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ status: 500, detail: "서버 내부 오류가 발생했습니다." }, { status: 500 }));
   // when
   const result = await discordCallback(new NextRequest("http://front/bff/oauth2/callback/discord?code=c&state=s"));
   // then

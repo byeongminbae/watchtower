@@ -18,7 +18,7 @@ it("타워 목록 요청이 진행 중이면 빈 목록을 표시하지 않을 �
 });
 it("서버가 빈 페이지를 반환하면 등록 안내와 빈 목록 안의 등록 버튼을 표시할 것이다", async () => {
   // given
-  list.mockResolvedValue({ data: { data: [], hasNext: false, nextCursorId: null, nextCursorValue: null, size: 20 } });
+  list.mockResolvedValue({ data: [], hasNext: false, nextCursorId: null, nextCursorValue: null, size: 20 });
   // when
   render(<WatchesPage />);
   // then
@@ -36,7 +36,7 @@ it("목록 조회가 실패하면 서버 오류와 재시도를 표시할 것이
 });
 it("첫 페이지에서는 이전 페이지 버튼을 표시하지 않을 것이다", async () => {
   // given
-  list.mockResolvedValue({ data: { data: [], hasNext: true, nextCursorId: 31, nextCursorValue: null, size: 20 } });
+  list.mockResolvedValue({ data: [], hasNext: true, nextCursorId: 31, nextCursorValue: null, size: 20 });
   // when
   render(<WatchesPage />);
   // then
@@ -45,7 +45,7 @@ it("첫 페이지에서는 이전 페이지 버튼을 표시하지 않을 것이
 });
 it("다음 페이지로 이동하면 이전 페이지 버튼을 표시할 것이다", async () => {
   // given
-  list.mockResolvedValue({ data: { data: [], hasNext: true, nextCursorId: 31, nextCursorValue: null, size: 20 } });
+  list.mockResolvedValue({ data: [], hasNext: true, nextCursorId: 31, nextCursorValue: null, size: 20 });
   render(<WatchesPage />);
   const nextButton = await screen.findByRole("button", { name: "다음" });
   await waitFor(() => expect(nextButton).toBeEnabled());
@@ -57,7 +57,7 @@ it("다음 페이지로 이동하면 이전 페이지 버튼을 표시할 것이
 });
 it("마지막 페이지에서는 다음 페이지 버튼을 표시하지 않을 것이다", async () => {
   // given
-  list.mockResolvedValue({ data: { data: [], hasNext: false, nextCursorId: null, nextCursorValue: null, size: 20 } });
+  list.mockResolvedValue({ data: [], hasNext: false, nextCursorId: null, nextCursorValue: null, size: 20 });
   // when
   render(<WatchesPage />);
   // then

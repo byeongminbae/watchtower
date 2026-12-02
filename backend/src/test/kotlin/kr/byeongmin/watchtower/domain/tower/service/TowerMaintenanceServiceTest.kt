@@ -7,8 +7,6 @@ import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.global.config.TimeProvider
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.*
 import org.springframework.transaction.PlatformTransactionManager
@@ -136,10 +134,10 @@ class TowerMaintenanceServiceTest {
         )
             .thenReturn(listOf(snapshot))
         whenever(snapshotStorageClient.deleteObject(any()))
-            .thenThrow(BusinessException(CommonError.EXTERNAL_API_ERROR))
+            .thenThrow(RuntimeException("외부 서비스 실패"))
 
         /** when */
-        assertFailsWith<BusinessException> { towerMaintenanceService.deleteExpiredSnapshots() }
+        assertFailsWith<RuntimeException> { towerMaintenanceService.deleteExpiredSnapshots() }
 
         /** then */
         verify(towerSnapshotAccessor, never()).deleteSnapshots(any(), any())

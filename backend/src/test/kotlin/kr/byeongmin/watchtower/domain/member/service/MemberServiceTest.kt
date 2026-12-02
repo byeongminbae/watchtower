@@ -10,13 +10,13 @@ import kr.byeongmin.watchtower.domain.tower.dto.TowerCreateRequestDto
 import kr.byeongmin.watchtower.domain.tower.vo.LatestChangeAiSummary
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.config.TimeProvider
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import kr.byeongmin.watchtower.global.pagination.BaseSortField
 import kr.byeongmin.watchtower.global.pagination.CursorPaginationRequestDto
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.*
 import org.springframework.data.domain.Sort
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.time.Duration
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
@@ -69,8 +69,8 @@ class MemberServiceTest {
         val response = memberService.getMember(memberId)
 
         /** then */
-        assertEquals(memberId, response.data.id)
-        assertEquals(member.nickname, response.data.nickname)
+        assertEquals(memberId, response.id)
+        assertEquals(member.nickname, response.nickname)
     }
 
     @Test
@@ -78,15 +78,15 @@ class MemberServiceTest {
         /** given */
         val memberId = 99L
         whenever(memberAccessor.getMember(memberId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             memberService.getMember(memberId)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 
     @Test
@@ -106,11 +106,11 @@ class MemberServiceTest {
         val response = memberService.getMemberTowers(memberId, pagination, BaseSortField.CREATED_AT)
 
         /** then */
-        assertEquals(listOf(7L, 6L), response.data.data.map { it.id })
-        assertEquals(tower.name, response.data.data[0].name)
-        assertEquals(tower.status, response.data.data[0].status)
-        assertEquals("마지막 변경 내용", response.data.data[0].latestAiSummary)
-        assertNull(response.data.data[1].latestAiSummary)
+        assertEquals(listOf(7L, 6L), response.data.map { it.id })
+        assertEquals(tower.name, response.data[0].name)
+        assertEquals(tower.status, response.data[0].status)
+        assertEquals("마지막 변경 내용", response.data[0].latestAiSummary)
+        assertNull(response.data[1].latestAiSummary)
     }
 
     @Test
@@ -134,7 +134,7 @@ class MemberServiceTest {
         val response = memberService.getMemberTowers(memberId, pagination, BaseSortField.CREATED_AT)
 
         /** then */
-        assertEquals(listOf(3L), response.data.data.map { it.id })
+        assertEquals(listOf(3L), response.data.map { it.id })
     }
 
     @Test
@@ -153,7 +153,7 @@ class MemberServiceTest {
         )
 
         /** then */
-        assertEquals("바뀐-닉네임", response.data.nickname)
+        assertEquals("바뀐-닉네임", response.nickname)
         assertEquals("https://example.com/changed-profile.png", member.profileImageUrl)
     }
 
@@ -162,10 +162,10 @@ class MemberServiceTest {
         /** given */
         val memberId = 99L
         whenever(memberAccessor.getMember(memberId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             memberService.updateMember(
                 memberId,
                 MemberUpdateRequestDto(
@@ -176,7 +176,7 @@ class MemberServiceTest {
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 
     @Test
@@ -184,15 +184,15 @@ class MemberServiceTest {
         /** given */
         val memberId = 21L
         whenever(memberAccessor.getMember(memberId))
-            .thenThrow(BusinessException(CommonError.RESOURCE_NOT_FOUND))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
 
         /** when */
-        val exception = assertFailsWith<BusinessException> {
+        val exception = assertFailsWith<ResponseStatusException> {
             memberService.deleteMember(memberId)
         }
 
         /** then */
-        assertEquals(CommonError.RESOURCE_NOT_FOUND, exception.error)
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 
     @Test

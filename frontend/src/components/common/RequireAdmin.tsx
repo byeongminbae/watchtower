@@ -30,7 +30,7 @@ export default function RequireAdmin({ children }: { children: React.ReactNode }
     return (
       <div className="mx-auto w-full max-w-lg px-6 py-20">
         <Alert variant="destructive">
-          <AlertTitle>접근 권한이 없습니다</AlertTitle>
+          <AlertTitle>접근 권한이 없어요</AlertTitle>
           <AlertDescription>이 페이지는 관리자만 접근할 수 있어요.</AlertDescription>
         </Alert>
       </div>

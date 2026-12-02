@@ -24,7 +24,7 @@ export default function WatchesPage() {
   const [criteria, setCriteria] = React.useState<SearchCriteria>(defaultSearch);
   const [cursor, setCursor] = React.useState<Cursor | undefined>();
   const [history, setHistory] = React.useState<(Cursor | undefined)[]>([]);
-  const { data, loading, error, refetch } = useApiData(() => principal === null ? Promise.resolve(null) : watchApi.listMemberWatches(principal.memberId, { ...criteria, cursorId: cursor?.id, cursorValue: cursor?.value ?? undefined }).then(r => r.data), [principal?.memberId, cursor, criteria]);
+  const { data, loading, error, refetch } = useApiData(() => principal === null ? Promise.resolve(null) : watchApi.listMemberWatches(principal.memberId, { ...criteria, cursorId: cursor?.id, cursorValue: cursor?.value ?? undefined }), [principal?.memberId, cursor, criteria]);
   const selected = data?.data.find(watch => watch.id === selectedId) ?? data?.data[0];
   const nextCursor: Cursor | null = data?.hasNext && data.nextCursorId !== null ? { id: data.nextCursorId, value: data.nextCursorValue } : null;
 

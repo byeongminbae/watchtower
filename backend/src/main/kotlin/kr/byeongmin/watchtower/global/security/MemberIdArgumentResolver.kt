@@ -1,8 +1,7 @@
 package kr.byeongmin.watchtower.global.security
 
-import kr.byeongmin.watchtower.global.error.AuthError
-import kr.byeongmin.watchtower.global.exception.BusinessException
 import org.springframework.core.MethodParameter
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.bind.support.WebDataBinderFactory
 import org.springframework.web.context.request.NativeWebRequest
@@ -21,7 +20,7 @@ class MemberIdArgumentResolver : HandlerMethodArgumentResolver {
         binderFactory: WebDataBinderFactory?
     ): Long {
         val memberPrinciple = SecurityContextHolder.getContext().authentication?.principal as? MemberPrinciple
-            ?: throw BusinessException(AuthError.UNAUTHORIZED)
+            ?: throw AuthenticationCredentialsNotFoundException("로그인이 필요해요.")
         return memberPrinciple.memberId
     }
 }

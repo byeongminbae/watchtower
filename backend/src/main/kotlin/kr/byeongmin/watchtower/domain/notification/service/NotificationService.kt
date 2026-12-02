@@ -7,13 +7,13 @@ import kr.byeongmin.watchtower.domain.notification.accessor.NotificationAccessor
 import kr.byeongmin.watchtower.domain.notification.accessor.NotificationDeliveryAccessor
 import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.notification.entity.NotificationDelivery
-import kr.byeongmin.watchtower.domain.notification.error.NotificationError
 import kr.byeongmin.watchtower.domain.notification.event.NotificationDeliverySucceededEvent
+import kr.byeongmin.watchtower.domain.notification.exception.RecipientUnreachableException
 import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
-import kr.byeongmin.watchtower.global.exception.BusinessException
-import kr.byeongmin.watchtower.global.utils.ifNullThrow
+import kr.byeongmin.watchtower.global.entity.persistedId
+import kr.byeongmin.watchtower.global.utils.forceNotNull
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
@@ -36,7 +36,7 @@ class NotificationService(
     fun enqueueNotification(recipient: Member, content: String, screenshotObjectName: String?): Notification {
         val notification = notificationAccessor.save(Notification.of(recipient, content, screenshotObjectName))
         val now = timeProvider.now()
-        val notificationDeliveries = socialAccountAccessor.findSocialAccountsOfMember(recipient.id.ifNullThrow())
+        val notificationDeliveries = socialAccountAccessor.findSocialAccountsOfMember(recipient.persistedId)
             .map { NotificationDelivery.of(notification, it, now) }
 
         notificationDeliveryAccessor.saveAll(notificationDeliveries)
@@ -47,7 +47,7 @@ class NotificationService(
     fun sendPendingDeliveries() {
         repeat(MAX_DELIVERIES_PER_RUN) {
             // 실패한것만 롤백하기 위해 limit 로 하나만 가져와서 처리함
-            val isProcessed = transactionTemplate.execute { processNextDelivery() }.ifNullThrow()
+            val isProcessed = transactionTemplate.execute { processNextDelivery() }
             if (!isProcessed) {
                 return
             }
@@ -61,7 +61,7 @@ class NotificationService(
 
         try {
             val screenshot = notification.screenshotObjectName?.let {
-                snapshotStorageClient.ifNullThrow().getScreenshotBytes(it)
+                snapshotStorageClient.forceNotNull().getScreenshotBytes(it)
             }
             notificationDelivery.socialAccount.sendNotification(socialAccountNotifier, notification.content, screenshot)
         } catch (exception: Exception) {
@@ -69,7 +69,7 @@ class NotificationService(
             return true
         }
         notificationDelivery.markSucceeded(now)
-        eventPublisher.publishEvent(NotificationDeliverySucceededEvent(notification.id.ifNullThrow(), now))
+        eventPublisher.publishEvent(NotificationDeliverySucceededEvent(notification.persistedId, now))
         return true
     }
 
@@ -78,7 +78,7 @@ class NotificationService(
         exception: Exception,
         failedAt: LocalDateTime
     ) {
-        if (exception is BusinessException && exception.error == NotificationError.RECIPIENT_UNREACHABLE) {
+        if (exception is RecipientUnreachableException) {
             notificationDelivery.markAbandoned(failedAt)
             return
         }

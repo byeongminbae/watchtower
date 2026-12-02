@@ -1,7 +1,7 @@
 package kr.byeongmin.watchtower.global.utils
 
-import kr.byeongmin.watchtower.global.error.CommonError
-import kr.byeongmin.watchtower.global.exception.BusinessException
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
@@ -15,9 +15,12 @@ import kotlin.contracts.contract
  *
  * 예: 영속화되어 ID가 할당된 엔티티의 id
  */
-fun <T> T?.ifNullThrow(): T {
-    if (this.isNull()) throw BusinessException(CommonError.NULL_CASTING_ERROR)
-    return this
+fun <T> T?.forceNotNull(): T {
+    return this ?: throw IllegalStateException("not null 캐스팅 오류")
+}
+
+fun <T : Any> T?.getOrThrowNotFound(message: String): T {
+    return this ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, message)
 }
 
 @OptIn(ExperimentalContracts::class)
