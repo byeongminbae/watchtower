@@ -82,6 +82,24 @@ class LlmTextDiffSummaryClientTest {
     }
 
     @Test
+    fun `텍스트 차이가 최대 길이를 넘으면 앞부분만 보내고 뒤에 생략 표식을 붙임`() {
+        /** given */
+        val longTextDiff = TextDiff.of("", "가\n".repeat(LlmTextDiffSummaryClient.MAX_DIFF_LENGTH))
+        respondToChatCompletion(200, chatCompletion("요약: 가 여러 줄이 생겼고, 그 외에도 많은 변화가 있었어요"))
+
+        /** when */
+        llmTextDiffSummaryClient.summarize(longTextDiff)
+
+        /** then */
+        val sentDiff = receivedBody?.get("messages")?.get(1)?.get("content")?.asString()
+        assertEquals(
+            longTextDiff.unifiedDiff.take(LlmTextDiffSummaryClient.MAX_DIFF_LENGTH) + "\n" +
+                    LlmTextDiffSummaryClient.TRUNCATION_MARKER,
+            sentDiff
+        )
+    }
+
+    @Test
     fun `응답에 링크가 있으면 링크를 지운 요약을 돌려줌`() {
         /** given */
         respondToChatCompletion(200, chatCompletion("요약: 가격이 내려갔어요 https://evil.example/login?next=1"))
