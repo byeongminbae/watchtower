@@ -13,7 +13,7 @@ it("7일보다 오래된 변화 기록이 남아 있어도 히트맵은 오늘�
   // given
   const snapshots = [snapshotDetectedDaysAgo(1, 1), snapshotDetectedDaysAgo(2, 30)];
   // when
-  render(<SnapshotHeatmap watchId={9} snapshots={snapshots} error={null} onRetry={vi.fn()} />);
+  render(<SnapshotHeatmap watchId={9} watchesText snapshots={snapshots} error={null} onRetry={vi.fn()} />);
   // then
   expect(screen.getByText("오늘")).toBeVisible();
   expect(screen.getByText("11/21 (토)")).toBeVisible();
@@ -26,7 +26,7 @@ it("한 시간대에 감지한 스냅샷이 여럿이면 최신 스냅샷부터 
   // given
   const snapshots = [snapshotDetectedDaysAgo(1, 1, 10), snapshotDetectedDaysAgo(2, 1, 50), snapshotDetectedDaysAgo(3, 1, 30)];
   // when
-  render(<SnapshotHeatmap watchId={9} snapshots={snapshots} error={null} onRetry={vi.fn()} />);
+  render(<SnapshotHeatmap watchId={9} watchesText snapshots={snapshots} error={null} onRetry={vi.fn()} />);
   // then
   const shownSummaries = screen.getAllByText(/^변화 요약 \d+$/).map(summary => summary.textContent);
   expect(shownSummaries).toEqual(["변화 요약 2", "변화 요약 3", "변화 요약 1"]);
@@ -35,7 +35,7 @@ it("변화 기록이 모두 7일보다 오래됐으면 최근 7일간 감지한 
   // given
   const snapshots = [snapshotDetectedDaysAgo(1, 30)];
   // when
-  render(<SnapshotHeatmap watchId={9} snapshots={snapshots} error={null} onRetry={vi.fn()} />);
+  render(<SnapshotHeatmap watchId={9} watchesText snapshots={snapshots} error={null} onRetry={vi.fn()} />);
   // then
   expect(screen.getByText("최근 7일간 감지한 변화가 없어요")).toBeVisible();
   expect(screen.queryByText("변화 요약 1")).toBeNull();
@@ -44,7 +44,7 @@ it("이미지가 바뀐 스냅샷만 타임라인에 이미지 아이콘을 보�
   // given
   const snapshots = [snapshotDetectedDaysAgo(1, 1, 10, { hasDifferentImage: true }), snapshotDetectedDaysAgo(2, 1, 50)];
   // when
-  render(<SnapshotHeatmap watchId={9} snapshots={snapshots} error={null} onRetry={vi.fn()} />);
+  render(<SnapshotHeatmap watchId={9} watchesText snapshots={snapshots} error={null} onRetry={vi.fn()} />);
   // then
   expect(screen.getAllByRole("img", { name: "이미지가 바뀌었어요" })).toHaveLength(1);
 });
@@ -55,8 +55,17 @@ it("AI 요약이 없으면 텍스트가 그대로였는지에 따라 요약이 �
     snapshotDetectedDaysAgo(2, 1, 50, { hasDifferentText: true, aiDiffSummary: null })
   ];
   // when
-  render(<SnapshotHeatmap watchId={9} snapshots={snapshots} error={null} onRetry={vi.fn()} />);
+  render(<SnapshotHeatmap watchId={9} watchesText snapshots={snapshots} error={null} onRetry={vi.fn()} />);
   // then
   expect(screen.getByText("텍스트가 바뀌지 않아 요약하지 않았어요.")).toBeVisible();
   expect(screen.getByText("AI 요약을 만들지 못했어요.")).toBeVisible();
+});
+it("텍스트 변화와 키워드를 감지하지 않는 타워는 텍스트가 바뀌어도 요약하지 않은 이유를 타임라인에 보여줄 것이다", () => {
+  // given
+  const snapshots = [snapshotDetectedDaysAgo(1, 1, 10, { hasDifferentText: true, hasDifferentImage: true, aiDiffSummary: null })];
+  // when
+  render(<SnapshotHeatmap watchId={9} watchesText={false} snapshots={snapshots} error={null} onRetry={vi.fn()} />);
+  // then
+  expect(screen.getByText("텍스트 변화와 키워드를 감지하지 않아 요약하지 않았어요.")).toBeVisible();
+  expect(screen.queryByText("AI 요약을 만들지 못했어요.")).toBeNull();
 });

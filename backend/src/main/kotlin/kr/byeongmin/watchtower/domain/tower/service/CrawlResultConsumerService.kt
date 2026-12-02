@@ -103,7 +103,7 @@ class CrawlResultConsumerService(
                     previousSnapshot,
                     pageContent
                 )
-                val aiDiffSummary = if (hasDifferentText) {
+                val aiDiffSummary = if (hasDifferentText && tower.watchesText()) {
                     summarizeTextChange(tower, previousDetectionContent, currentDetectionContent)
                 } else {
                     null

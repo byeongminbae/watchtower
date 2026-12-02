@@ -592,6 +592,29 @@ class CrawlResultConsumerServiceTest {
     }
 
     @Test
+    fun `이미지 변화만 감지하는 타워는 텍스트도 바뀌었어도 AI 요약 없이 이미지 변화로 알림`() {
+        /** given */
+        val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = "d".repeat(64))
+        whenever(crawlQueueClient.fetchCrawlResults())
+            .thenReturn(listOf(fetchedResultMessage("receipt", imageHash = imageHash)))
+        val imageOnlyTower = spyTower(towerCreateRequest.copy(detectTextChange = false, detectImageChange = true))
+        whenever(towerAccessor.findTower(7L)).thenReturn(imageOnlyTower)
+        whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
+
+        /** when */
+        crawlResultConsumerService.applyCrawlResults()
+
+        /** then */
+        val savedSnapshot = argumentCaptor<TowerSnapshot>()
+        verify(towerSnapshotAccessor).save(savedSnapshot.capture())
+        assertNull(savedSnapshot.firstValue.aiDiffSummary)
+        assertTrue(savedSnapshot.firstValue.hasDifferentText)
+        assertTrue(savedSnapshot.firstValue.hasDifferentImage)
+        verify(towerNotificationSender).sendChangeDetected(imageOnlyTower, null, true, null)
+        verifyNoInteractions(textDiffSummaryClient)
+    }
+
+    @Test
     fun `요약을 만들지 못하면 요약 없이 새 버전을 저장하고 변경 알림을 보낸 뒤 운영자에게 알림`() {
         /** given */
         val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = null)

@@ -40,7 +40,7 @@ export default function DetectionConditionsDialog({ watchId, conditions, onClose
     <DialogContent className="sm:max-w-xl">
       <DialogHeader>
         <DialogTitle>감지 조건</DialogTitle>
-        <DialogDescription>타워의 감지 방식과 함께, 이 조건에 맞는 변화가 생겨도 알림을 보내요.</DialogDescription>
+        <DialogDescription>타워의 감지 방식과 함께, 이 조건에 맞는 변화가 생겨도 바뀐 내용을 AI 가 요약해 알림을 보내요.</DialogDescription>
       </DialogHeader>
       <div className="flex min-w-0 flex-col gap-2">
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}

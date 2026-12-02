@@ -42,6 +42,10 @@ export function detectsChange(detection: WatchDetection, conditionCount: number)
   return detection.detectTextChange || detection.detectImageChange || conditionCount > 0;
 }
 
+export function watchesText(detection: WatchDetection, keywordConditionCount: number): boolean {
+  return detection.detectTextChange || keywordConditionCount > 0;
+}
+
 export function intervalMinutes(duration: string): number {
   const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/.exec(duration);
   if (match === null) return Number.NaN;

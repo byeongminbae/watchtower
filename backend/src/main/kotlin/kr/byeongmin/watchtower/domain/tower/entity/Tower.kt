@@ -97,6 +97,10 @@ class Tower private constructor(
         }
     }
 
+    fun watchesText(): Boolean {
+        return detectTextChange || conditions.any { (it is KeywordCondition) && !it.isDeleted() }
+    }
+
     fun detectsChange(previous: DetectionContent, current: DetectionContent): Boolean {
         if (!previous.hasSameDetectionArea(current)) {
             /** 선택한 감시 영역을 바꾼 뒤의 첫 비교는 서로 다른 범위를 잰 내용이라 판정하지 않음
