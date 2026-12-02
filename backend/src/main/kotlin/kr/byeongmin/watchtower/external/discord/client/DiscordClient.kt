@@ -18,11 +18,11 @@ import org.springframework.web.client.body
 
 @Component
 class DiscordClient(
-    restClient: RestClient,
+    restClientBuilder: RestClient.Builder,
     private val discordBot: JDA?,
     @Value("\${watchtower.discord.guild-id}") private val guildId: String
 ) {
-    private val discordRestClient = restClient.mutate()
+    private val discordRestClient = restClientBuilder
         .baseUrl(API_BASE_URL)
         .defaultHeader(USER_AGENT, USER_AGENT_VALUE)
         .build()

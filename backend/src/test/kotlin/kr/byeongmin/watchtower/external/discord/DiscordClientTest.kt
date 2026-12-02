@@ -49,7 +49,7 @@ class DiscordClientTest {
     private val mockServer = MockRestServiceServer.bindTo(restClientBuilder).build()
     private val discordBot = mock<JDA>()
     private val discordClient = DiscordClient(
-        restClient = restClientBuilder.build(),
+        restClientBuilder = restClientBuilder,
         discordBot = discordBot,
         guildId = guildId
     )
@@ -229,7 +229,7 @@ class DiscordClientTest {
     fun `Discord 봇 접속을 끈 환경에서는 메시지를 보낼 수 없음`() {
         /** given */
         val discordClientWithoutBot = DiscordClient(
-            restClient = restClientBuilder.build(),
+            restClientBuilder = restClientBuilder,
             discordBot = null,
             guildId = guildId
         )
