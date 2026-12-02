@@ -2,9 +2,11 @@ package kr.byeongmin.watchtower.domain.tower.service
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kr.byeongmin.watchtower.domain.member.accessor.MemberAccessor
+import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerRequestHistoryAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
+import kr.byeongmin.watchtower.domain.tower.client.TextDiffSummaryClient
 import kr.byeongmin.watchtower.domain.tower.client.CrawlQueueClient
 import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.dto.CrawlResultMessageDto
@@ -14,6 +16,8 @@ import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.entity.TowerRequestHistory
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.sender.TowerNotificationSender
+import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.utils.ifNullThrow
@@ -37,6 +41,7 @@ class CrawlResultConsumerService(
     private val memberAccessor: MemberAccessor,
     private val towerNotificationSender: TowerNotificationSender,
     private val snapshotStorageClient: SnapshotStorageClient,
+    private val textDiffSummaryClient: TextDiffSummaryClient,
     private val objectMapper: ObjectMapper,
     private val transactionTemplate: TransactionTemplate,
     private val adminNotifier: AdminNotifier,
@@ -46,46 +51,103 @@ class CrawlResultConsumerService(
 
     @Scheduled(fixedDelay = 5, timeUnit = TimeUnit.SECONDS)
     fun applyCrawlResults() {
-        val appliedResults = crawlQueueClient.fetchCrawlResults().filter { tryApplyInOwnTransaction(it) }
-        if (appliedResults.isNotEmpty()) {
-            crawlQueueClient.deleteCrawlResults(appliedResults.map { it.receipt })
+        val appliedResultMessages = crawlQueueClient.fetchCrawlResults().filter { tryApplyInOwnTransaction(it) }
+        if (appliedResultMessages.isNotEmpty()) {
+            crawlQueueClient.deleteCrawlResults(appliedResultMessages.map { it.receipt })
         }
     }
 
     private fun tryApplyInOwnTransaction(queueResultMessage: QueueResultMessageDto): Boolean {
         try {
             val crawlResult = objectMapper.readValue<CrawlResultMessageDto>(queueResultMessage.content)
-            transactionTemplate.executeWithoutResult { applyCrawlResult(crawlResult) }
+            transactionTemplate.executeWithoutResult {
+                if (isCrawlResultAlreadyApplied(crawlResult)) {
+                    return@executeWithoutResult
+                }
+                val tower = towerAccessor.findTower(crawlResult.towerId) ?: return@executeWithoutResult
+                val requestHistory = applyCrawlResult(tower, crawlResult)
+                if (!crawlResult.isCrawlingSucceed()) {
+                    return@executeWithoutResult
+                }
+
+                val pageContent = crawlResult.pageContent.ifNullThrow()
+                val textObjectName = pageContent.textObjectName ?: return@executeWithoutResult
+                val previousSnapshot = towerSnapshotAccessor.findLatestSnapshot(crawlResult.towerId)
+                if (previousSnapshot.isNull()) {
+                    saveSnapshot(requestHistory, pageContent, textObjectName, isChangeDetected = false)
+                    return@executeWithoutResult
+                }
+
+                val previousDetectionContent = toDetectionContent(previousSnapshot, tower)
+                val currentDetectionContent = toDetectionContent(pageContent, textObjectName, tower)
+                if (previousDetectionContent == currentDetectionContent) {
+                    // 원래는 크롤러에서 걸러져야 하지만 과정이 원자적이지 않아 크롤링 도중 날짜무시를 켜면 여기에 걸릴 수 있음
+                    deletePageContentObjects(pageContent)
+                    return@executeWithoutResult
+                }
+                val hasDifferentText = previousDetectionContent.hasDifferentText(currentDetectionContent)
+                val hasDifferentImage = previousDetectionContent.hasDifferentImage(currentDetectionContent)
+                if (!tower.detectsChange(previous = previousDetectionContent, current = currentDetectionContent)) {
+                    saveSnapshot(
+                        requestHistory = requestHistory,
+                        pageContent = pageContent,
+                        textObjectName = textObjectName,
+                        isChangeDetected = false,
+                        hasDifferentText = hasDifferentText,
+                        hasDifferentImage = hasDifferentImage
+                    )
+                    return@executeWithoutResult
+                }
+
+                val highlightedScreenshotObjectName = trySaveHighlightedScreenshot(
+                    previousSnapshot,
+                    pageContent
+                )
+                val aiDiffSummary = if (hasDifferentText && tower.watchesText()) {
+                    summarizeTextChange(tower, previousDetectionContent, currentDetectionContent)
+                } else {
+                    null
+                }
+                val changeNotification = towerNotificationSender.sendChangeDetected(
+                    tower,
+                    aiDiffSummary,
+                    hasDifferentImage,
+                    highlightedScreenshotObjectName
+                )
+                saveSnapshot(
+                    requestHistory = requestHistory,
+                    pageContent = pageContent,
+                    textObjectName = textObjectName,
+                    isChangeDetected = true,
+                    hasDifferentText = hasDifferentText,
+                    hasDifferentImage = hasDifferentImage,
+                    highlightedScreenshotObjectName = highlightedScreenshotObjectName,
+                    aiDiffSummary = aiDiffSummary,
+                    notification = changeNotification
+                )
+            }
             if (crawlResult.hasUnknownResultCode()) {
                 adminNotifier.sendWarningAlert("크롤러와 백엔드간의 enum 불일치 발생 content=${queueResultMessage.content}")
             }
             return true
         } catch (exception: Exception) {
-            val message = "크롤링 결과 반영 실패 content=${queueResultMessage.content}"
-            logger.error(exception) { message }
-            adminNotifier.sendErrorAlert(message, exception)
+            val failureMessage = "크롤링 결과 반영 실패 content=${queueResultMessage.content}"
+            logger.error(exception) { failureMessage }
+            adminNotifier.sendErrorAlert(failureMessage, exception)
             return false
         }
     }
 
-    private fun applyCrawlResult(crawlResult: CrawlResultMessageDto) {
-        if (towerRequestHistoryAccessor.isCrawlResultApplied(crawlResult.towerId, crawlResult.crawlingStartedAt)) {
-            return
-        }
-        val tower = towerAccessor.findTower(crawlResult.towerId) ?: return
+    private fun isCrawlResultAlreadyApplied(crawlResult: CrawlResultMessageDto): Boolean {
+        return towerRequestHistoryAccessor.isCrawlResultApplied(crawlResult.towerId, crawlResult.crawlingStartedAt)
+    }
 
+    private fun applyCrawlResult(tower: Tower, crawlResult: CrawlResultMessageDto): TowerRequestHistory {
         tower.recordCrawlResult(
             crawlingEndedAt = crawlResult.crawlingEndedAt,
             crawlerResultCode = crawlResult.crawlerResultCode,
             isCrawlingSucceed = crawlResult.isCrawlingSucceed()
         )
-        val requestHistory = saveRequestHistory(tower, crawlResult)
-        if (crawlResult.isCrawlingSucceed()) {
-            saveSnapshotIfChanged(requestHistory, crawlResult.pageContent.ifNullThrow())
-        }
-    }
-
-    private fun saveRequestHistory(tower: Tower, crawlResult: CrawlResultMessageDto): TowerRequestHistory {
         val requestHistory = TowerRequestHistory.of(
             tower = tower,
             requestedUrl = crawlResult.requestedUrl,
@@ -102,89 +164,17 @@ class CrawlResultConsumerService(
         return requestHistory
     }
 
-    private fun saveSnapshotIfChanged(requestHistory: TowerRequestHistory, pageContent: PageContent) {
-        val textObjectName = pageContent.textObjectName ?: return
-        val tower = requestHistory.tower
-        val latestSnapshot = towerSnapshotAccessor.findLatestSnapshot(tower.id.ifNullThrow())
-        if (latestSnapshot.isNull()) {
-            saveSnapshotAndNotify(
-                requestHistory = requestHistory,
-                pageContent = pageContent,
-                textObjectName = textObjectName,
-                isChangeDetected = false,
-                highlightedScreenshotObjectName = null
-            )
-            return
-        }
-
-        val previous = latestSnapshot.to(tower.ignoreDateTime) {
-            snapshotStorageClient.getText(latestSnapshot.textObjectName)
-        }
-        val current = pageContent.to(tower.ignoreDateTime) {
-            snapshotStorageClient.getText(textObjectName)
-        }
-        if (previous.hasSameContent(current)) {
-            // 크롤링 도중 날짜무시를 켜면 여기에 걸릴 수 있음
-            pageContent.getAllObjectNames().forEach { snapshotStorageClient.deleteObject(it) }
-            return
-        }
-
-        val isChangeDetected = tower.detectsChange(previous = previous, current = current)
-        val highlightedScreenshotObjectName = if (isChangeDetected) {
-            saveHighlightedScreenshotIfComparable(
-                latestSnapshot.screenshotObjectName,
-                pageContent.screenshotObjectName
-            )
-        } else {
-            null
-        }
-        saveSnapshotAndNotify(
-            requestHistory = requestHistory,
-            pageContent = pageContent,
-            textObjectName = textObjectName,
-            isChangeDetected = isChangeDetected,
-            highlightedScreenshotObjectName = highlightedScreenshotObjectName
-        )
-    }
-
-    private fun saveHighlightedScreenshotIfComparable(
-        previousScreenshotObjectName: String?,
-        screenshotObjectName: String?
-    ): String? {
-        if (previousScreenshotObjectName.isNull() || screenshotObjectName.isNull()) {
-            return null
-        }
-        try {
-            val previousScreenshot = snapshotStorageClient.getScreenshot(previousScreenshotObjectName)
-            val screenshot = snapshotStorageClient.getScreenshot(screenshotObjectName)
-            screenshot.highlightChangesFrom(previousScreenshot)
-            val highlightedScreenshotObjectName = toHighlightedScreenshotObjectName(screenshotObjectName)
-            snapshotStorageClient.saveScreenshot(highlightedScreenshotObjectName, screenshot)
-            return highlightedScreenshotObjectName
-        } catch (exception: Exception) {
-            val message = "변경 영역 스크린샷 저장 실패 screenshotObjectName=$screenshotObjectName"
-            logger.error(exception) { message }
-            adminNotifier.sendErrorAlert(message, exception)
-            return null
-        }
-    }
-
-    private fun toHighlightedScreenshotObjectName(screenshotObjectName: String): String {
-        return screenshotObjectName.removeSuffix(".png") + "-highlighted.png"
-    }
-
-    private fun saveSnapshotAndNotify(
+    private fun saveSnapshot(
         requestHistory: TowerRequestHistory,
         pageContent: PageContent,
         textObjectName: String,
         isChangeDetected: Boolean,
-        highlightedScreenshotObjectName: String?
+        hasDifferentText: Boolean = false,
+        hasDifferentImage: Boolean = false,
+        highlightedScreenshotObjectName: String? = null,
+        aiDiffSummary: String? = null,
+        notification: Notification? = null
     ) {
-        val notification = if (isChangeDetected) {
-            towerNotificationSender.sendChangeDetected(requestHistory.tower, highlightedScreenshotObjectName)
-        } else {
-            null
-        }
         val towerSnapshot = TowerSnapshot.of(
             towerRequestHistory = requestHistory,
             textObjectName = textObjectName,
@@ -193,10 +183,72 @@ class CrawlResultConsumerService(
             detectionAreaSelector = pageContent.detectionAreaSelector,
             imageHash = pageContent.imageHash,
             isChangeDetected = isChangeDetected,
+            hasDifferentText = hasDifferentText,
+            hasDifferentImage = hasDifferentImage,
             screenshotObjectName = pageContent.screenshotObjectName,
             highlightedScreenshotObjectName = highlightedScreenshotObjectName,
+            aiDiffSummary = aiDiffSummary,
             notification = notification
         )
         towerSnapshotAccessor.save(towerSnapshot)
+    }
+
+    private fun toDetectionContent(towerSnapshot: TowerSnapshot, tower: Tower): DetectionContent {
+        return towerSnapshot.to(tower.ignoreDateTime) {
+            snapshotStorageClient.getText(towerSnapshot.textObjectName)
+        }
+    }
+
+    private fun toDetectionContent(pageContent: PageContent, textObjectName: String, tower: Tower): DetectionContent {
+        return pageContent.to(tower.ignoreDateTime) {
+            snapshotStorageClient.getText(textObjectName)
+        }
+    }
+
+    private fun deletePageContentObjects(pageContent: PageContent) {
+        pageContent.getAllObjectNames().forEach { snapshotStorageClient.deleteObject(it) }
+    }
+
+    private fun trySaveHighlightedScreenshot(
+        previousSnapshot: TowerSnapshot,
+        pageContent: PageContent
+    ): String? {
+        val previousScreenshotObjectName = previousSnapshot.screenshotObjectName
+        val currentScreenshotObjectName = pageContent.screenshotObjectName
+        if (previousScreenshotObjectName.isNull() || currentScreenshotObjectName.isNull()) {
+            return null
+        }
+        try {
+            val previousScreenshot = snapshotStorageClient.getScreenshot(previousScreenshotObjectName)
+            val currentScreenshot = snapshotStorageClient.getScreenshot(currentScreenshotObjectName)
+
+            currentScreenshot.highlightChangesFrom(previousScreenshot)
+
+            val highlightedScreenshotObjectName = currentScreenshot.toHighlightedObjectName()
+            snapshotStorageClient.saveScreenshot(highlightedScreenshotObjectName, currentScreenshot)
+
+            return highlightedScreenshotObjectName
+        } catch (exception: Exception) {
+            val failureMessage = "변경 영역 스크린샷 저장 실패 screenshotObjectName=$currentScreenshotObjectName"
+            logger.error(exception) { failureMessage }
+            adminNotifier.sendErrorAlert(failureMessage, exception)
+            return null
+        }
+    }
+
+    private fun summarizeTextChange(
+        tower: Tower,
+        previousDetectionContent: DetectionContent,
+        currentDetectionContent: DetectionContent
+    ): String? {
+        try {
+            val textDiff = TextDiff.of(previousDetectionContent.text, currentDetectionContent.text)
+            return textDiffSummaryClient.summarize(textDiff)
+        } catch (exception: Exception) {
+            val failureMessage = "AI 변경 요약 생성 실패 towerId=${tower.id}"
+            logger.error(exception) { failureMessage }
+            adminNotifier.sendErrorAlert(failureMessage, exception)
+            return null
+        }
     }
 }

@@ -13,7 +13,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class ScreenshotTest {
-    private fun screenshot(width: Int = 200, height: Int = 300, draw: Graphics2D.() -> Unit = {}): Screenshot {
+    private fun screenshot(
+        objectName: String = "towers/7/2026-11-03T01:00:01.000Z.png",
+        width: Int = 200,
+        height: Int = 300,
+        draw: Graphics2D.() -> Unit = {}
+    ): Screenshot {
         val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
         val graphics = image.createGraphics()
         graphics.color = Color.WHITE
@@ -23,7 +28,7 @@ class ScreenshotTest {
 
         val png = ByteArrayOutputStream()
         ImageIO.write(image, "png", png)
-        return Screenshot.from(png.toByteArray())
+        return Screenshot.from(objectName, png.toByteArray())
     }
 
     private fun Graphics2D.drawContent(top: Int, contentId: Int) {
@@ -138,11 +143,35 @@ class ScreenshotTest {
     fun `이미지가 아닌 값으로는 스크린샷을 만들 수 없음`() {
         /** when */
         val exception = assertFailsWith<BusinessException> {
-            Screenshot.from("이미지 아님".toByteArray())
+            Screenshot.from("towers/7/2026-11-03T01:00:01.000Z.png", "이미지 아님".toByteArray())
         }
 
         /** then */
         assertEquals(CommonError.INTERNAL_SERVER_ERROR, exception.error)
+    }
+
+    @Test
+    fun `스크린샷 이름에 강조 표시를 붙인 이름으로 바꿈`() {
+        /** given */
+        val screenshot = screenshot(objectName = "towers/7/2026-11-03T01:00:01.000Z.png")
+
+        /** when */
+        val highlightedObjectName = screenshot.toHighlightedObjectName()
+
+        /** then */
+        assertEquals("towers/7/2026-11-03T01:00:01.000Z-highlighted.png", highlightedObjectName)
+    }
+
+    @Test
+    fun `이미 강조 표시가 붙은 스크린샷 이름은 그대로 돌려줌`() {
+        /** given */
+        val screenshot = screenshot(objectName = "towers/7/2026-11-03T01:00:01.000Z-highlighted.png")
+
+        /** when */
+        val highlightedObjectName = screenshot.toHighlightedObjectName()
+
+        /** then */
+        assertEquals("towers/7/2026-11-03T01:00:01.000Z-highlighted.png", highlightedObjectName)
     }
 
     private companion object {

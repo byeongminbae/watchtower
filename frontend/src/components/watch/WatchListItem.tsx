@@ -1,11 +1,20 @@
 "use client";
 
-import { Globe } from "lucide-react";
+import { Globe, Sparkles } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { cn } from "@/lib/utils";
 import type { Watch } from "@/types/domain";
 import WatchStatusDot from "./WatchStatusDot";
+
+const URL_SCHEME_PATTERN = /^https?:\/\//;
+
+function AiSummary({ summary }: { readonly summary: string }) {
+  return <p className="mt-1 flex gap-1.5 rounded-md bg-muted px-2 py-1.5 text-xs leading-relaxed">
+    <Sparkles aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-muted-foreground" />
+    <span className="line-clamp-2 min-w-0"><span className="sr-only">최근 AI 요약: </span>{summary}</span>
+  </p>;
+}
 
 export default function WatchListItem({ watch, selected, onClick }: {
   readonly watch: Watch;
@@ -19,8 +28,8 @@ export default function WatchListItem({ watch, selected, onClick }: {
     </ItemMedia>
     <ItemContent className="min-w-0">
       <ItemTitle className="w-full"><span className="min-w-0 flex-1 truncate">{watch.name}</span></ItemTitle>
-      <ItemDescription className="truncate">{watch.url}</ItemDescription>
-      {watch.latestAiSummary && <ItemDescription className="line-clamp-2">{watch.latestAiSummary}</ItemDescription>}
+      <ItemDescription className="truncate text-xs" title={watch.url}>{watch.url.replace(URL_SCHEME_PATTERN, "")}</ItemDescription>
+      {watch.latestAiSummary && <AiSummary summary={watch.latestAiSummary} />}
     </ItemContent>
     <ItemActions><WatchStatusDot status={watch.status} /></ItemActions>
   </Item>;

@@ -32,7 +32,7 @@ export function isCondition(value: unknown): value is WatchCondition {
 }
 export function isSnapshot(value: unknown): value is WatchSnapshot {
   return object(value) && id(value.id) && typeof value.detectedAt === "string" && typeof value.hasHighlightedScreenshot === "boolean" &&
-    text(value.aiDiffSummary) && text(value.notifiedAt);
+    typeof value.hasDifferentText === "boolean" && typeof value.hasDifferentImage === "boolean" && text(value.aiDiffSummary) && text(value.notifiedAt);
 }
 export function isHotUrl(value: unknown): value is HotUrl {
   return object(value) && typeof value.domain === "string" && httpUrl(value.url) && count(value.detectionCount);

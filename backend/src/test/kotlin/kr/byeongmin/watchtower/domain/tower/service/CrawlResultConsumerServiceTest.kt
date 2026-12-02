@@ -6,6 +6,7 @@ import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerRequestHistoryAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
+import kr.byeongmin.watchtower.domain.tower.client.TextDiffSummaryClient
 import kr.byeongmin.watchtower.domain.tower.client.CrawlQueueClient
 import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.dto.QueueResultMessageDto
@@ -21,6 +22,7 @@ import kr.byeongmin.watchtower.domain.tower.sender.TowerNotificationSender
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 import kr.byeongmin.watchtower.domain.tower.vo.Screenshot
+import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
@@ -44,7 +46,13 @@ class CrawlResultConsumerServiceTest {
     private val memberAccessor = mock<MemberAccessor>()
     private val towerNotificationSender = mock<TowerNotificationSender>()
     private val adminNotifier = mock<AdminNotifier>()
-    private val snapshotStorageClient = mock<SnapshotStorageClient>()
+    private val snapshotStorageClient = mock<SnapshotStorageClient> {
+        on { getText(any()) } doReturn "본문"
+    }
+    private val aiDiffSummary = "본문이 바뀌었어요"
+    private val textDiffSummaryClient = mock<TextDiffSummaryClient> {
+        on { summarize(any()) } doReturn aiDiffSummary
+    }
     private val transactionManager = mock<PlatformTransactionManager> {
         on { getTransaction(any()) } doReturn mock<TransactionStatus>()
     }
@@ -61,6 +69,7 @@ class CrawlResultConsumerServiceTest {
         memberAccessor = memberAccessor,
         towerNotificationSender = towerNotificationSender,
         snapshotStorageClient = snapshotStorageClient,
+        textDiffSummaryClient = textDiffSummaryClient,
         objectMapper = objectMapper,
         transactionTemplate = TransactionTemplate(transactionManager),
         adminNotifier = adminNotifier,
@@ -250,7 +259,7 @@ class CrawlResultConsumerServiceTest {
         whenever(towerAccessor.findTower(7L)).thenReturn(tower)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
         doReturn(true).whenever(tower).detectsChange(any(), any())
-        whenever(towerNotificationSender.sendChangeDetected(tower, null)).thenReturn(notification)
+        whenever(towerNotificationSender.sendChangeDetected(tower, aiDiffSummary, false, null)).thenReturn(notification)
 
         /** when */
         crawlResultConsumerService.applyCrawlResults()
@@ -262,7 +271,7 @@ class CrawlResultConsumerServiceTest {
     }
 
     @Test
-    fun `직전 버전과 달라도 감지 조건을 충족하지 않은 버전은 변경 알림을 보내지 않음`() {
+    fun `직전 버전과 달라도 감지 조건을 충족하지 않은 버전은 변경 알림을 보내지 않고 텍스트가 달라진 사실만 기록함`() {
         /** given */
         val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = null)
         whenever(crawlQueueClient.fetchCrawlResults()).thenReturn(listOf(fetchedResultMessage("receipt", 200)))
@@ -277,6 +286,7 @@ class CrawlResultConsumerServiceTest {
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertNull(savedSnapshot.firstValue.notification)
+        assertTrue(savedSnapshot.firstValue.hasDifferentText)
         verifyNoInteractions(towerNotificationSender)
     }
 
@@ -289,8 +299,11 @@ class CrawlResultConsumerServiceTest {
             imageHash = null,
             screenshotObjectName = previousScreenshotObjectName
         )
+        val highlightedScreenshotObjectName = "towers/7/2026-11-03T01:00:01.000Z-highlighted.png"
         val previousScreenshot = mock<Screenshot>()
-        val screenshot = mock<Screenshot>()
+        val screenshot = mock<Screenshot> {
+            on { toHighlightedObjectName() } doReturn highlightedScreenshotObjectName
+        }
         whenever(crawlQueueClient.fetchCrawlResults()).thenReturn(listOf(fetchedResultMessage("receipt", 200)))
         whenever(towerAccessor.findTower(7L)).thenReturn(tower)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
@@ -302,14 +315,13 @@ class CrawlResultConsumerServiceTest {
         crawlResultConsumerService.applyCrawlResults()
 
         /** then */
-        val highlightedScreenshotObjectName = "towers/7/2026-11-03T01:00:01.000Z-highlighted.png"
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
         verify(screenshot).highlightChangesFrom(previousScreenshot)
         verify(snapshotStorageClient).saveScreenshot(highlightedScreenshotObjectName, screenshot)
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertEquals(screenshotObjectName, savedSnapshot.firstValue.screenshotObjectName)
         assertEquals(highlightedScreenshotObjectName, savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        verify(towerNotificationSender).sendChangeDetected(tower, highlightedScreenshotObjectName)
+        verify(towerNotificationSender).sendChangeDetected(tower, aiDiffSummary, false, highlightedScreenshotObjectName)
     }
 
     @Test
@@ -510,11 +522,12 @@ class CrawlResultConsumerServiceTest {
     }
 
     @Test
-    fun `텍스트가 필요한 감지 조건이 없으면 버킷에서 텍스트를 읽지 않고 해시로만 판정함`() {
+    fun `텍스트가 필요한 감지 조건이 없고 변화를 감지하지 않으면 버킷에서 텍스트를 읽지 않고 해시로만 판정함`() {
         /** given */
         val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = null)
+        val imageOnlyTower = spyTower(towerCreateRequest.copy(detectTextChange = false, detectImageChange = true))
         whenever(crawlQueueClient.fetchCrawlResults()).thenReturn(listOf(fetchedResultMessage("receipt")))
-        whenever(towerAccessor.findTower(7L)).thenReturn(tower)
+        whenever(towerAccessor.findTower(7L)).thenReturn(imageOnlyTower)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
 
         /** when */
@@ -523,8 +536,104 @@ class CrawlResultConsumerServiceTest {
         /** then */
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
+        assertFalse(savedSnapshot.firstValue.isChangeDetected)
+        verify(snapshotStorageClient, never()).getText(any())
+    }
+
+    @Test
+    fun `텍스트가 바뀐 변화를 감지하면 두 버전 텍스트의 차이를 요약해 새 버전과 변경 알림에 담음`() {
+        /** given */
+        val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = null)
+        whenever(crawlQueueClient.fetchCrawlResults()).thenReturn(listOf(fetchedResultMessage("receipt")))
+        whenever(towerAccessor.findTower(7L)).thenReturn(tower)
+        whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
+        whenever(snapshotStorageClient.getText(previousTextObjectName)).thenReturn("가격 12,000원\n")
+        whenever(snapshotStorageClient.getText(textObjectName)).thenReturn("가격 9,900원\n")
+
+        /** when */
+        crawlResultConsumerService.applyCrawlResults()
+
+        /** then */
+        val summarizedTextDiff = argumentCaptor<TextDiff>()
+        val savedSnapshot = argumentCaptor<TowerSnapshot>()
+        verify(textDiffSummaryClient).summarize(summarizedTextDiff.capture())
+        verify(towerSnapshotAccessor).save(savedSnapshot.capture())
+        assertEquals(
+            TextDiff.of("가격 12,000원\n", "가격 9,900원\n").unifiedDiff,
+            summarizedTextDiff.firstValue.unifiedDiff
+        )
+        assertEquals(aiDiffSummary, savedSnapshot.firstValue.aiDiffSummary)
+        assertTrue(savedSnapshot.firstValue.hasDifferentText)
+        verify(towerNotificationSender).sendChangeDetected(tower, aiDiffSummary, false, null)
+    }
+
+    @Test
+    fun `텍스트는 그대로고 이미지만 바뀐 변화는 텍스트를 읽지 않고 AI 요약 없이 이미지 변화로 기록하고 알림`() {
+        /** given */
+        val previousSnapshot = previousSnapshot(textHash, previousTextObjectName, imageHash = "d".repeat(64))
+        whenever(crawlQueueClient.fetchCrawlResults())
+            .thenReturn(listOf(fetchedResultMessage("receipt", imageHash = imageHash)))
+        whenever(towerAccessor.findTower(7L)).thenReturn(tower)
+        whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
+        doReturn(true).whenever(tower).detectsChange(any(), any())
+
+        /** when */
+        crawlResultConsumerService.applyCrawlResults()
+
+        /** then */
+        val savedSnapshot = argumentCaptor<TowerSnapshot>()
+        verify(towerSnapshotAccessor).save(savedSnapshot.capture())
+        assertNull(savedSnapshot.firstValue.aiDiffSummary)
+        assertFalse(savedSnapshot.firstValue.hasDifferentText)
+        assertTrue(savedSnapshot.firstValue.hasDifferentImage)
+        verify(towerNotificationSender).sendChangeDetected(tower, null, true, null)
+        verify(snapshotStorageClient, never()).getText(any())
+        verifyNoInteractions(textDiffSummaryClient)
+    }
+
+    @Test
+    fun `이미지 변화만 감지하는 타워는 텍스트도 바뀌었어도 AI 요약 없이 이미지 변화로 알림`() {
+        /** given */
+        val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = "d".repeat(64))
+        whenever(crawlQueueClient.fetchCrawlResults())
+            .thenReturn(listOf(fetchedResultMessage("receipt", imageHash = imageHash)))
+        val imageOnlyTower = spyTower(towerCreateRequest.copy(detectTextChange = false, detectImageChange = true))
+        whenever(towerAccessor.findTower(7L)).thenReturn(imageOnlyTower)
+        whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
+
+        /** when */
+        crawlResultConsumerService.applyCrawlResults()
+
+        /** then */
+        val savedSnapshot = argumentCaptor<TowerSnapshot>()
+        verify(towerSnapshotAccessor).save(savedSnapshot.capture())
+        assertNull(savedSnapshot.firstValue.aiDiffSummary)
+        assertTrue(savedSnapshot.firstValue.hasDifferentText)
+        assertTrue(savedSnapshot.firstValue.hasDifferentImage)
+        verify(towerNotificationSender).sendChangeDetected(imageOnlyTower, null, true, null)
+        verifyNoInteractions(textDiffSummaryClient)
+    }
+
+    @Test
+    fun `요약을 만들지 못하면 요약 없이 새 버전을 저장하고 변경 알림을 보낸 뒤 운영자에게 알림`() {
+        /** given */
+        val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = null)
+        whenever(crawlQueueClient.fetchCrawlResults()).thenReturn(listOf(fetchedResultMessage("receipt")))
+        whenever(towerAccessor.findTower(7L)).thenReturn(tower)
+        whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
+        whenever(textDiffSummaryClient.summarize(any())).thenThrow(BusinessException(CommonError.EXTERNAL_API_ERROR))
+
+        /** when */
+        crawlResultConsumerService.applyCrawlResults()
+
+        /** then */
+        val savedSnapshot = argumentCaptor<TowerSnapshot>()
+        verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertTrue(savedSnapshot.firstValue.isChangeDetected)
-        verifyNoInteractions(snapshotStorageClient)
+        assertNull(savedSnapshot.firstValue.aiDiffSummary)
+        verify(towerNotificationSender).sendChangeDetected(tower, null, false, null)
+        verify(adminNotifier).sendErrorAlert(any(), any())
+        verify(crawlQueueClient).deleteCrawlResults(listOf("receipt"))
     }
 
     @Test

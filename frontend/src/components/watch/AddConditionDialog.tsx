@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { WatchConditionInput } from "@/types/tower";
 import { isConditionComplete } from "@/lib/tower";
 import ConditionFields from "./ConditionFields";
+import AiSummaryBadge from "./AiSummaryBadge";
 
 export default function AddConditionDialog({ open, onClose, onAdd, initial }: {
   readonly open: boolean;
@@ -27,7 +28,7 @@ export default function AddConditionDialog({ open, onClose, onAdd, initial }: {
   }
   return <Dialog open={open} onOpenChange={nextOpen => { if (!nextOpen && !busy) onClose(); }}><DialogContent showCloseButton={!busy}>
     <form onSubmit={submit} className="flex min-w-0 flex-col gap-6">
-      <DialogHeader><DialogTitle>{initial ? "감지 조건 수정" : "감지 조건 추가"}</DialogTitle><DialogDescription>알림을 받고 싶은 변화만 골라 설정해요.</DialogDescription></DialogHeader>
+      <DialogHeader><div className="flex items-center gap-2"><DialogTitle>{initial ? "감지 조건 수정" : "감지 조건 추가"}</DialogTitle><AiSummaryBadge /></div><DialogDescription>알림을 받고 싶은 변화만 골라 설정해요.</DialogDescription></DialogHeader>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       <ConditionFields value={condition} onChange={setCondition} />
       <DialogFooter><Button variant="outline" onClick={onClose} disabled={busy}>취소</Button><Button type="submit" disabled={busy || !isConditionComplete(condition)}>{busy ? "저장 중" : "저장"}</Button></DialogFooter>

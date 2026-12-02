@@ -14,6 +14,7 @@ import { ApiError } from "@/lib/api/errors";
 import { detectsChange, isConditionComplete, isDetectionAreaSelectorValid } from "@/lib/tower";
 import ConditionFields from "./ConditionFields";
 import DetectionFields from "./DetectionFields";
+import AiSummaryBadge from "./AiSummaryBadge";
 
 export default function CreateWatchDialog({ open, onClose, onSubmit }: {
   readonly open: boolean;
@@ -58,7 +59,7 @@ export default function CreateWatchDialog({ open, onClose, onSubmit }: {
           <DetectionFields value={detection} onChange={setDetection} detecting={detecting} />
           <Field orientation="horizontal">
             <Switch id={`${id}-adds-condition`} checked={addsCondition} onCheckedChange={setAddsCondition} />
-            <FieldLabel htmlFor={`${id}-adds-condition`}>키워드 감지 조건도 함께 추가</FieldLabel>
+            <FieldLabel htmlFor={`${id}-adds-condition`}>키워드 감지 조건도 함께 추가<AiSummaryBadge /></FieldLabel>
           </Field>
           {addsCondition && <ConditionFields value={condition} onChange={setCondition} />}
           <Separator />

@@ -313,6 +313,44 @@ class TowerTest {
     }
 
     @Test
+    fun `이미지 변화 감지만 켠 타워는 텍스트를 감시하지 않음`() {
+        /** given */
+        val imageOnlyTower = request.copy(detectTextChange = false, detectImageChange = true).to(owner)
+
+        /** when */
+        val result = imageOnlyTower.watchesText()
+
+        /** then */
+        assertFalse(result)
+    }
+
+    @Test
+    fun `텍스트 변화 감지를 꺼도 키워드 조건이 있으면 텍스트를 감시함`() {
+        /** given */
+        val keywordOnlyTower = request.copy(detectTextChange = false).to(owner)
+        KeywordCondition.from(keywordOnlyTower, Keyword("재입고"), PresenceChange.APPEAR)
+
+        /** when */
+        val result = keywordOnlyTower.watchesText()
+
+        /** then */
+        assertTrue(result)
+    }
+
+    @Test
+    fun `삭제된 키워드 조건만 남은 타워는 텍스트를 감시하지 않음`() {
+        /** given */
+        val imageOnlyTower = request.copy(detectTextChange = false, detectImageChange = true).to(owner)
+        KeywordCondition.from(imageOnlyTower, Keyword("재입고"), PresenceChange.APPEAR).delete()
+
+        /** when */
+        val result = imageOnlyTower.watchesText()
+
+        /** then */
+        assertFalse(result)
+    }
+
+    @Test
     fun `감시 영역을 바꾼 뒤의 첫 비교는 텍스트가 달라져도 변화를 감지하지 않음`() {
         /** when */
         val result = tower.detectsChange(

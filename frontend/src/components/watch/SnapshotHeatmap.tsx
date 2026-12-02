@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState } from "react";
 import Image from "next/image";
-import { Bell, BellRing, History, ScanSearch, Sparkles } from "lucide-react";
+import { Bell, BellRing, History, ImageIcon, ScanSearch, Sparkles } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,8 +80,8 @@ function slotLabelOf(slotStart: number, hoursPerSlot: number, now: number): stri
 
 function snapshotsBySlotStartOf(snapshots: readonly WatchSnapshot[], hoursPerSlot: number): Map<number, WatchSnapshot[]> {
   const snapshotsBySlotStart = new Map<number, WatchSnapshot[]>();
-  const oldestFirstSnapshots = [...snapshots].sort((left, right) => detectedTimeOf(left) - detectedTimeOf(right));
-  for (const snapshot of oldestFirstSnapshots) {
+  const newestFirstSnapshots = [...snapshots].sort((left, right) => detectedTimeOf(right) - detectedTimeOf(left));
+  for (const snapshot of newestFirstSnapshots) {
     const slotStart = slotStartOf(detectedTimeOf(snapshot), hoursPerSlot);
     snapshotsBySlotStart.set(slotStart, [...(snapshotsBySlotStart.get(slotStart) ?? []), snapshot]);
   }
@@ -167,12 +167,18 @@ function NotificationMark() {
   </span>;
 }
 
+function missingAiSummaryReasonOf(snapshot: WatchSnapshot, watchesText: boolean): string {
+  if (!snapshot.hasDifferentText) return "텍스트가 바뀌지 않아 요약하지 않았어요.";
+  return watchesText ? "AI 요약을 만들지 못했어요." : "텍스트 변화와 키워드를 감지하지 않아 요약하지 않았어요.";
+}
+
 function TimelineDot() {
   return <span aria-hidden="true" className="flex size-6 items-center justify-center"><span className="size-2 rounded-full bg-muted-foreground/40" /></span>;
 }
 
-function SnapshotTimelineEntry({ watchId, snapshot, onSelect }: {
+function SnapshotTimelineEntry({ watchId, watchesText, snapshot, onSelect }: {
   readonly watchId: number;
+  readonly watchesText: boolean;
   readonly snapshot: WatchSnapshot;
   readonly onSelect: (snapshot: WatchSnapshot) => void;
 }) {
@@ -189,10 +195,11 @@ function SnapshotTimelineEntry({ watchId, snapshot, onSelect }: {
       onClick={() => onSelect(snapshot)}
       className="mb-3 flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md px-2 py-1 text-left outline-none group-last:mb-0 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
     >
+      {snapshot.hasDifferentImage && <ImageIcon role="img" aria-label="이미지가 바뀌었어요" className="mt-1 size-4 shrink-0 text-muted-foreground" />}
       <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-6">
         {snapshot.aiDiffSummary
           ? <><Sparkles aria-hidden="true" className="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" />{snapshot.aiDiffSummary}</>
-          : <span className="text-muted-foreground">AI 요약이 없어요.</span>}
+          : <span className="text-muted-foreground">{missingAiSummaryReasonOf(snapshot, watchesText)}</span>}
       </span>
       {snapshot.hasHighlightedScreenshot && <Image
         src={watchApi.highlightedScreenshotUrlOf(watchId, snapshot.id)}
@@ -206,8 +213,9 @@ function SnapshotTimelineEntry({ watchId, snapshot, onSelect }: {
   </li>;
 }
 
-function SlotSnapshotTimeline({ watchId, title, snapshots, onSelectSnapshot }: {
+function SlotSnapshotTimeline({ watchId, watchesText, title, snapshots, onSelectSnapshot }: {
   readonly watchId: number;
+  readonly watchesText: boolean;
   readonly title: string;
   readonly snapshots: readonly WatchSnapshot[];
   readonly onSelectSnapshot: (snapshot: WatchSnapshot) => void;
@@ -215,13 +223,14 @@ function SlotSnapshotTimeline({ watchId, title, snapshots, onSelectSnapshot }: {
   return <section className="flex flex-col gap-3">
     <h3 className="text-sm font-medium">{title}</h3>
     <ol className="flex flex-col">
-      {snapshots.map(snapshot => <SnapshotTimelineEntry key={snapshot.id} watchId={watchId} snapshot={snapshot} onSelect={onSelectSnapshot} />)}
+      {snapshots.map(snapshot => <SnapshotTimelineEntry key={snapshot.id} watchId={watchId} watchesText={watchesText} snapshot={snapshot} onSelect={onSelectSnapshot} />)}
     </ol>
   </section>;
 }
 
-function ChangeHistory({ watchId, snapshots, now, onSelectSnapshot }: {
+function ChangeHistory({ watchId, watchesText, snapshots, now, onSelectSnapshot }: {
   readonly watchId: number;
+  readonly watchesText: boolean;
   readonly snapshots: readonly WatchSnapshot[];
   readonly now: number;
   readonly onSelectSnapshot: (snapshot: WatchSnapshot) => void;
@@ -239,6 +248,7 @@ function ChangeHistory({ watchId, snapshots, now, onSelectSnapshot }: {
     <Separator />
     <SlotSnapshotTimeline
       watchId={watchId}
+      watchesText={watchesText}
       title={`${slotLabelOf(shownSlotStart, hoursPerSlot, now)} 변화 ${shownSlotSnapshots.length}건`}
       snapshots={shownSlotSnapshots}
       onSelectSnapshot={onSelectSnapshot}
@@ -250,7 +260,7 @@ function DetailTime({ value }: { readonly value: string }) {
   return <time dateTime={value} title={formatDateTime(value)}>{DETAIL_TIME_FORMAT.format(new Date(value))}</time>;
 }
 
-function SnapshotDetails({ snapshot }: { readonly snapshot: WatchSnapshot }) {
+function SnapshotDetails({ snapshot, watchesText }: { readonly snapshot: WatchSnapshot; readonly watchesText: boolean }) {
   return <div className="flex flex-col gap-4">
     <dl className="grid grid-cols-2 gap-x-6">
       <Stat icon={ScanSearch} label="감지 시간"><DetailTime value={snapshot.detectedAt} /></Stat>
@@ -261,7 +271,7 @@ function SnapshotDetails({ snapshot }: { readonly snapshot: WatchSnapshot }) {
     <Alert>
       <Sparkles />
       <AlertTitle>AI 요약</AlertTitle>
-      <AlertDescription className="wrap-anywhere">{snapshot.aiDiffSummary || "AI 요약이 없어요."}</AlertDescription>
+      <AlertDescription className="wrap-anywhere">{snapshot.aiDiffSummary || missingAiSummaryReasonOf(snapshot, watchesText)}</AlertDescription>
     </Alert>
   </div>;
 }
@@ -276,8 +286,9 @@ function SnapshotScreenshot({ watchId, snapshot }: { readonly watchId: number; r
   </figure>;
 }
 
-function SnapshotDialog({ watchId, snapshot, onClose }: {
+function SnapshotDialog({ watchId, watchesText, snapshot, onClose }: {
   readonly watchId: number;
+  readonly watchesText: boolean;
   readonly snapshot: WatchSnapshot | null;
   readonly onClose: () => void;
 }) {
@@ -287,7 +298,7 @@ function SnapshotDialog({ watchId, snapshot, onClose }: {
         <DialogHeader>
           <DialogTitle>변화 상세</DialogTitle>
         </DialogHeader>
-        <SnapshotDetails snapshot={snapshot} />
+        <SnapshotDetails snapshot={snapshot} watchesText={watchesText} />
         <Separator />
         <SnapshotScreenshot watchId={watchId} snapshot={snapshot} />
       </>}
@@ -295,8 +306,9 @@ function SnapshotDialog({ watchId, snapshot, onClose }: {
   </Dialog>;
 }
 
-function SnapshotHeatmapBody({ watchId, snapshots, error, onRetry, now, onSelectSnapshot }: {
+function SnapshotHeatmapBody({ watchId, watchesText, snapshots, error, onRetry, now, onSelectSnapshot }: {
   readonly watchId: number;
+  readonly watchesText: boolean;
   readonly snapshots: readonly WatchSnapshot[] | null;
   readonly error: string | null;
   readonly onRetry: () => void;
@@ -312,12 +324,13 @@ function SnapshotHeatmapBody({ watchId, snapshots, error, onRetry, now, onSelect
   if (snapshots.length === 0) {
     return <Empty className="border border-dashed"><EmptyHeader><EmptyMedia variant="icon"><History /></EmptyMedia><EmptyTitle>최근 {RETENTION_DAYS}일간 감지한 변화가 없어요</EmptyTitle><EmptyDescription>변화가 감지되면 시간대별로 표시돼요.</EmptyDescription></EmptyHeader></Empty>;
   }
-  return <ChangeHistory watchId={watchId} snapshots={snapshots} now={now} onSelectSnapshot={onSelectSnapshot} />;
+  return <ChangeHistory watchId={watchId} watchesText={watchesText} snapshots={snapshots} now={now} onSelectSnapshot={onSelectSnapshot} />;
 }
 
 /** @param snapshots 불러오는 중이면 null */
-export default function SnapshotHeatmap({ watchId, snapshots, error, onRetry }: {
+export default function SnapshotHeatmap({ watchId, watchesText, snapshots, error, onRetry }: {
   readonly watchId: number;
+  readonly watchesText: boolean;
   readonly snapshots: readonly WatchSnapshot[] | null;
   readonly error: string | null;
   readonly onRetry: () => void;
@@ -338,8 +351,8 @@ export default function SnapshotHeatmap({ watchId, snapshots, error, onRetry }: 
       <CardDescription>최근 {RETENTION_DAYS}일간 감지한 변화예요.</CardDescription>
     </CardHeader>
     <CardContent>
-      <SnapshotHeatmapBody watchId={watchId} snapshots={shownSnapshots} error={error} onRetry={onRetry} now={now} onSelectSnapshot={setSelectedSnapshot} />
+      <SnapshotHeatmapBody watchId={watchId} watchesText={watchesText} snapshots={shownSnapshots} error={error} onRetry={onRetry} now={now} onSelectSnapshot={setSelectedSnapshot} />
     </CardContent>
-    <SnapshotDialog watchId={watchId} snapshot={selectedSnapshot} onClose={() => setSelectedSnapshot(null)} />
+    <SnapshotDialog watchId={watchId} watchesText={watchesText} snapshot={selectedSnapshot} onClose={() => setSelectedSnapshot(null)} />
   </Card>;
 }
