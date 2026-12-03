@@ -3,6 +3,7 @@ package kr.byeongmin.watchtower.domain.admin.service
 import kr.byeongmin.watchtower.domain.admin.dto.MemberRoleUpdateRequestDto
 import kr.byeongmin.watchtower.domain.admin.dto.MemberStatusUpdateRequestDto
 import kr.byeongmin.watchtower.domain.admin.dto.TowerStatusUpdateRequestDto
+import kr.byeongmin.watchtower.domain.auth.accessor.MemberSessionAccessor
 import kr.byeongmin.watchtower.domain.member.accessor.MemberAccessor
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.member.enums.MemberRole
@@ -19,6 +20,8 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.spy
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
@@ -36,12 +39,14 @@ class AdminServiceTest {
     private val towerAccessor = mock<TowerAccessor>()
     private val towerSnapshotAccessor = mock<TowerSnapshotAccessor>()
     private val memberAccessor = mock<MemberAccessor>()
+    private val memberSessionAccessor = mock<MemberSessionAccessor>()
     private val timeProvider = mock<TimeProvider>()
 
     private val adminService = AdminService(
         towerAccessor = towerAccessor,
         towerSnapshotAccessor = towerSnapshotAccessor,
         memberAccessor = memberAccessor,
+        memberSessionAccessor = memberSessionAccessor,
         timeProvider = timeProvider
     )
 
@@ -184,7 +189,7 @@ class AdminServiceTest {
     }
 
     @Test
-    fun `관리자는 일반 회원에게 관리자 권한을 부여할 수 있음`() {
+    fun `관리자가 회원의 권한을 바꾸면 그 회원의 세션을 무효화함`() {
         /** given */
         whenever(memberAccessor.getMember(memberId)).thenReturn(member)
 
@@ -194,6 +199,7 @@ class AdminServiceTest {
         /** then */
         assertEquals(MemberRole.ADMIN, response.role)
         assertEquals(MemberRole.ADMIN, member.role)
+        verify(memberSessionAccessor).invalidateSessions(memberId)
     }
 
     @Test
@@ -212,7 +218,7 @@ class AdminServiceTest {
     }
 
     @Test
-    fun `관리자가 회원을 정지하면 정지한 시각과 사유가 기록됨`() {
+    fun `관리자가 회원을 정지하면 정지한 시각과 사유를 기록하고 그 회원의 세션을 무효화함`() {
         /** given */
         val banReason = "반복적인 정책 위반"
         whenever(memberAccessor.getMember(memberId)).thenReturn(member)
@@ -229,10 +235,11 @@ class AdminServiceTest {
         assertEquals(banReason, response.banReason)
         assertEquals(now, member.bannedAt)
         assertEquals(banReason, member.banReason)
+        verify(memberSessionAccessor).invalidateSessions(memberId)
     }
 
     @Test
-    fun `관리자가 회원의 정지를 해제하면 정지 시각과 사유가 지워짐`() {
+    fun `관리자가 회원의 정지를 해제하면 정지 시각과 사유가 지워지고 세션은 무효화하지 않음`() {
         /** given */
         member.ban(now.minusDays(1), "반복적인 정책 위반")
         whenever(memberAccessor.getMember(memberId)).thenReturn(member)
@@ -249,6 +256,7 @@ class AdminServiceTest {
         assertNull(response.banReason)
         assertNull(member.bannedAt)
         assertNull(member.banReason)
+        verifyNoInteractions(memberSessionAccessor)
     }
 
     @Test

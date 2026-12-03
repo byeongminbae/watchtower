@@ -1,7 +1,5 @@
 package kr.byeongmin.watchtower.global.config
 
-import io.swagger.v3.oas.annotations.Operation as ApiOperation
-import io.swagger.v3.oas.annotations.security.SecurityRequirement as ApiSecurityRequirement
 import io.swagger.v3.oas.models.Components
 import io.swagger.v3.oas.models.OpenAPI
 import io.swagger.v3.oas.models.Operation
@@ -10,19 +8,10 @@ import io.swagger.v3.oas.models.responses.ApiResponse
 import io.swagger.v3.oas.models.responses.ApiResponses
 import io.swagger.v3.oas.models.security.SecurityRequirement
 import io.swagger.v3.oas.models.security.SecurityScheme
-import jakarta.servlet.http.HttpServletRequest
-import jakarta.servlet.http.HttpServletResponse
 import kr.byeongmin.watchtower.global.security.MemberId
-import kr.byeongmin.watchtower.global.security.SessionMemberLoader
 import org.springdoc.core.utils.SpringDocUtils
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.context.annotation.Profile
-import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository
-import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.RequestParam
-import org.springframework.web.bind.annotation.RestController
 
 /**
  * 스웨거 설정 클래스
@@ -71,29 +60,5 @@ class OpenApiConfig {
                     )
             )
         )
-    }
-
-    @Profile("local")
-    @RestController
-    class TestSessionController(
-        private val sessionMemberLoader: SessionMemberLoader
-    ) {
-        private val securityContextRepository = HttpSessionSecurityContextRepository()
-
-        @ApiOperation(
-            summary = "로컬 테스트용 로그인 세션 발급",
-            description = "기존 회원 ID로 로그인. 먼저 /api/v1/auth/csrf의 token을 Authorize의 CSRF Token에 입력",
-            security = [ApiSecurityRequirement(name = "CSRF Token")]
-        )
-        @PostMapping("/api/v1/auth/test-session")
-        fun issueTestSession(
-            @RequestParam("memberId") memberId: Long,
-            request: HttpServletRequest,
-            response: HttpServletResponse
-        ) {
-            val securityContext = SecurityContextHolder.createEmptyContext()
-            securityContext.authentication = sessionMemberLoader.getMemberPrinciple(memberId).to()
-            securityContextRepository.saveContext(securityContext, request, response)
-        }
     }
 }

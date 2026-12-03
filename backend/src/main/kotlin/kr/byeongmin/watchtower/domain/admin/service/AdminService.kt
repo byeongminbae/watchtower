@@ -4,6 +4,7 @@ import kr.byeongmin.watchtower.domain.admin.dto.MemberResponseDto
 import kr.byeongmin.watchtower.domain.admin.dto.MemberRoleUpdateRequestDto
 import kr.byeongmin.watchtower.domain.admin.dto.MemberStatusUpdateRequestDto
 import kr.byeongmin.watchtower.domain.admin.dto.TowerStatusUpdateRequestDto
+import kr.byeongmin.watchtower.domain.auth.accessor.MemberSessionAccessor
 import kr.byeongmin.watchtower.domain.member.accessor.MemberAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
@@ -21,6 +22,7 @@ class AdminService(
     private val towerAccessor: TowerAccessor,
     private val towerSnapshotAccessor: TowerSnapshotAccessor,
     private val memberAccessor: MemberAccessor,
+    private val memberSessionAccessor: MemberSessionAccessor,
     private val timeProvider: TimeProvider
 ) {
     @Transactional
@@ -79,6 +81,7 @@ class AdminService(
         val member = memberAccessor.getMember(memberId)
 
         member.role = memberRoleUpdateRequestDto.role
+        memberSessionAccessor.invalidateSessions(memberId)
 
         return MemberResponseDto.from(member)
     }
@@ -92,6 +95,7 @@ class AdminService(
 
         if (memberStatusUpdateRequestDto.banned) {
             member.ban(timeProvider.now(), memberStatusUpdateRequestDto.banReason)
+            memberSessionAccessor.invalidateSessions(memberId)
         } else {
             member.unban()
         }

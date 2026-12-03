@@ -1,17 +1,18 @@
-package kr.byeongmin.watchtower.global.config
+package kr.byeongmin.watchtower.domain.auth.controller
 
-import kr.byeongmin.watchtower.domain.auth.controller.AuthController
+import kr.byeongmin.watchtower.domain.member.accessor.MemberAccessor
+import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.member.enums.MemberRole
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.exception.GlobalExceptionHandler
-import kr.byeongmin.watchtower.global.security.MemberPrinciple
 import kr.byeongmin.watchtower.global.security.SecurityConfig
-import kr.byeongmin.watchtower.global.security.SessionMemberLoader
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verifyNoInteractions
@@ -48,23 +49,24 @@ import tools.jackson.databind.ObjectMapper
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import kotlin.test.assertTrue
 
-@SpringJUnitConfig(OpenApiTestSessionTest.TestConfig::class)
+@SpringJUnitConfig(TestSessionControllerTest.TestConfig::class)
 @WebAppConfiguration
 @ActiveProfiles("local")
 @TestPropertySource(properties = ["watchtower.frontend-url=https://watchtower.test"])
-class OpenApiTestSessionTest {
+class TestSessionControllerTest {
     @Autowired
     private lateinit var context: WebApplicationContext
 
     @Autowired
-    private lateinit var sessionMemberLoader: SessionMemberLoader
+    private lateinit var memberAccessor: MemberAccessor
 
     private val objectMapper = jacksonObjectMapper()
     private lateinit var mvc: MockMvc
+    private val memberId = 21L
 
     @BeforeEach
     fun setUp() {
-        reset(sessionMemberLoader)
+        reset(memberAccessor)
         mvc = webAppContextSetup(context)
             .apply<DefaultMockMvcBuilder>(springSecurity())
             .build()
@@ -78,8 +80,10 @@ class OpenApiTestSessionTest {
     @Test
     fun `로컬에서 테스트 세션을 발급하면 해당 회원의 실제 권한으로 로그인됨`() {
         /** given */
-        val principal = MemberPrinciple(21L, MemberRole.ADMIN.name)
-        whenever(sessionMemberLoader.getMemberPrinciple(principal.memberId)).thenReturn(principal)
+        val member = mock<Member> {
+            on { role } doReturn MemberRole.ADMIN
+        }
+        whenever(memberAccessor.getMember(memberId)).thenReturn(member)
         val session = MockHttpSession()
         val csrf = getCsrfHeader(session)
 
@@ -87,7 +91,7 @@ class OpenApiTestSessionTest {
         val issueResult = mvc.perform(
             post("/api/v1/auth/test-session")
                 .session(session)
-                .param("memberId", principal.memberId.toString())
+                .param("memberId", memberId.toString())
                 .header(csrf.first, csrf.second)
         )
         val sessionResult = mvc.perform(get("/api/v1/auth/session").session(session))
@@ -95,14 +99,14 @@ class OpenApiTestSessionTest {
         /** then */
         issueResult.andExpect(status().isOk)
         sessionResult
-            .andExpect(jsonPath("$.memberId").value(principal.memberId))
+            .andExpect(jsonPath("$.memberId").value(memberId))
             .andExpect(jsonPath("$.role").value(MemberRole.ADMIN.name))
     }
 
     @Test
     fun `CSRF 토큰이 없으면 테스트 세션을 발급할 수 없음`() {
         /** given */
-        val request = post("/api/v1/auth/test-session").param("memberId", "21")
+        val request = post("/api/v1/auth/test-session").param("memberId", memberId.toString())
 
         /** when */
         val result = mvc.perform(request)
@@ -112,15 +116,16 @@ class OpenApiTestSessionTest {
             .andExpect(status().isForbidden)
             .andExpect(jsonPath("$.detail").value("권한이 없어요."))
 
-        verifyNoInteractions(sessionMemberLoader)
+        verifyNoInteractions(memberAccessor)
     }
 
     @Test
     fun `정지된 회원은 테스트 세션도 발급할 수 없음`() {
         /** given */
-        val memberId = 21L
-        whenever(sessionMemberLoader.getMemberPrinciple(memberId))
-            .thenThrow(LockedException("정지된 계정"))
+        val member = mock<Member> {
+            on { ensureSignInAllowed() } doThrow LockedException("정지된 계정")
+        }
+        whenever(memberAccessor.getMember(memberId)).thenReturn(member)
         val session = MockHttpSession()
         val csrf = getCsrfHeader(session)
 
@@ -148,13 +153,13 @@ class OpenApiTestSessionTest {
         AnnotationConfigApplicationContext().use { applicationContext ->
             /** given */
             applicationContext.environment.setActiveProfiles(profile)
-            applicationContext.register(OpenApiConfig::class.java)
+            applicationContext.register(TestSessionController::class.java)
 
             /** when */
             applicationContext.refresh()
 
             /** then */
-            assertTrue(applicationContext.getBeansOfType(OpenApiConfig.TestSessionController::class.java).isEmpty())
+            assertTrue(applicationContext.getBeansOfType(TestSessionController::class.java).isEmpty())
         }
     }
 
@@ -171,7 +176,7 @@ class OpenApiTestSessionTest {
     @ImportAutoConfiguration(MessageSourceAutoConfiguration::class)
     @Import(
         SecurityConfig::class,
-        OpenApiConfig::class,
+        TestSessionController::class,
         AuthController::class,
         GlobalExceptionHandler::class
     )
@@ -184,7 +189,7 @@ class OpenApiTestSessionTest {
         }
 
         @Bean
-        fun sessionMemberLoader(): SessionMemberLoader {
+        fun memberAccessor(): MemberAccessor {
             return mock()
         }
 

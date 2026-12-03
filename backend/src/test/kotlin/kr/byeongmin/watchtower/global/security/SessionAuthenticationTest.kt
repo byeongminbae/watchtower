@@ -34,7 +34,6 @@ import org.springframework.security.authentication.InternalAuthenticationService
 import org.springframework.security.authentication.LockedException
 import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient
 import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest
 import org.springframework.security.oauth2.client.registration.ClientRegistration
@@ -46,7 +45,6 @@ import org.springframework.security.oauth2.core.OAuth2AccessToken
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes
 import org.springframework.security.oauth2.core.endpoint.OAuth2AccessTokenResponse
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository
 import org.springframework.test.context.TestPropertySource
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig
 import org.springframework.test.context.web.WebAppConfiguration
@@ -73,7 +71,6 @@ import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val FRONTEND_URL = "https://watchtower.test"
@@ -102,9 +99,6 @@ class SessionAuthenticationTest {
     private lateinit var timeProvider: TimeProvider
 
     @Autowired
-    private lateinit var sessionMemberLoader: SessionMemberLoader
-
-    @Autowired
     private lateinit var accessTokenResponseClient: OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest>
 
     private val objectMapper = jacksonObjectMapper()
@@ -119,7 +113,7 @@ class SessionAuthenticationTest {
 
     @BeforeEach
     fun setUp() {
-        reset(adminNotifier, discordClient, discordAccountAccessor, timeProvider, sessionMemberLoader, accessTokenResponseClient)
+        reset(adminNotifier, discordClient, discordAccountAccessor, timeProvider, accessTokenResponseClient)
         whenever(accessTokenResponseClient.getTokenResponse(any())).thenReturn(
             OAuth2AccessTokenResponse.withToken("access")
                 .tokenType(OAuth2AccessToken.TokenType.BEARER)
@@ -130,7 +124,6 @@ class SessionAuthenticationTest {
         whenever(discordAccountAccessor.findDiscordAccount(discordUser.id))
             .thenReturn(discordAccount)
         whenever(timeProvider.now()).thenReturn(LocalDateTime.of(2026, 10, 26, 12, 0))
-        whenever(sessionMemberLoader.getMemberPrinciple(principal.memberId)).thenReturn(principal)
         mvc = webAppContextSetup(context)
             .apply<DefaultMockMvcBuilder>(springSecurity())
             .build()
@@ -174,7 +167,6 @@ class SessionAuthenticationTest {
         assertNotEquals(originalId, session.id)
         sessionResult
             .andExpect(jsonPath("$.memberId").value(principal.memberId))
-        verify(sessionMemberLoader).getMemberPrinciple(principal.memberId)
     }
 
     @Test
@@ -385,67 +377,20 @@ class SessionAuthenticationTest {
         result
             .andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.detail").value("로그인이 필요해요."))
-
-        verifyNoInteractions(sessionMemberLoader)
     }
 
     @Test
-    fun `회원 권한이 바뀌면 다음 요청부터 변경된 권한을 적용함`() {
+    fun `일반 회원으로 로그인한 세션은 관리자 API 를 부를 수 없음`() {
         /** given */
         val session = signIn()
-        whenever(sessionMemberLoader.getMemberPrinciple(principal.memberId))
-            .thenReturn(MemberPrinciple(principal.memberId, MemberRole.ADMIN.name), principal)
 
         /** when */
-        val adminResult = mvc.perform(get("/session-test/admin").session(session))
-        val memberResult = mvc.perform(get("/session-test/admin").session(session))
-
-        /** then */
-        adminResult
-            .andExpect(status().isOk)
-        memberResult
-            .andExpect(status().isForbidden)
-            .andExpect(jsonPath("$.detail").value("권한이 없어요."))
-    }
-
-    @ParameterizedTest
-    @MethodSource("sessionRejections")
-    fun `세션 회원을 더 이상 인증할 수 없으면 이유를 반환하고 세션을 무효화함`(rejection: AuthenticationException) {
-        /** given */
-        val session = signIn()
-        whenever(sessionMemberLoader.getMemberPrinciple(principal.memberId))
-            .thenThrow(rejection)
-
-        /** when */
-        val result = mvc.perform(get("/api/v1/auth/session").session(session))
+        val result = mvc.perform(get("/session-test/admin").session(session))
 
         /** then */
         result
-            .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.detail").value(rejection.message))
-
-        assertTrue(session.isInvalid)
-    }
-
-    @Test
-    fun `회원 조회 중 다른 요청이 세션을 무효화해도 인증 세션을 다시 만들지 않음`() {
-        /** given */
-        val session = signIn()
-        whenever(sessionMemberLoader.getMemberPrinciple(principal.memberId)).thenAnswer {
-            session.invalidate()
-            principal
-        }
-
-        /** when */
-        val result = mvc.perform(get("/api/v1/auth/session").session(session))
-
-        /** then */
-        result.andExpect(jsonPath("$.memberId").value(principal.memberId))
-        assertTrue(session.isInvalid)
-        assertNull(
-            result.andReturn().request.getSession(false)
-                ?.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)
-        )
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.detail").value("권한이 없어요."))
     }
 
     @Test
@@ -466,15 +411,6 @@ class SessionAuthenticationTest {
             return listOf(
                 Arguments.of(LockedException("정지된 계정"), LoginErrorCode.BANNED_ACCOUNT.toString()),
                 Arguments.of(DisabledException("탈퇴한 계정"), LoginErrorCode.ALREADY_DELETED_ACCOUNT.toString())
-            )
-        }
-
-        @JvmStatic
-        fun sessionRejections(): List<AuthenticationException> {
-            return listOf(
-                LockedException("정지된 계정"),
-                DisabledException("탈퇴한 계정"),
-                UsernameNotFoundException("없는 계정")
             )
         }
     }
@@ -556,11 +492,6 @@ class SessionAuthenticationTest {
 
         @Bean
         fun timeProvider(): TimeProvider {
-            return mock()
-        }
-
-        @Bean
-        fun sessionMemberLoader(): SessionMemberLoader {
             return mock()
         }
 

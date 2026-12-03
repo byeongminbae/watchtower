@@ -1,5 +1,6 @@
 package kr.byeongmin.watchtower.domain.member.service
 
+import kr.byeongmin.watchtower.domain.auth.accessor.MemberSessionAccessor
 import kr.byeongmin.watchtower.domain.member.accessor.MemberAccessor
 import kr.byeongmin.watchtower.domain.member.dto.MemberUpdateRequestDto
 import kr.byeongmin.watchtower.domain.member.entity.Member
@@ -25,6 +26,7 @@ import kotlin.test.assertNull
 
 class MemberServiceTest {
     private val memberAccessor = mock<MemberAccessor>()
+    private val memberSessionAccessor = mock<MemberSessionAccessor>()
     private val towerAccessor = mock<TowerAccessor>()
     private val towerSnapshotAccessor = mock<TowerSnapshotAccessor>()
     private val memberNotificationSender = mock<MemberNotificationSender>()
@@ -35,6 +37,7 @@ class MemberServiceTest {
 
     private val memberService = MemberService(
         memberAccessor = memberAccessor,
+        memberSessionAccessor = memberSessionAccessor,
         towerAccessor = towerAccessor,
         towerSnapshotAccessor = towerSnapshotAccessor,
         memberNotificationSender = memberNotificationSender,
@@ -196,7 +199,7 @@ class MemberServiceTest {
     }
 
     @Test
-    fun `회원 탈퇴 시 소유 리소스 정리를 요청한 뒤 탈퇴 처리함`() {
+    fun `회원 탈퇴 시 소유 리소스 정리를 요청한 뒤 탈퇴 처리하고 그 회원의 세션을 무효화함`() {
         /** given */
         val memberId = 21L
         whenever(memberAccessor.getMember(memberId)).thenReturn(member)
@@ -205,9 +208,10 @@ class MemberServiceTest {
         memberService.deleteMember(memberId)
 
         /** then */
-        inOrder(towerAccessor, member) {
+        inOrder(towerAccessor, member, memberSessionAccessor) {
             verify(towerAccessor).deleteAllOwnedTowers(memberId, now)
             verify(member).delete()
+            verify(memberSessionAccessor).invalidateSessions(memberId)
         }
     }
 
