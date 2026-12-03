@@ -1,5 +1,6 @@
 package kr.byeongmin.watchtower.domain.member.service
 
+import kr.byeongmin.watchtower.domain.auth.accessor.MemberSessionAccessor
 import kr.byeongmin.watchtower.domain.member.accessor.MemberAccessor
 import kr.byeongmin.watchtower.domain.member.dto.MemberResponseDto
 import kr.byeongmin.watchtower.domain.member.dto.MemberUpdateRequestDto
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class MemberService(
     private val memberAccessor: MemberAccessor,
+    private val memberSessionAccessor: MemberSessionAccessor,
     private val towerAccessor: TowerAccessor,
     private val towerSnapshotAccessor: TowerSnapshotAccessor,
     private val memberNotificationSender: MemberNotificationSender,
@@ -81,5 +83,6 @@ class MemberService(
         towerAccessor.deleteAllOwnedTowers(memberId, deletedAt)
 
         member.delete()
+        memberSessionAccessor.invalidateSessions(memberId)
     }
 }

@@ -21,8 +21,6 @@ import org.springframework.security.oauth2.core.user.OAuth2User
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.AuthenticationFailureHandler
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler
-import org.springframework.security.web.authentication.logout.LogoutFilter
-import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler
 import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.savedrequest.NullRequestCache
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.pathPattern
@@ -42,7 +40,6 @@ class SecurityConfig(
     @Bean
     fun securityFilterChain(
         http: HttpSecurity,
-        sessionMemberLoader: SessionMemberLoader,
         oauth2UserService: OAuth2UserService<OAuth2UserRequest, OAuth2User>,
         handlerExceptionResolver: HandlerExceptionResolver,
         adminNotifier: AdminNotifier
@@ -76,7 +73,6 @@ class SecurityConfig(
             }
             authorizeHttpRequests { authorize(anyRequest, permitAll) }
             addFilterAfter<SecurityContextHolderFilter>(securityExceptionHandlerFilter)
-            addFilterAfter<LogoutFilter>(SessionAuthenticationFilter(sessionMemberLoader, SecurityContextLogoutHandler()))
         }
 
         return http.build()
