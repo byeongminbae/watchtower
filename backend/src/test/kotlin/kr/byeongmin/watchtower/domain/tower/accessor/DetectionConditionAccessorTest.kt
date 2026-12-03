@@ -4,7 +4,6 @@ import kr.byeongmin.watchtower.domain.tower.repository.DetectionConditionQueryds
 import kr.byeongmin.watchtower.domain.tower.repository.DetectionConditionRepository
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
@@ -16,20 +15,6 @@ class DetectionConditionAccessorTest {
     private val repository = mock<DetectionConditionRepository>()
     private val querydslRepository = mock<DetectionConditionQuerydslRepository>()
     private val accessor = DetectionConditionAccessor(repository, querydslRepository)
-
-    @Test
-    fun `소유한 타워에서 감지 조건을 찾지 못하면 조회 실패로 처리함`() {
-        /** when */
-        val exception = assertFailsWith<ResponseStatusException> {
-            accessor.getOwnedDetectionCondition(conditionId = 3L, towerId = 7L, memberId = 21L)
-        }
-
-        /** then */
-        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
-        verify(repository).findByIdAndTower_IdAndTower_CreatedBy_IdAndDeletedAtIsNullAndTower_DeletedAtIsNull(
-            3L, 7L, 21L
-        )
-    }
 
     @Test
     fun `소유한 타워가 있으면 감지 조건이 없어도 빈 목록을 조회할 수 있음`() {

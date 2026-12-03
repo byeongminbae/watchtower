@@ -1,4 +1,4 @@
-import type { CrawlerResultCode, WatchConditionInput, WatchDetection } from "@/types/tower";
+import type { CrawlerResultCode, TextDetection, WatchConditionInput, WatchDetection, WatchDetectionInput } from "@/types/tower";
 
 /** 백엔드 CssSelector.MAX_LENGTH 와 같은 값 */
 export const MAX_DETECTION_AREA_SELECTOR_LENGTH = 500;
@@ -28,6 +28,8 @@ export function isDetectionAreaSelectorValid(selector: string | null): boolean {
   }
 }
 
+export const EMPTY_CONDITION: WatchConditionInput = { type: "KEYWORD", keyword: "", satisfiedWhen: "APPEAR" };
+
 export function isConditionComplete(condition: WatchConditionInput): boolean {
   return condition.keyword.trim().length > 0;
 }
@@ -38,12 +40,32 @@ export function toDetectionAreaSelector(input: string): string | null {
 }
 
 /** 텍스트와 이미지 감지를 모두 끄고 감지 조건도 없으면 알림이 가지 않아서 백엔드가 저장을 거부함 */
-export function detectsChange(detection: WatchDetection, conditionCount: number): boolean {
-  return detection.detectTextChange || detection.detectImageChange || conditionCount > 0;
+export function detectsChange({ textDetection, detectImageChange }: WatchDetectionInput): boolean {
+  return textDetection !== "NONE" || detectImageChange;
 }
 
-export function watchesText(detection: WatchDetection, keywordConditionCount: number): boolean {
-  return detection.detectTextChange || keywordConditionCount > 0;
+export function textDetectionOf({ detectTextChange }: WatchDetection, keywordConditionCount: number): TextDetection {
+  if (keywordConditionCount > 0) return "KEYWORD";
+  return detectTextChange ? "ALL" : "NONE";
+}
+
+function conditionsToSave({ conditions, pendingCondition }: WatchDetectionInput): readonly WatchConditionInput[] {
+  return isConditionComplete(pendingCondition) ? [...conditions, pendingCondition] : conditions;
+}
+
+export function isDetectionValid(detection: WatchDetectionInput): boolean {
+  return detectsChange(detection) && isDetectionAreaSelectorValid(detection.detectionAreaSelector) &&
+    (detection.textDetection !== "KEYWORD" || conditionsToSave(detection).length > 0);
+}
+
+export function toDetectionRequest(detection: WatchDetectionInput): WatchDetection & { readonly conditions: readonly WatchConditionInput[] } {
+  return {
+    detectTextChange: detection.textDetection === "ALL",
+    detectImageChange: detection.detectImageChange,
+    ignoreDateTime: detection.ignoreDateTime,
+    detectionAreaSelector: detection.detectionAreaSelector,
+    conditions: detection.textDetection === "KEYWORD" ? conditionsToSave(detection) : []
+  };
 }
 
 export function intervalMinutes(duration: string): number {

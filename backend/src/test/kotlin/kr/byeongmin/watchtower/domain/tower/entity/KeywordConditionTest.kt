@@ -5,7 +5,6 @@ import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -22,22 +21,6 @@ class KeywordConditionTest {
 
         /** then */
         assertTrue(result)
-    }
-
-    @Test
-    fun `키워드 조건에서 감지할 단어를 바꿀 수 있음`() {
-        /** given */
-        val condition = KeywordCondition.from(
-            tower = tower,
-            keyword = Keyword("재고 있음"),
-            satisfiedWhen = PresenceChange.APPEAR
-        )
-
-        /** when */
-        condition.changeKeyword(Keyword("품절"))
-
-        /** then */
-        assertEquals("품절", condition.keyword)
     }
 
     @Test

@@ -7,6 +7,7 @@ import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.entity.Base
 import org.hibernate.annotations.DynamicUpdate
@@ -77,11 +78,15 @@ class Tower private constructor(
                 it.delete()
             }
         }
-        conditions.forEach {
-            if (!it.isDeleted()) {
-                it.delete()
-            }
-        }
+        deleteConditions()
+    }
+
+    fun deleteConditions() {
+        findActiveConditions().forEach { it.delete() }
+    }
+
+    private fun findActiveConditions(): List<DetectionCondition> {
+        return conditions.filter { !it.isDeleted() }
     }
 
     /** 엔티티 연관관계 편의 메서드에서만 사용해야함 */
@@ -95,13 +100,34 @@ class Tower private constructor(
     }
 
     fun throwIfNothingToDetect() {
-        if (!detectTextChange && !detectImageChange && conditions.all { it.isDeleted() }) {
+        if (!detectTextChange && !detectImageChange && findActiveConditions().isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "텍스트 변화, 이미지 변화, 감지 조건 중 하나 이상은 켜야 해요.")
         }
     }
 
-    fun watchesText(): Boolean {
-        return detectTextChange || conditions.any { (it is KeywordCondition) && !it.isDeleted() }
+    fun throwIfTextChangeWithKeywords() {
+        if (detectTextChange && findKeywords().isNotEmpty()) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "모든 텍스트 변화와 키워드 조건은 함께 쓸 수 없어요.")
+        }
+    }
+
+    fun findTextDiffToSummarize(previous: DetectionContent, current: DetectionContent): TextDiff? {
+        if (!previous.hasDifferentText(current)) {
+            return null
+        }
+        if (detectTextChange) {
+            return TextDiff.of(previous.text, current.text)
+        }
+
+        val keywords = findKeywords()
+        if (keywords.isEmpty()) {
+            return null
+        }
+        return TextDiff.of(previous.text, current.text).findChangesContaining(keywords)
+    }
+
+    private fun findKeywords(): List<String> {
+        return findActiveConditions().filterIsInstance<KeywordCondition>().map { it.keyword }
     }
 
     fun detectsChange(previous: DetectionContent, current: DetectionContent): Boolean {
@@ -117,7 +143,7 @@ class Tower private constructor(
         if (detectImageChange && previous.hasDifferentImage(current)) {
             return true
         }
-        return conditions.any { !it.isDeleted() && it.isConditionSatisfied(previous = previous, current = current) }
+        return findActiveConditions().any { it.isConditionSatisfied(previous = previous, current = current) }
     }
 
     fun recordCrawlResult(crawlingEndedAt: LocalDateTime, crawlerResultCode: CrawlerResultCode, isCrawlingSucceed: Boolean) {
@@ -180,7 +206,7 @@ class Tower private constructor(
     }
 
     fun throwIfConditionQuotaExceeded() {
-        if (conditions.count { !it.isDeleted() } > createdBy.plan.maxConditionQuantity) {
+        if (findActiveConditions().size > createdBy.plan.maxConditionQuantity) {
             throw ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "타워 하나에 조건을 ${createdBy.plan.maxConditionQuantity}개까지 등록할 수 있어요."

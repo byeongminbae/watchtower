@@ -19,7 +19,7 @@ let sequence = 100;
 function makeState(): State {
   const member = { id: 7, nickname: "테스트 회원", profileImageUrl: "/watchtower-icon.png", lastSignInAt: timestamp };
   const tower: Watch = { id: 9, name: "채용 공고", url: "https://example.com/jobs", fetchInterval: "PT5M", includeInStat: true,
-    detectTextChange: true, detectImageChange: false, ignoreDateTime: false, detectionAreaSelector: null, status: "READY", faviconUrl: "/watchtower-icon.png", lastFetchedAt: timestamp, lastCrawlerResultCode: "FETCHED", lastNotifiedAt: timestamp, latestAiSummary: "새 공고가 등록되었어요." };
+    detectTextChange: false, detectImageChange: false, ignoreDateTime: false, detectionAreaSelector: null, status: "READY", faviconUrl: "/watchtower-icon.png", lastFetchedAt: timestamp, lastCrawlerResultCode: "FETCHED", lastNotifiedAt: timestamp, latestAiSummary: "새 공고가 등록되었어요." };
   return { member, towers: [tower],
     conditions: new Map([[9, [{ id: 1, type: "KEYWORD", keyword: "채용", satisfiedWhen: "APPEAR" }]]]), records: [],
     members: [
@@ -34,6 +34,9 @@ function condition(body: Record<string, unknown>, id: number): WatchCondition | 
     return { id, type: "KEYWORD", keyword: body.keyword, satisfiedWhen: body.satisfiedWhen };
   }
   return null;
+}
+function conditionsOf(items: unknown[]): WatchCondition[] {
+  return items.flatMap(item => { const result = record(item) ? condition(item, ++sequence) : null; return result ? [result] : []; });
 }
 function detection(body: Record<string, unknown>): Pick<Watch, "detectTextChange" | "detectImageChange" | "ignoreDateTime" | "detectionAreaSelector"> | null {
   if (typeof body.detectTextChange !== "boolean" || typeof body.detectImageChange !== "boolean" || typeof body.ignoreDateTime !== "boolean") return null;
@@ -132,29 +135,24 @@ const server = createServer(async (request, response) => {
   if (path === "/towers" && method === "POST") {
     const createdDetection = detection(body);
     if (typeof body.name !== "string" || typeof body.url !== "string" || typeof body.fetchInterval !== "string" || typeof body.includeInStat !== "boolean" || createdDetection === null || !Array.isArray(body.conditions)) { fail(400, "타워 요청 오류"); return; }
+    if (createdDetection.detectTextChange && body.conditions.length > 0) { fail(400, "모든 텍스트 변화와 키워드 조건은 함께 쓸 수 없어요."); return; }
     const id = ++sequence;
     state.towers.push({ id, name: body.name, url: body.url, fetchInterval: body.fetchInterval, includeInStat: body.includeInStat, ...createdDetection, status: "RUNNING", faviconUrl: null, lastFetchedAt: null, lastCrawlerResultCode: null, lastNotifiedAt: null, latestAiSummary: null });
-    state.conditions.set(id, body.conditions.flatMap(item => { const result = record(item) ? condition(item, ++sequence) : null; return result ? [result] : []; }));
+    state.conditions.set(id, conditionsOf(body.conditions));
     send(); return;
   }
   if (/^\/towers\/\d+\/snapshots\/\d+\/screenshot$/.test(path)) {
     response.setHeader("content-type", "image/svg+xml");
     response.end("<svg xmlns='http://www.w3.org/2000/svg' width='1280' height='10000'><rect width='1280' height='10000' fill='white'/></svg>"); return;
   }
-  const towerMatch = /^\/towers\/(\d+)(?:\/(conditions|snapshots|crawl-retry|pause|resume)(?:\/(\d+))?)?$/.exec(path);
+  const towerMatch = /^\/towers\/(\d+)(?:\/(conditions|snapshots|crawl-retry|pause|resume))?$/.exec(path);
   if (towerMatch) {
     const id = Number(towerMatch[1]);
     const tower = state.towers.find(item => item.id === id);
     if (!tower) { fail(404, "타워가 없어요."); return; }
     if (towerMatch[2] === "conditions") {
       const items = state.conditions.get(id) ?? [];
-      const cid = Number(towerMatch[3]);
-      if (method === "GET") { send(items); return; }
-      if (method === "DELETE") { state.conditions.set(id, items.filter(item => item.id !== cid)); send(); return; }
-      const item = condition(body, cid || ++sequence);
-      if (!item) { fail(400, "조건 요청 오류"); return; }
-      state.conditions.set(id, method === "PUT" ? items.map(old => old.id === cid ? item : old) : [...items, item]);
-      send(method === "PUT" ? item : undefined); return;
+      send(items); return;
     }
     if (towerMatch[2] === "crawl-retry" && method === "POST") {
       if (tower.status !== "ERROR") { fail(409, "크롤링에 실패한 타워만 다시 시도할 수 있어요."); return; }
@@ -180,9 +178,11 @@ const server = createServer(async (request, response) => {
     }
     if (method === "DELETE") { state.towers = state.towers.filter(item => item.id !== id); send(); return; }
     const updatedDetection = detection(body);
-    if (method === "PUT" && typeof body.name === "string" && typeof body.fetchInterval === "string" && typeof body.includeInStat === "boolean" && updatedDetection !== null) {
+    if (method === "PUT" && typeof body.name === "string" && typeof body.fetchInterval === "string" && typeof body.includeInStat === "boolean" && updatedDetection !== null && Array.isArray(body.conditions)) {
+      if (updatedDetection.detectTextChange && body.conditions.length > 0) { fail(400, "모든 텍스트 변화와 키워드 조건은 함께 쓸 수 없어요."); return; }
       if (tower.status === "SUSPENDED") { fail(403, "관리자가 정지한 타워는 바꿀 수 없어요."); return; }
       const updated: Watch = { ...tower, name: body.name, fetchInterval: body.fetchInterval, includeInStat: body.includeInStat, ...updatedDetection };
+      state.conditions.set(id, conditionsOf(body.conditions));
       state.towers = state.towers.map(item => item.id === id ? updated : item); send(updated); return;
     }
     send(tower); return;

@@ -21,7 +21,8 @@ it("타워 생성과 수정은 Duration과 모든 필수 필드를 전송할 것
   const create = { name: "관찰", url: "https://example.com", fetchInterval: "PT5M", includeInStat: true,
     detectTextChange: false, detectImageChange: true, ignoreDateTime: true, detectionAreaSelector: ".price",
     conditions: [{ type: "KEYWORD", keyword: "마감", satisfiedWhen: "DISAPPEAR" }] } as const;
-  const update = { name: "관찰", fetchInterval: "PT10M", includeInStat: false, detectTextChange: true, detectImageChange: false, ignoreDateTime: false, detectionAreaSelector: null } as const;
+  const update = { name: "관찰", fetchInterval: "PT10M", includeInStat: false, detectTextChange: false, detectImageChange: false, ignoreDateTime: false, detectionAreaSelector: null,
+    conditions: [{ type: "KEYWORD", keyword: "세일", satisfiedWhen: "APPEAR" }] } as const;
   // when
   watchApi.createWatch(create); watchApi.updateWatch(9, update);
   // then
@@ -34,16 +35,6 @@ it("감시 일시정지와 다시 시작은 각자의 POST 경로를 사용할 �
   // then
   expect(apiClient.post).toHaveBeenCalledWith("/bff/towers/9/pause", undefined, expect.any(Function));
   expect(apiClient.post).toHaveBeenCalledWith("/bff/towers/9/resume", undefined, expect.any(Function));
-});
-it("조건 수정과 삭제는 타워에 속한 조건 경로를 사용할 것이다", () => {
-  // given
-  const input = { type: "KEYWORD", keyword: "세일", satisfiedWhen: "APPEAR" } as const;
-  // when
-  watchApi.createWatchCondition(9, input); watchApi.updateWatchCondition(9, 3, input); watchApi.deleteWatchCondition(9, 3);
-  // then
-  expect(apiClient.postEmpty).toHaveBeenCalledWith("/bff/towers/9/conditions", input);
-  expect(apiClient.put).toHaveBeenCalledWith("/bff/towers/9/conditions/3", input, expect.any(Function));
-  expect(apiClient.deleteEmpty).toHaveBeenCalledWith("/bff/towers/9/conditions/3");
 });
 it("목록의 커서 값과 검색 및 정렬은 서버에 전달될 것이다", () => {
   // given

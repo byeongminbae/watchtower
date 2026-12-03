@@ -18,8 +18,6 @@ import kr.byeongmin.watchtower.external.dns.DnsResolver
 import kr.byeongmin.watchtower.external.google.GoogleFaviconClient
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.*
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
@@ -79,7 +77,8 @@ class TowerServiceTest {
         detectTextChange = true,
         detectImageChange = false,
         ignoreDateTime = false,
-        detectionAreaSelector = null
+        detectionAreaSelector = null,
+        conditions = emptyList()
     )
     private val tower = spy(towerCreateRequest.to(owner)) {
         on { id } doReturn towerId
@@ -98,8 +97,6 @@ class TowerServiceTest {
         whenever(towerAccessor.getOwnedTowerForUpdate(towerId, ownerId))
             .thenReturn(tower)
         whenever(towerAccessor.getOwnedTowerForUpdate(towerId, strangerId))
-            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
-        whenever(detectionConditionAccessor.getOwnedDetectionCondition(3L, towerId, strangerId))
             .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
     }
 
@@ -467,6 +464,102 @@ class TowerServiceTest {
     }
 
     @Test
+    fun `텍스트 변화 감지와 키워드 조건을 함께 요청하면 타워를 등록할 수 없음`() {
+        /** when */
+        val exception = assertFailsWith<ResponseStatusException> {
+            towerService.createTower(
+                ownerId,
+                towerCreateRequest.copy(
+                    detectTextChange = true,
+                    conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR))
+                )
+            )
+        }
+
+        /** then */
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        verify(towerAccessor, never()).saveTower(any(), any())
+        verifyNoInteractions(crawlRequestProducerService)
+    }
+
+    @Test
+    fun `타워를 수정하면 요청한 키워드 조건만 남고 크롤링은 바로 요청하지 않음`() {
+        /** given */
+        tower.detectTextChange = false
+        val existCondition = KeywordCondition.from(tower, Keyword("품절"), PresenceChange.APPEAR)
+
+        /** when */
+        towerService.updateTower(
+            ownerId, towerId, towerUpdateRequest.copy(
+                detectTextChange = false,
+                conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.DISAPPEAR))
+            )
+        )
+
+        /** then */
+        val savedConditions = argumentCaptor<List<DetectionCondition>>()
+        verify(detectionConditionAccessor).saveAll(savedConditions.capture())
+        val savedCondition = savedConditions.firstValue.single() as KeywordCondition
+        assertTrue(existCondition.isDeleted())
+        assertEquals("재입고", savedCondition.keyword)
+        assertEquals(PresenceChange.DISAPPEAR, savedCondition.satisfiedWhen)
+        verifyNoInteractions(crawlRequestProducerService)
+    }
+
+    @Test
+    fun `키워드만 감지하던 타워를 텍스트 변화 감지로 바꾸면 키워드 조건이 삭제됨`() {
+        /** given */
+        tower.detectTextChange = false
+        val existCondition = KeywordCondition.from(tower, Keyword("재입고"), PresenceChange.APPEAR)
+
+        /** when */
+        val response = towerService.updateTower(
+            ownerId, towerId, towerUpdateRequest.copy(detectTextChange = true, conditions = emptyList())
+        )
+
+        /** then */
+        assertTrue(response.detectTextChange)
+        assertTrue(existCondition.isDeleted())
+    }
+
+    @Test
+    fun `텍스트 변화 감지와 키워드 조건을 함께 요청하면 타워를 수정할 수 없음`() {
+        /** when */
+        val exception = assertFailsWith<ResponseStatusException> {
+            towerService.updateTower(
+                ownerId, towerId, towerUpdateRequest.copy(
+                    detectTextChange = true,
+                    conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR))
+                )
+            )
+        }
+
+        /** then */
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("모든 텍스트 변화와 키워드 조건은 함께 쓸 수 없어요.", exception.reason)
+    }
+
+    @Test
+    fun `감지 조건이 플랜 한도를 초과하면 타워를 수정할 수 없음`() {
+        /** when */
+        val exception = assertFailsWith<ResponseStatusException> {
+            towerService.updateTower(
+                ownerId, towerId, towerUpdateRequest.copy(
+                    detectTextChange = false,
+                    conditions = List(owner.plan.maxConditionQuantity + 1) {
+                        KeywordConditionCreateRequestDto("재고$it", PresenceChange.APPEAR)
+                    }
+                )
+            )
+        }
+
+        /** then */
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals("타워 하나에 조건을 3개까지 등록할 수 있어요.", exception.reason)
+        verify(detectionConditionAccessor, never()).saveAll(any())
+    }
+
+    @Test
     fun `회원은 다른 회원의 타워를 수정할 수 없음`() {
         /** when */
         val exception = assertFailsWith<ResponseStatusException> {
@@ -521,82 +614,6 @@ class TowerServiceTest {
         /** then */
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         assertNull(tower.deletedAt)
-    }
-
-    @Test
-    fun `회원은 자신의 타워에 키워드 감지 조건을 추가할 수 있음`() {
-        /** given */
-        repeat(2) { KeywordCondition.from(tower, Keyword("기존$it"), PresenceChange.APPEAR) }
-
-        /** when */
-        towerService.createDetectionCondition(
-            ownerId, towerId, KeywordConditionCreateRequestDto(
-                keyword = "재고 있음",
-                satisfiedWhen = PresenceChange.APPEAR
-            )
-        )
-
-        /** then */
-        val savedCondition = argumentCaptor<KeywordCondition>()
-        inOrder(towerAccessor, detectionConditionAccessor) {
-            verify(towerAccessor).getOwnedTowerForUpdate(towerId, ownerId)
-            verify(detectionConditionAccessor).save(savedCondition.capture())
-        }
-        assertEquals("재고 있음", savedCondition.firstValue.keyword)
-        assertEquals(PresenceChange.APPEAR, savedCondition.firstValue.satisfiedWhen)
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = [3, 4])
-    fun `감지 조건이 플랜 한도에 도달하면 조건을 더 추가할 수 없음(경계값 테스트)`(existingConditionCount: Int) {
-        /** given */
-        repeat(existingConditionCount) { KeywordCondition.from(tower, Keyword("기존$it"), PresenceChange.APPEAR) }
-
-        /** when */
-        val exception = assertFailsWith<ResponseStatusException> {
-            towerService.createDetectionCondition(
-                ownerId, towerId, KeywordConditionCreateRequestDto(
-                    keyword = "재고 있음",
-                    satisfiedWhen = PresenceChange.DISAPPEAR
-                )
-            )
-        }
-
-        /** then */
-        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
-        assertEquals("타워 하나에 조건을 3개까지 등록할 수 있어요.", exception.reason)
-        verify(detectionConditionAccessor, never()).save(any<KeywordCondition>())
-    }
-
-    @Test
-    fun `감지 조건 생성에 실패하면 조건을 저장하지 않음`() {
-        /** when */
-        val exception = assertFailsWith<ResponseStatusException> {
-            towerService.createDetectionCondition(
-                ownerId,
-                towerId,
-                KeywordConditionCreateRequestDto(keyword = " ", satisfiedWhen = PresenceChange.APPEAR)
-            )
-        }
-
-        /** then */
-        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
-        verify(detectionConditionAccessor, never()).save(any<DetectionCondition>())
-    }
-
-    @Test
-    fun `감지 조건을 추가해도 크롤링은 바로 요청하지 않음`() {
-        /** when */
-        towerService.createDetectionCondition(
-            ownerId,
-            towerId,
-            KeywordConditionCreateRequestDto(keyword = "재입고", satisfiedWhen = PresenceChange.APPEAR)
-        )
-
-        /** then */
-        verify(detectionConditionAccessor).save(any<KeywordCondition>())
-        assertEquals(TowerStatus.READY, tower.status)
-        verifyNoInteractions(crawlRequestProducerService)
     }
 
     @Test
@@ -657,77 +674,6 @@ class TowerServiceTest {
         assertEquals(".stock", response.detectionAreaSelector)
         assertEquals(TowerStatus.READY, tower.status)
         verifyNoInteractions(crawlRequestProducerService)
-    }
-
-    @Test
-    fun `감지 조건을 바꿔도 크롤링은 바로 요청하지 않음`() {
-        /** given */
-        val condition = spy(KeywordCondition.from(tower, Keyword("재고 있음"), PresenceChange.APPEAR)) {
-            on { id } doReturn 3L
-        }
-        whenever(detectionConditionAccessor.getOwnedDetectionCondition(3L, towerId, ownerId))
-            .thenReturn(condition)
-
-        /** when */
-        towerService.updateDetectionCondition(
-            ownerId,
-            towerId,
-            3L,
-            KeywordConditionUpdateRequestDto(keyword = "품절", satisfiedWhen = PresenceChange.DISAPPEAR)
-        )
-
-        /** then */
-        assertEquals(TowerStatus.READY, tower.status)
-        verifyNoInteractions(crawlRequestProducerService)
-    }
-
-    @Test
-    fun `타워에서 찾을 수 없는 감지 조건은 삭제할 수 없음`() {
-        /** given */
-        val conditionId = 404L
-        whenever(detectionConditionAccessor.getOwnedDetectionCondition(conditionId, towerId, ownerId))
-            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
-
-        /** when */
-        val exception = assertFailsWith<ResponseStatusException> {
-            towerService.deleteDetectionCondition(ownerId, towerId, conditionId)
-        }
-
-        /** then */
-        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
-    }
-
-    @Test
-    fun `감지 조건 삭제를 요청하면 소유한 조건을 찾아 삭제 처리함`() {
-        /** given */
-        val conditionId = 3L
-        val condition = mock<KeywordCondition>()
-        whenever(detectionConditionAccessor.getOwnedDetectionCondition(conditionId, towerId, ownerId))
-            .thenReturn(condition)
-
-        /** when */
-        towerService.deleteDetectionCondition(ownerId, towerId, conditionId)
-
-        /** then */
-        verify(condition).delete()
-    }
-
-    @Test
-    fun `감지 옵션을 모두 끈 타워의 마지막 감지 조건은 삭제할 수 없음`() {
-        /** given */
-        tower.detectTextChange = false
-        val condition = KeywordCondition.from(tower, Keyword("재입고"), PresenceChange.APPEAR)
-        whenever(detectionConditionAccessor.getOwnedDetectionCondition(3L, towerId, ownerId))
-            .thenReturn(condition)
-
-        /** when */
-        val exception = assertFailsWith<ResponseStatusException> {
-            towerService.deleteDetectionCondition(ownerId, towerId, 3L)
-        }
-
-        /** then */
-        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
-        assertEquals("텍스트 변화, 이미지 변화, 감지 조건 중 하나 이상은 켜야 해요.", exception.reason)
     }
 
     @Test
@@ -876,6 +822,7 @@ class TowerServiceTest {
         val exception = assertFailsWith<ResponseStatusException> {
             towerService.createTower(
                 ownerId, towerCreateRequest.copy(
+                    detectTextChange = false,
                     conditions = List(owner.plan.maxConditionQuantity + 1) {
                         KeywordConditionCreateRequestDto(
                             keyword = "재고$it",
@@ -895,93 +842,4 @@ class TowerServiceTest {
         )
     }
 
-    @Test
-    fun `회원은 키워드 조건의 단어와 감지 방향을 변경할 수 있음`() {
-        /** given */
-        val condition = spy(KeywordCondition.from(tower, Keyword("재고 있음"), PresenceChange.APPEAR)) {
-            on { id } doReturn 3L
-        }
-        whenever(detectionConditionAccessor.getOwnedDetectionCondition(3L, towerId, ownerId))
-            .thenReturn(condition)
-
-        /** when */
-        val response = towerService.updateDetectionCondition(
-            ownerId,
-            towerId,
-            3L,
-            KeywordConditionUpdateRequestDto(
-                keyword = "품절",
-                satisfiedWhen = PresenceChange.DISAPPEAR
-            )
-        )
-
-        /** then */
-        assertEquals(
-            KeywordConditionResponseDto(
-                id = 3L,
-                keyword = "품절",
-                satisfiedWhen = PresenceChange.DISAPPEAR
-            ),
-            response
-        )
-        assertEquals("품절", condition.keyword)
-        assertEquals(PresenceChange.DISAPPEAR, condition.satisfiedWhen)
-    }
-
-    @Test
-    fun `회원은 다른 회원의 타워에 있는 감지 조건을 수정할 수 없음`() {
-        /** when */
-        val exception = assertFailsWith<ResponseStatusException> {
-            towerService.updateDetectionCondition(
-                strangerId,
-                towerId,
-                3L,
-                KeywordConditionUpdateRequestDto(keyword = "재고", satisfiedWhen = PresenceChange.APPEAR)
-            )
-        }
-
-        /** then */
-        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
-        verifyNoInteractions(crawlRequestProducerService)
-    }
-
-    @Test
-    fun `등록된 감지 조건과 종류가 다른 요청으로는 감지 조건을 수정할 수 없음`() {
-        /** given */
-        whenever(detectionConditionAccessor.getOwnedDetectionCondition(3L, towerId, ownerId))
-            .thenReturn(mock<DetectionCondition>())
-
-        /** when */
-        val exception = assertFailsWith<ResponseStatusException> {
-            towerService.updateDetectionCondition(
-                ownerId,
-                towerId,
-                3L,
-                KeywordConditionUpdateRequestDto(keyword = "재고", satisfiedWhen = PresenceChange.APPEAR)
-            )
-        }
-
-        /** then */
-        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
-    }
-
-    @Test
-    fun `타워에서 찾을 수 없는 감지 조건은 수정할 수 없음`() {
-        /** given */
-        whenever(detectionConditionAccessor.getOwnedDetectionCondition(3L, towerId, ownerId))
-            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
-
-        /** when */
-        val exception = assertFailsWith<ResponseStatusException> {
-            towerService.updateDetectionCondition(
-                ownerId,
-                towerId,
-                3L,
-                KeywordConditionUpdateRequestDto(keyword = "재고", satisfiedWhen = PresenceChange.APPEAR)
-            )
-        }
-
-        /** then */
-        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
-    }
 }

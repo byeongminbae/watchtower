@@ -14,6 +14,12 @@ export interface WatchDetection {
   readonly ignoreDateTime: boolean;
   readonly detectionAreaSelector: string | null;
 }
+export type TextDetection = "ALL" | "KEYWORD" | "NONE";
+export type WatchDetectionInput = Omit<WatchDetection, "detectTextChange"> & {
+  readonly textDetection: TextDetection;
+  readonly conditions: readonly WatchConditionInput[];
+  readonly pendingCondition: WatchConditionInput;
+};
 export interface Watch extends WatchDetection {
   readonly id: number;
   readonly name: string;

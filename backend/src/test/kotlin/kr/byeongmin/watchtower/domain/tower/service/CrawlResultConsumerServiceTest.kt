@@ -557,8 +557,8 @@ class CrawlResultConsumerServiceTest {
         verify(textDiffSummaryClient).summarize(summarizedTextDiff.capture())
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertEquals(
-            TextDiff.of("가격 12,000원\n", "가격 9,900원\n").unifiedDiff,
-            summarizedTextDiff.firstValue.unifiedDiff
+            TextDiff.of("가격 12,000원\n", "가격 9,900원\n").gitStyleDiff,
+            summarizedTextDiff.firstValue.gitStyleDiff
         )
         assertEquals(aiDiffSummary, savedSnapshot.firstValue.aiDiffSummary)
         assertTrue(savedSnapshot.firstValue.hasDifferentText)
@@ -610,6 +610,27 @@ class CrawlResultConsumerServiceTest {
         assertTrue(savedSnapshot.firstValue.hasDifferentImage)
         verify(towerNotificationSender).sendChangeDetected(imageOnlyTower, null, true, null)
         verifyNoInteractions(textDiffSummaryClient)
+    }
+
+    @Test
+    fun `키워드와 이미지를 감지하는 타워는 키워드가 없는 텍스트와 이미지가 함께 바뀌면 AI 요약 없이 이미지 변화로 알림`() {
+        /** given */
+        val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = "d".repeat(64))
+        whenever(crawlQueueClient.fetchCrawlResults())
+            .thenReturn(listOf(fetchedResultMessage("receipt", imageHash = imageHash)))
+        val keywordImageTower = spyTower(towerCreateRequest.copy(detectTextChange = false, detectImageChange = true))
+        KeywordCondition.from(keywordImageTower, Keyword("재입고"), PresenceChange.APPEAR)
+        whenever(towerAccessor.findTower(7L)).thenReturn(keywordImageTower)
+        whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
+        whenever(snapshotStorageClient.getText(previousTextObjectName)).thenReturn("조회수 1\n")
+        whenever(snapshotStorageClient.getText(textObjectName)).thenReturn("조회수 2\n")
+
+        /** when */
+        crawlResultConsumerService.applyCrawlResults()
+
+        /** then */
+        verify(towerNotificationSender).sendChangeDetected(keywordImageTower, null, true, null)
+        verifyNoInteractions(textDiffSummaryClient, adminNotifier)
     }
 
     @Test

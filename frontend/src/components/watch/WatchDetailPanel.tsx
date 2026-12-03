@@ -11,10 +11,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Spinner } from "@/components/ui/spinner";
 import type { Watch, WatchCondition, WatchSnapshot } from "@/types/tower";
 import { watchApi } from "@/lib/api";
-import { describeCrawlFailure, watchesText } from "@/lib/tower";
+import { describeCrawlFailure, textDetectionOf } from "@/lib/tower";
 import { useApiData, type UseApiDataResult } from "@/lib/useApiData";
 import SnapshotHeatmap from "./SnapshotHeatmap";
-import DetectionConditionsDialog from "./DetectionConditionsDialog";
 import WatchStats from "./WatchStats";
 import EditWatchDialog from "./EditWatchDialog";
 import WatchStatusDot from "./WatchStatusDot";
@@ -55,7 +54,6 @@ export function WatchDetailView({ watch, conditions, snapshots, onChanged, onDel
   readonly conditions: UseApiDataResult<WatchCondition[]>;
   readonly snapshots: UseApiDataResult<WatchSnapshot[]>;
 }) {
-  const [conditionsOpen, setConditionsOpen] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -64,7 +62,7 @@ export function WatchDetailView({ watch, conditions, snapshots, onChanged, onDel
   const paused = watch.status === "PAUSED";
   const crawlFailed = watch.status === "ERROR";
   const crawling = watch.status === "RUNNING";
-  const textWatched = (conditions.data === null) || watchesText(watch, conditions.data.filter(condition => condition.type === "KEYWORD").length);
+  const textDetection = conditions.data === null ? "ALL" : textDetectionOf(watch, conditions.data.length);
   const Heading = headingLevel === 1 ? "h1" : "h2";
 
   async function toggleStatus() {
@@ -115,16 +113,17 @@ export function WatchDetailView({ watch, conditions, snapshots, onChanged, onDel
             {busy ? <Spinner data-icon="inline-start" /> : suspended ? <ShieldBan data-icon="inline-start" /> : paused ? <Play data-icon="inline-start" /> : <Pause data-icon="inline-start" />}
             {paused ? "감시 시작" : "감시 일시정지"}
           </Button>
-          <Button variant="outline" size="sm" disabled={suspended || busy} onClick={() => setEditOpen(true)}><Edit3 data-icon="inline-start" />타워 수정</Button>
+          <Button variant="outline" size="sm" disabled={suspended || busy || conditions.data === null} onClick={() => setEditOpen(true)}><Edit3 data-icon="inline-start" />타워 수정</Button>
           <Button variant="ghost" size="icon-sm" aria-label="타워 삭제" disabled={busy} onClick={() => setDeleteOpen(true)} className="text-destructive hover:text-destructive"><Trash2 /></Button>
         </div>
       </CardHeader>
       <CardFooter className="@container">
-        <WatchStats watch={watch} conditionCount={conditions.data?.length ?? null} onOpenConditions={() => setConditionsOpen(true)} />
+        <WatchStats watch={watch} conditionCount={conditions.data?.length ?? null} />
       </CardFooter>
     </Card>
 
     {error && !deleteOpen && <Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription><AlertAction><Button variant="ghost" size="icon-sm" aria-label="오류 닫기" onClick={() => setError(null)}><X /></Button></AlertAction></Alert>}
+    {conditions.error && <Alert variant="destructive"><CircleAlert /><AlertDescription>{conditions.error}</AlertDescription><AlertAction><Button variant="outline" size="sm" onClick={conditions.refetch}>재시도</Button></AlertAction></Alert>}
     {suspended && <Alert variant="destructive"><ShieldBan /><AlertTitle>관리자가 감시를 정지했어요</AlertTitle>
       <AlertDescription>정책 위반 등으로 정지된 타워라 설정을 바꾸거나 다시 시작할 수 없어요.</AlertDescription></Alert>}
     {crawling && <Alert><Spinner /><AlertTitle>페이지를 확인하고 있어요</AlertTitle>
@@ -139,14 +138,13 @@ export function WatchDetailView({ watch, conditions, snapshots, onChanged, onDel
     <Card size="sm" className="bg-primary/[0.03]">
       <CardHeader>
         <CardDescription className="flex items-center gap-1.5"><Sparkles aria-hidden="true" className="size-3.5" />최근 AI 요약</CardDescription>
-        <CardTitle className="text-base leading-relaxed font-normal">{watch.latestAiSummary || <span className="text-muted-foreground">{textWatched ? "아직 AI 요약이 없어요." : "텍스트 변화나 키워드 조건을 켜면 바뀐 내용을 AI 가 요약해 드려요."}</span>}</CardTitle>
+        <CardTitle className="text-base leading-relaxed font-normal">{watch.latestAiSummary || <span className="text-muted-foreground">{textDetection === "NONE" ? "텍스트 변화나 키워드 조건을 켜면 바뀐 내용을 AI 가 요약해 드려요." : "아직 AI 요약이 없어요."}</span>}</CardTitle>
       </CardHeader>
     </Card>
 
-    <SnapshotHeatmap watchId={watch.id} watchesText={textWatched} snapshots={snapshots.data} error={snapshots.error} onRetry={snapshots.refetch} />
+    <SnapshotHeatmap watchId={watch.id} textDetection={textDetection} snapshots={snapshots.data} error={snapshots.error} onRetry={snapshots.refetch} />
 
-    {conditionsOpen && <DetectionConditionsDialog watchId={watch.id} conditions={conditions} onClose={() => setConditionsOpen(false)} onConditionsChanged={() => { conditions.refetch(); onChanged?.(); }} />}
-    {editOpen && <EditWatchDialog watch={watch} conditionCount={conditions.data?.length ?? null} onClose={() => setEditOpen(false)} onSaved={() => { setEditOpen(false); onChanged?.(); }} />}
+    {editOpen && conditions.data !== null && <EditWatchDialog watch={watch} conditions={conditions.data} onClose={() => setEditOpen(false)} onSaved={() => { setEditOpen(false); conditions.refetch(); onChanged?.(); }} />}
     <AlertDialog open={deleteOpen} onOpenChange={open => { if (!busy) setDeleteOpen(open); }}><AlertDialogContent>
       <AlertDialogHeader><AlertDialogTitle>타워를 삭제할까요?</AlertDialogTitle><AlertDialogDescription>이 타워의 감시를 종료하고 목록에서 삭제해요. 삭제한 타워는 되돌릴 수 없어요.</AlertDialogDescription></AlertDialogHeader>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}

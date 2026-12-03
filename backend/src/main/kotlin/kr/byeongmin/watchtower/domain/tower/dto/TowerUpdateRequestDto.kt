@@ -1,6 +1,7 @@
 package kr.byeongmin.watchtower.domain.tower.dto
 
 import com.fasterxml.jackson.annotation.JsonFormat
+import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
@@ -29,5 +30,7 @@ data class TowerUpdateRequestDto(
     val detectImageChange: Boolean,
     val ignoreDateTime: Boolean,
     @field:Size(max = TowerPolicy.MAX_DETECTION_AREA_SELECTOR_LENGTH)
-    val detectionAreaSelector: String?
+    val detectionAreaSelector: String?,
+    @field:Valid
+    val conditions: List<DetectionConditionCreateRequestDto>
 )

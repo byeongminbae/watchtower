@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { watchApi } from "@/lib/api";
 import { useApiData } from "@/lib/useApiData";
 
-const ROTATION_INTERVAL_MS = 5_000;
+const ROTATION_INTERVAL_MS = 1_000;
 const MAX_HOT_URLS = 10;
 
 export default function HotUrlSection() {
@@ -17,17 +17,8 @@ export default function HotUrlSection() {
 
   React.useEffect(() => {
     if (rankedUrls.length < 2) return;
-    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let intervalId: number | undefined;
-    function syncRotation() {
-      window.clearInterval(intervalId);
-      if (!motionPreference.matches) {
-        intervalId = window.setInterval(() => setActiveIndex(current => (current + 1) % rankedUrls.length), ROTATION_INTERVAL_MS);
-      }
-    }
-    syncRotation();
-    motionPreference.addEventListener("change", syncRotation);
-    return () => { window.clearInterval(intervalId); motionPreference.removeEventListener("change", syncRotation); };
+    const intervalId = window.setInterval(() => setActiveIndex(current => (current + 1) % rankedUrls.length), ROTATION_INTERVAL_MS);
+    return () => window.clearInterval(intervalId);
   }, [rankedUrls.length]);
 
   const displayIndex = rankedUrls.length > 0 ? activeIndex % rankedUrls.length : 0;

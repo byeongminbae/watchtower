@@ -122,7 +122,7 @@ class TowerControllerTest {
     }
 
     @Test
-    fun `타워 이름과 수집 주기를 바꿀 수 있음`() {
+    fun `타워 이름과 수집 주기와 키워드 조건을 바꿀 수 있음`() {
         /** given */
         whenever(towerService.updateTower(eq(21L), eq(7L), any()))
             .thenReturn(
@@ -147,10 +147,11 @@ class TowerControllerTest {
                             name = "배송 감시",
                             fetchInterval = Duration.ofMinutes(15),
                             includeInStat = false,
-                            detectTextChange = true,
+                            detectTextChange = false,
                             detectImageChange = true,
                             ignoreDateTime = true,
-                            detectionAreaSelector = null
+                            detectionAreaSelector = null,
+                            conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR))
                         )
                     )
                 )
@@ -169,10 +170,11 @@ class TowerControllerTest {
                 name = "배송 감시",
                 fetchInterval = Duration.ofMinutes(15),
                 includeInStat = false,
-                detectTextChange = true,
+                detectTextChange = false,
                 detectImageChange = true,
                 ignoreDateTime = true,
-                detectionAreaSelector = null
+                detectionAreaSelector = null,
+                conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR))
             )
         )
     }
@@ -258,42 +260,6 @@ class TowerControllerTest {
     }
 
     @Test
-    fun `기존 타워에 키워드 감지 조건을 추가할 수 있음`() {
-        /** when */
-        val result = mvc.perform(
-            post("/api/v1/towers/7/conditions")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    objectMapper.writeValueAsBytes(
-                        KeywordConditionCreateRequestDto(keyword = "재입고", satisfiedWhen = PresenceChange.APPEAR)
-                    )
-                )
-        )
-
-        /** then */
-        result
-            .andExpect(status().isOk)
-
-        verify(towerService).createDetectionCondition(
-            memberId = 21L,
-            towerId = 7L,
-            detectionConditionCreateRequestDto = KeywordConditionCreateRequestDto(keyword = "재입고", satisfiedWhen = PresenceChange.APPEAR)
-        )
-    }
-
-    @Test
-    fun `타워에서 더 이상 사용하지 않을 감지 조건을 삭제할 수 있음`() {
-        /** when */
-        val result = mvc.perform(delete("/api/v1/towers/7/conditions/3"))
-
-        /** then */
-        result
-            .andExpect(status().isOk)
-
-        verify(towerService).deleteDetectionCondition(memberId = 21L, towerId = 7L, conditionId = 3L)
-    }
-
-    @Test
     fun `타워의 변경 기록에서 감지 시각과 칠한 스크린샷 여부와 변경 요약 및 알림 시각을 확인할 수 있음`() {
         /** given */
         whenever(towerService.getTowerChangedSnapshots(21L, 7L)).thenReturn(
@@ -341,50 +307,6 @@ class TowerControllerTest {
             .andExpect(content().contentType(MediaType.IMAGE_PNG))
             .andExpect(content().bytes(png))
             .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=604800, private"))
-    }
-
-    @Test
-    fun `타워의 키워드 조건에서 감지할 단어와 감지 방향을 변경할 수 있음`() {
-        /** given */
-        whenever(towerService.updateDetectionCondition(eq(21L), eq(7L), eq(3L), any()))
-            .thenReturn(
-                KeywordConditionResponseDto(
-                    id = 3L,
-                    keyword = "품절",
-                    satisfiedWhen = PresenceChange.DISAPPEAR
-                )
-            )
-
-        /** when */
-        val result = mvc
-            .perform(
-                put("/api/v1/towers/7/conditions/3")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(
-                        objectMapper.writeValueAsBytes(
-                            KeywordConditionUpdateRequestDto(
-                                keyword = "품절",
-                                satisfiedWhen = PresenceChange.DISAPPEAR
-                            )
-                        )
-                    )
-            )
-
-        /** then */
-        result
-            .andExpect(status().isOk)
-            .andExpect(jsonPath("$.keyword").value("품절"))
-            .andExpect(jsonPath("$.satisfiedWhen").value(PresenceChange.DISAPPEAR.name))
-
-        verify(towerService).updateDetectionCondition(
-            memberId = 21L,
-            towerId = 7L,
-            conditionId = 3L,
-            detectionConditionUpdateRequestDto = KeywordConditionUpdateRequestDto(
-                keyword = "품절",
-                satisfiedWhen = PresenceChange.DISAPPEAR
-            )
-        )
     }
 
     @Test

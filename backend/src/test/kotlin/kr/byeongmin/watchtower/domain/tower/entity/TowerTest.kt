@@ -9,6 +9,7 @@ import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
+import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -332,41 +333,72 @@ class TowerTest {
     }
 
     @Test
-    fun `이미지 변화 감지만 켠 타워는 텍스트를 감시하지 않음`() {
+    fun `텍스트 변화 감지를 켠 타워에 키워드 조건이 있으면 저장할 수 없음`() {
         /** given */
-        val imageOnlyTower = request.copy(detectTextChange = false, detectImageChange = true).to(owner)
+        val textChangeTower = request.copy(detectTextChange = true).to(owner)
+        KeywordCondition.from(textChangeTower, Keyword("재입고"), PresenceChange.APPEAR)
 
         /** when */
-        val result = imageOnlyTower.watchesText()
+        val exception = assertFailsWith<ResponseStatusException> {
+            textChangeTower.throwIfTextChangeWithKeywords()
+        }
 
         /** then */
-        assertFalse(result)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("모든 텍스트 변화와 키워드 조건은 함께 쓸 수 없어요.", exception.reason)
     }
 
     @Test
-    fun `텍스트 변화 감지를 꺼도 키워드 조건이 있으면 텍스트를 감시함`() {
+    fun `텍스트 변화 감지를 끄거나 키워드 조건을 삭제한 타워는 저장할 수 있음`() {
         /** given */
-        val keywordOnlyTower = request.copy(detectTextChange = false).to(owner)
-        KeywordCondition.from(keywordOnlyTower, Keyword("재입고"), PresenceChange.APPEAR)
+        val keywordTower = request.copy(detectTextChange = false).to(owner)
+        KeywordCondition.from(keywordTower, Keyword("재입고"), PresenceChange.APPEAR)
+        val textChangeTower = request.copy(detectTextChange = true).to(owner)
+        KeywordCondition.from(textChangeTower, Keyword("재입고"), PresenceChange.APPEAR).delete()
 
-        /** when */
-        val result = keywordOnlyTower.watchesText()
-
-        /** then */
-        assertTrue(result)
+        /** when, then */
+        keywordTower.throwIfTextChangeWithKeywords()
+        textChangeTower.throwIfTextChangeWithKeywords()
     }
 
     @Test
-    fun `삭제된 키워드 조건만 남은 타워는 텍스트를 감시하지 않음`() {
+    fun `텍스트 변화를 감지하는 타워는 바뀐 텍스트 전체를 요약 대상으로 삼음`() {
+        /** given */
+        val textChangeTower = request.copy(detectTextChange = true).to(owner)
+
+        /** when */
+        val textDiff = textChangeTower.findTextDiffToSummarize(textContent("조회수 1\n"), textContent("조회수 2\n"))
+
+        /** then */
+        assertEquals(TextDiff.of("조회수 1\n", "조회수 2\n").gitStyleDiff, textDiff?.gitStyleDiff)
+    }
+
+    @Test
+    fun `키워드만 감지하는 타워는 키워드가 포함된 변화만 요약 대상으로 삼음`() {
+        /** given */
+        val keywordTower = request.copy(detectTextChange = false).to(owner)
+        KeywordCondition.from(keywordTower, Keyword("재입고"), PresenceChange.APPEAR)
+
+        /** when */
+        val keywordDiff = keywordTower.findTextDiffToSummarize(textContent("품절\n"), textContent("재입고\n"))
+        val otherDiff = keywordTower.findTextDiffToSummarize(textContent("조회수 1\n"), textContent("조회수 2\n"))
+
+        /** then */
+        assertEquals(TextDiff.of("품절\n", "재입고\n").gitStyleDiff, keywordDiff?.gitStyleDiff)
+        assertNull(otherDiff)
+    }
+
+    @Test
+    fun `이미지 변화 감지만 켰거나 삭제된 키워드 조건만 남은 타워는 텍스트가 바뀌어도 요약하지 않음`() {
         /** given */
         val imageOnlyTower = request.copy(detectTextChange = false, detectImageChange = true).to(owner)
         KeywordCondition.from(imageOnlyTower, Keyword("재입고"), PresenceChange.APPEAR).delete()
 
         /** when */
-        val result = imageOnlyTower.watchesText()
+        val textDiff = imageOnlyTower.findTextDiffToSummarize(textContent("품절\n"), textContent("재입고\n"))
 
         /** then */
-        assertFalse(result)
+        assertNull(textDiff)
     }
 
     @Test

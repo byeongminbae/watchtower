@@ -40,7 +40,7 @@ const PREVIEW_WATCH: Watch = {
     lastNotifiedAt: null,
     latestAiSummary: null
 };
-const PREVIEW_CONDITIONS: WatchCondition[] = [{id: 1, type: "KEYWORD", keyword: "장학금", satisfiedWhen: "APPEAR"}];
+const PREVIEW_CONDITIONS: WatchCondition[] = [];
 
 type Preview = {
     readonly seedSnapshots: WatchSnapshot[];
