@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { describeCrawlFailure, isDetectionAreaSelectorValid, watchesText } from "./tower";
+import { describeCrawlFailure, EMPTY_CONDITION, isDetectionAreaSelectorValid, isDetectionValid, textDetectionOf, toDetectionRequest, watchesText } from "./tower";
+import type { WatchConditionInput, WatchDetectionInput } from "@/types/tower";
 
 describe("감시 영역 선택자 검사", () => {
   it("쉼표로 묶은 여러 선택자는 크롤러가 찾을 수 있으므로 올바른 값으로 볼 것이다", () => {
@@ -59,5 +60,38 @@ describe("텍스트 감시 여부", () => {
     const result = watchesText(imageOnly, 1);
     // then
     expect(result).toBe(true);
+  });
+});
+
+describe("텍스트 감지 방식", () => {
+  const keyword: WatchConditionInput = { type: "KEYWORD", keyword: "재입고", satisfiedWhen: "APPEAR" };
+  const detection: WatchDetectionInput = { textDetection: "KEYWORD", detectImageChange: false, ignoreDateTime: false, detectionAreaSelector: null, conditions: [], pendingCondition: EMPTY_CONDITION };
+
+  it("키워드 조건이 있으면 텍스트 변화 감지가 켜져 있어도 키워드만 감지한다고 볼 것이다", () => {
+    // when
+    const result = textDetectionOf({ ...detection, detectTextChange: true }, 1);
+    // then
+    expect(result).toBe("KEYWORD");
+  });
+
+  it.each([["ALL", true, []], ["KEYWORD", false, [keyword]], ["NONE", false, []]] as const)("%s 를 고르면 텍스트 변화 감지를 %s 로 보내고 키워드만 감지할 때만 키워드를 보낼 것이다", (textDetection, detectTextChange, conditions) => {
+    // when
+    const result = toDetectionRequest({ ...detection, textDetection, conditions: [keyword] });
+    // then
+    expect(result).toEqual({ detectTextChange, detectImageChange: false, ignoreDateTime: false, detectionAreaSelector: null, conditions });
+  });
+
+  it("추가를 누르지 않고 입력칸에 남은 키워드도 함께 보낼 것이다", () => {
+    // when
+    const result = toDetectionRequest({ ...detection, conditions: [keyword], pendingCondition: { ...keyword, keyword: "품절" } });
+    // then
+    expect(result.conditions).toEqual([keyword, { ...keyword, keyword: "품절" }]);
+  });
+
+  it("텍스트와 이미지를 모두 감지하지 않거나 키워드만 감지하는데 키워드가 없으면 저장할 수 없다고 볼 것이다", () => {
+    // when
+    const results = [isDetectionValid({ ...detection, textDetection: "NONE" }), isDetectionValid(detection)];
+    // then
+    expect(results).toEqual([false, false]);
   });
 });

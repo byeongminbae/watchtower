@@ -332,6 +332,35 @@ class TowerTest {
     }
 
     @Test
+    fun `텍스트 변화 감지를 켠 타워에 키워드 조건이 있으면 저장할 수 없음`() {
+        /** given */
+        val textChangeTower = request.copy(detectTextChange = true).to(owner)
+        KeywordCondition.from(textChangeTower, Keyword("재입고"), PresenceChange.APPEAR)
+
+        /** when */
+        val exception = assertFailsWith<ResponseStatusException> {
+            textChangeTower.throwIfTextChangeWithKeywords()
+        }
+
+        /** then */
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("모든 텍스트 변화와 키워드 조건은 함께 쓸 수 없어요.", exception.reason)
+    }
+
+    @Test
+    fun `텍스트 변화 감지를 끄거나 키워드 조건을 삭제한 타워는 저장할 수 있음`() {
+        /** given */
+        val keywordTower = request.copy(detectTextChange = false).to(owner)
+        KeywordCondition.from(keywordTower, Keyword("재입고"), PresenceChange.APPEAR)
+        val textChangeTower = request.copy(detectTextChange = true).to(owner)
+        KeywordCondition.from(textChangeTower, Keyword("재입고"), PresenceChange.APPEAR).delete()
+
+        /** when, then */
+        keywordTower.throwIfTextChangeWithKeywords()
+        textChangeTower.throwIfTextChangeWithKeywords()
+    }
+
+    @Test
     fun `이미지 변화 감지만 켠 타워는 텍스트를 감시하지 않음`() {
         /** given */
         val imageOnlyTower = request.copy(detectTextChange = false, detectImageChange = true).to(owner)

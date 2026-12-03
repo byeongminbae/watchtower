@@ -16,15 +16,7 @@ class DetectionConditionAccessor(
             .getOrThrowNotFound("감지 조건을 찾을 수 없어요.")
     }
 
-    fun getOwnedDetectionCondition(conditionId: Long, towerId: Long, memberId: Long): DetectionCondition {
-        return detectionConditionRepository.findByIdAndTower_IdAndTower_CreatedBy_IdAndDeletedAtIsNullAndTower_DeletedAtIsNull(
-            conditionId,
-            towerId,
-            memberId
-        ).getOrThrowNotFound("감지 조건을 찾을 수 없어요.")
-    }
-
-    fun save(condition: DetectionCondition): DetectionCondition {
-        return detectionConditionRepository.save(condition)
+    fun saveAll(conditions: List<DetectionCondition>): List<DetectionCondition> {
+        return detectionConditionRepository.saveAll(conditions)
     }
 }

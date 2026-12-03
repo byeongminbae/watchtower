@@ -77,11 +77,15 @@ class Tower private constructor(
                 it.delete()
             }
         }
-        conditions.forEach {
-            if (!it.isDeleted()) {
-                it.delete()
-            }
-        }
+        deleteConditions()
+    }
+
+    fun deleteConditions() {
+        findActiveConditions().forEach { it.delete() }
+    }
+
+    private fun findActiveConditions(): List<DetectionCondition> {
+        return conditions.filter { !it.isDeleted() }
     }
 
     /** 엔티티 연관관계 편의 메서드에서만 사용해야함 */
@@ -95,13 +99,23 @@ class Tower private constructor(
     }
 
     fun throwIfNothingToDetect() {
-        if (!detectTextChange && !detectImageChange && conditions.all { it.isDeleted() }) {
+        if (!detectTextChange && !detectImageChange && findActiveConditions().isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "텍스트 변화, 이미지 변화, 감지 조건 중 하나 이상은 켜야 해요.")
         }
     }
 
+    fun throwIfTextChangeWithKeywords() {
+        if (detectTextChange && hasKeywordCondition()) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "모든 텍스트 변화와 키워드 조건은 함께 쓸 수 없어요.")
+        }
+    }
+
     fun watchesText(): Boolean {
-        return detectTextChange || conditions.any { (it is KeywordCondition) && !it.isDeleted() }
+        return detectTextChange || hasKeywordCondition()
+    }
+
+    private fun hasKeywordCondition(): Boolean {
+        return findActiveConditions().any { it is KeywordCondition }
     }
 
     fun detectsChange(previous: DetectionContent, current: DetectionContent): Boolean {
@@ -117,7 +131,7 @@ class Tower private constructor(
         if (detectImageChange && previous.hasDifferentImage(current)) {
             return true
         }
-        return conditions.any { !it.isDeleted() && it.isConditionSatisfied(previous = previous, current = current) }
+        return findActiveConditions().any { it.isConditionSatisfied(previous = previous, current = current) }
     }
 
     fun recordCrawlResult(crawlingEndedAt: LocalDateTime, crawlerResultCode: CrawlerResultCode, isCrawlingSucceed: Boolean) {
@@ -180,7 +194,7 @@ class Tower private constructor(
     }
 
     fun throwIfConditionQuotaExceeded() {
-        if (conditions.count { !it.isDeleted() } > createdBy.plan.maxConditionQuantity) {
+        if (findActiveConditions().size > createdBy.plan.maxConditionQuantity) {
             throw ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "타워 하나에 조건을 ${createdBy.plan.maxConditionQuantity}개까지 등록할 수 있어요."

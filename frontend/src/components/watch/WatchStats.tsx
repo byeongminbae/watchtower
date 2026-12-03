@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChevronRight, CircleCheck, Clock3, ScanLine } from "lucide-react";
+import { Bell, CircleCheck, Clock3, ScanLine } from "lucide-react";
 import { formatDateTime, formatRelativeTime } from "@/lib/dateTime";
 import { formatFetchInterval, intervalMinutes } from "@/lib/tower";
 import { useNow } from "@/lib/useNow";
@@ -27,10 +27,9 @@ function RecentTime({ value, now, emptyText }: { readonly value: string | null; 
   return <time dateTime={value} title={formatDateTime(value)}>{now === null ? formatDateTime(value) : formatRelativeTime(value, now)}</time>;
 }
 
-export default function WatchStats({ watch, conditionCount, onOpenConditions }: {
+export default function WatchStats({ watch, conditionCount }: {
   readonly watch: Watch;
   readonly conditionCount: number | null;
-  readonly onOpenConditions: () => void;
 }) {
   const now = useNow();
 
@@ -39,15 +38,7 @@ export default function WatchStats({ watch, conditionCount, onOpenConditions }: 
       <span title={nextCheckMessageOf(watch, now)}>{formatFetchInterval(watch.fetchInterval)}마다</span>
     </Stat>
     <Stat icon={ScanLine} label="감지 조건">
-      <button
-        type="button"
-        aria-label={`${conditionCountLabelOf(conditionCount)} 감지 조건 관리`}
-        onClick={onOpenConditions}
-        className="inline-flex max-w-full items-center gap-0.5 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span className="truncate">{conditionCountLabelOf(conditionCount)}</span>
-        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-      </button>
+      <span className="truncate">{conditionCountLabelOf(conditionCount)}</span>
     </Stat>
     <Stat icon={CircleCheck} label="최근 확인"><RecentTime value={watch.lastFetchedAt} now={now} emptyText="대기 중" /></Stat>
     <Stat icon={Bell} label="최근 알림"><RecentTime value={watch.lastNotifiedAt} now={now} emptyText="없음" /></Stat>

@@ -17,14 +17,9 @@ class KeywordCondition private constructor(
     tower: Tower,
     keyword: Keyword,
     @Enumerated(EnumType.STRING)
-    var satisfiedWhen: PresenceChange
+    val satisfiedWhen: PresenceChange
 ) : DetectionCondition(tower) {
-    var keyword: String = keyword.value
-        protected set
-
-    fun changeKeyword(keyword: Keyword) {
-        this.keyword = keyword.value
-    }
+    val keyword: String = keyword.value
 
     override fun isConditionSatisfied(previous: DetectionContent, current: DetectionContent): Boolean {
         val previousOccurrenceCount = countKeywordAppearances(previous.text)

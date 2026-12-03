@@ -14,9 +14,8 @@ export interface UpdateWatchRequest extends WatchDetection {
   readonly name: string;
   readonly fetchInterval: string;
   readonly includeInStat: boolean;
+  readonly conditions: readonly WatchConditionInput[];
 }
-export type CreateWatchConditionRequest = WatchConditionInput;
-export type UpdateWatchConditionRequest = WatchConditionInput;
 const basePath = "/bff/towers";
 export const watchApi = {
   listMemberWatches: (memberId: number, options: Partial<SearchCriteria> & { readonly cursorId?: number; readonly cursorValue?: string } = {}) => {
@@ -35,9 +34,6 @@ export const watchApi = {
   pauseWatch: (watchId: number) => apiClient.post(`${basePath}/${watchId}/pause`, undefined, isWatch),
   resumeWatch: (watchId: number) => apiClient.post(`${basePath}/${watchId}/resume`, undefined, isWatch),
   getWatchConditions: (watchId: number) => apiClient.get(`${basePath}/${watchId}/conditions`, arrayOf(isCondition)),
-  createWatchCondition: (watchId: number, body: CreateWatchConditionRequest) => apiClient.postEmpty(`${basePath}/${watchId}/conditions`, body),
-  updateWatchCondition: (watchId: number, conditionId: number, body: UpdateWatchConditionRequest) => apiClient.put(`${basePath}/${watchId}/conditions/${conditionId}`, body, isCondition),
-  deleteWatchCondition: (watchId: number, conditionId: number) => apiClient.deleteEmpty(`${basePath}/${watchId}/conditions/${conditionId}`),
   listWatchSnapshots: (watchId: number) => apiClient.get(`${basePath}/${watchId}/snapshots`, arrayOf(isSnapshot)),
   highlightedScreenshotUrlOf: (watchId: number, snapshotId: number) => `${basePath}/${watchId}/snapshots/${snapshotId}/screenshot`
 };

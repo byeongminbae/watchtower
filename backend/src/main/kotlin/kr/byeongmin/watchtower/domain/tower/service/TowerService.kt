@@ -8,10 +8,8 @@ import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
 import kr.byeongmin.watchtower.domain.tower.client.CrawlQueueClient
 import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.dto.*
-import kr.byeongmin.watchtower.domain.tower.entity.KeywordCondition
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
-import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.external.dns.DnsResolver
 import kr.byeongmin.watchtower.external.google.GoogleFaviconClient
@@ -54,6 +52,7 @@ class TowerService(
 
         val detectionConditions = towerCreateRequestDto.conditions.map { it.to(newTower) }
         newTower.throwIfNothingToDetect()
+        newTower.throwIfTextChangeWithKeywords()
         checkIsTowerQuotaExceeded(memberId, member)
         newTower.throwIfConditionQuotaExceeded()
 
@@ -109,7 +108,13 @@ class TowerService(
         existTower.detectImageChange = towerUpdateRequestDto.detectImageChange
         existTower.ignoreDateTime = towerUpdateRequestDto.ignoreDateTime
         existTower.changeDetectionAreaSelector(towerUpdateRequestDto.detectionAreaSelector?.let { CssSelector(it) })
+
+        existTower.deleteConditions()
+        val newConditions = towerUpdateRequestDto.conditions.map { it.to(existTower) }
         existTower.throwIfNothingToDetect()
+        existTower.throwIfTextChangeWithKeywords()
+        existTower.throwIfConditionQuotaExceeded()
+        detectionConditionAccessor.saveAll(newConditions)
 
         return toTowerResponse(existTower)
     }
@@ -166,57 +171,6 @@ class TowerService(
         )
 
         return existCondition.map { DetectionConditionResponseDto.from(it) }
-    }
-
-    @Transactional
-    fun createDetectionCondition(
-        memberId: Long,
-        towerId: Long,
-        detectionConditionCreateRequestDto: DetectionConditionCreateRequestDto
-    ) {
-        val existTower = towerAccessor.getOwnedTowerForUpdate(towerId = towerId, memberId = memberId)
-
-        val condition = detectionConditionCreateRequestDto.to(existTower)
-        existTower.throwIfConditionQuotaExceeded()
-        detectionConditionAccessor.save(condition)
-    }
-
-    @Transactional
-    fun updateDetectionCondition(
-        memberId: Long,
-        towerId: Long,
-        conditionId: Long,
-        detectionConditionUpdateRequestDto: DetectionConditionUpdateRequestDto
-    ): DetectionConditionResponseDto {
-        val condition = detectionConditionAccessor.getOwnedDetectionCondition(
-            conditionId = conditionId,
-            towerId = towerId,
-            memberId = memberId
-        )
-
-        // TODO: 개선안 생각해보자
-        when (condition) {
-            is KeywordCondition if detectionConditionUpdateRequestDto is KeywordConditionUpdateRequestDto -> {
-                condition.changeKeyword(Keyword(detectionConditionUpdateRequestDto.keyword))
-                condition.satisfiedWhen = detectionConditionUpdateRequestDto.satisfiedWhen
-            }
-
-            else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "등록된 감지 조건과 종류가 달라요.")
-        }
-
-        return DetectionConditionResponseDto.from(condition)
-    }
-
-    @Transactional
-    fun deleteDetectionCondition(memberId: Long, towerId: Long, conditionId: Long) {
-        val condition = detectionConditionAccessor.getOwnedDetectionCondition(
-            conditionId = conditionId,
-            towerId = towerId,
-            memberId = memberId
-        )
-
-        condition.delete()
-        towerAccessor.getOwnedTower(towerId = towerId, memberId = memberId).throwIfNothingToDetect()
     }
 
     @Transactional(readOnly = true)

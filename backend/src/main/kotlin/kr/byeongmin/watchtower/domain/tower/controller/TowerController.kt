@@ -102,50 +102,6 @@ class TowerController(
         return towerService.getDetectionConditions(memberId = memberId, towerId = towerId)
     }
 
-    @Operation(summary = "기존 타워 조건 추가")
-    @PostMapping("/{towerId}/conditions")
-    fun createDetectionCondition(
-        @MemberId memberId: Long,
-        @PathVariable towerId: Long,
-        @Valid @RequestBody detectionConditionCreateRequestDto: DetectionConditionCreateRequestDto
-    ) {
-        towerService.createDetectionCondition(
-            memberId = memberId,
-            towerId = towerId,
-            detectionConditionCreateRequestDto = detectionConditionCreateRequestDto
-        )
-    }
-
-    @Operation(summary = "기존 타워 조건 수정")
-    @PutMapping("/{towerId}/conditions/{conditionId}")
-    fun updateDetectionCondition(
-        @MemberId memberId: Long,
-        @PathVariable towerId: Long,
-        @PathVariable conditionId: Long,
-        @Valid @RequestBody detectionConditionUpdateRequestDto: DetectionConditionUpdateRequestDto
-    ): DetectionConditionResponseDto {
-        return towerService.updateDetectionCondition(
-            memberId = memberId,
-            towerId = towerId,
-            conditionId = conditionId,
-            detectionConditionUpdateRequestDto = detectionConditionUpdateRequestDto
-        )
-    }
-
-    @Operation(summary = "기존 타워 조건 삭제")
-    @DeleteMapping("/{towerId}/conditions/{conditionId}")
-    fun deleteDetectionCondition(
-        @MemberId memberId: Long,
-        @PathVariable towerId: Long,
-        @PathVariable conditionId: Long
-    ) {
-        towerService.deleteDetectionCondition(
-            memberId = memberId,
-            towerId = towerId,
-            conditionId = conditionId
-        )
-    }
-
     @Operation(summary = "변경이 감지된 스냅샷 조회")
     @GetMapping("/{towerId}/snapshots")
     fun getTowerChangedSnapshots(

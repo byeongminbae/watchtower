@@ -10,15 +10,16 @@ test("소멸 조건으로 타워를 등록하고 수정과 삭제를 완료할 �
   await dialog.getByLabel("감시할 URL").fill("https://example.com/new");
   await dialog.getByRole("switch", { name: "이미지 변화" }).click();
   await dialog.getByRole("textbox", { name: "감시할 영역 (선택)" }).fill(".job-list");
-  await dialog.getByRole("switch", { name: "키워드 감지 조건도 함께 추가" }).click();
-  await dialog.getByRole("textbox", { name: /키워드/ }).fill("모집 마감");
-  await dialog.getByRole("switch", { name: "등장할 때 알림" }).click();
+  await dialog.getByRole("radio", { name: /키워드만/ }).click();
+  await expect(dialog.getByRole("radio", { name: /모든 변화/ })).not.toBeChecked();
+  await dialog.getByRole("button", { name: "사라질 때", exact: true }).click();
+  await dialog.getByRole("textbox", { name: "키워드" }).fill("모집 마감");
   await dialog.getByLabel("확인 주기 (분)").fill("10");
   // when
   await dialog.getByRole("button", { name: "등록", exact: true }).click();
   // then
   await expect(page.getByRole("heading", { name: "새 타워", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "키워드 1개 감지 조건 관리" })).toBeVisible();
+  await expect(page.getByText("키워드 1개", { exact: true })).toBeVisible();
   await expect(page.getByText("이미지 변화 감지", { exact: true })).toBeVisible();
   await expect(page.getByText("영역: .job-list", { exact: true })).toBeVisible();
   await expect(page.getByText("페이지를 확인하고 있어요", { exact: true })).toBeVisible();
@@ -26,34 +27,83 @@ test("소멸 조건으로 타워를 등록하고 수정과 삭제를 완료할 �
   expect(records).toContainEqual(expect.objectContaining({
     method: "POST", path: "/api/v1/towers", csrf: "csrf-fixture", body: {
       name: "새 타워", url: "https://example.com/new", fetchInterval: "PT10M", includeInStat: true,
-      detectTextChange: true, detectImageChange: true, ignoreDateTime: false, detectionAreaSelector: ".job-list",
+      detectTextChange: false, detectImageChange: true, ignoreDateTime: false, detectionAreaSelector: ".job-list",
       conditions: [{ type: "KEYWORD", keyword: "모집 마감", satisfiedWhen: "DISAPPEAR" }]
     }
   }));
   // when
   await page.getByRole("button", { name: "타워 수정" }).click();
   await dialog.getByLabel("사이트 이름").fill("수정 타워");
+  await expect(dialog.getByRole("list", { name: "추가한 키워드" })).toContainText("모집 마감사라질 때");
+  await dialog.getByRole("textbox", { name: "키워드" }).fill("다시 모집");
+  await dialog.getByRole("button", { name: "키워드 추가", exact: true }).click();
   await dialog.getByRole("button", { name: "저장", exact: true }).click();
   // then
   await expect(page.getByRole("heading", { name: "수정 타워", exact: true })).toBeVisible();
+  await expect(page.getByText("키워드 2개", { exact: true })).toBeVisible();
   // when
-  await page.getByRole("button", { name: /감지 조건 관리$/ }).click();
-  const conditionsDialog = page.getByRole("dialog", { name: "감지 조건", exact: true });
-  await expect(conditionsDialog.getByText("사라질 때 알림", { exact: true })).toBeVisible();
-  await conditionsDialog.getByRole("button", { name: "조건 수정", exact: true }).click();
-  const conditionEditDialog = page.getByRole("dialog", { name: "감지 조건 수정", exact: true });
-  await conditionEditDialog.getByRole("textbox", { name: /키워드/ }).fill("다시 모집");
-  await conditionEditDialog.getByRole("switch", { name: "사라질 때 알림" }).click();
-  await conditionEditDialog.getByRole("button", { name: "저장", exact: true }).click();
-  // then
-  await expect(conditionsDialog.getByText("키워드: 다시 모집", { exact: true })).toBeVisible();
-  await expect(conditionsDialog.getByText("등장할 때 알림", { exact: true })).toBeVisible();
-  // when
-  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "타워 삭제", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "삭제", exact: true }).click();
   // then
   await expect(page.getByRole("heading", { name: "수정 타워", exact: true })).toHaveCount(0);
+});
+
+test("키워드만 감지하던 타워를 모든 텍스트 변화로 바꾸면 키워드가 삭제된다고 알리고 조건을 비울 것이다", async ({ page, login }) => {
+  // given
+  await login();
+  await page.goto("/watches/9");
+  await page.getByRole("button", { name: "타워 수정" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("radio", { name: /키워드만/ })).toBeChecked();
+  // when
+  await dialog.getByRole("radio", { name: /모든 변화/ }).click();
+  // then
+  await expect(dialog.getByText("저장하면 등록한 키워드 1개가 삭제돼요.", { exact: true })).toBeVisible();
+  // when
+  await dialog.getByRole("button", { name: "저장", exact: true }).click();
+  // then
+  await expect(page.getByText("텍스트 변화 감지", { exact: true })).toBeVisible();
+  await expect(page.getByText("키워드 1개", { exact: true })).toHaveCount(0);
+});
+
+test("키워드를 많이 추가해도 타워 수정 창의 높이는 그대로이고 키워드 영역 안에서 스크롤될 것이다", async ({ page, login }) => {
+  // given
+  await login();
+  await page.goto("/watches/9");
+  await page.getByRole("button", { name: "타워 수정" }).click();
+  const form = page.getByRole("dialog").locator("form");
+  const keywords = form.getByRole("list", { name: "추가한 키워드" });
+  await expect(keywords.getByRole("listitem")).toHaveCount(1);
+  const heightBefore = await form.evaluate(element => element.scrollHeight);
+  // when
+  for (let count = 1; count <= 12; count++) {
+    await form.getByRole("textbox", { name: "키워드" }).fill(`늘어나는 키워드 ${count}`);
+    await page.keyboard.press("Enter");
+  }
+  // then
+  await expect(keywords.getByRole("listitem")).toHaveCount(13);
+  expect(await form.evaluate(element => element.scrollHeight)).toBe(heightBefore);
+  expect(await keywords.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+});
+
+test("텍스트 변화를 끄면 저장할 수 없다고 알리고 이미지 변화를 켜면 다시 등록할 수 있을 것이다", async ({ page, login }) => {
+  // given
+  await login();
+  await page.goto("/watches");
+  await page.getByRole("button", { name: "타워 등록" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("사이트 이름").fill("이미지 타워");
+  await dialog.getByLabel("감시할 URL").fill("https://example.com/image");
+  // when
+  await dialog.getByRole("switch", { name: /텍스트 변화/ }).click();
+  // then
+  await expect(dialog.getByText("텍스트나 이미지 변화 중 하나 이상을 켜 주세요.", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "등록", exact: true })).toBeDisabled();
+  // when
+  await dialog.getByRole("switch", { name: "이미지 변화" }).click();
+  // then
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "등록", exact: true })).toBeEnabled();
 });
 
 test("크롤링에 실패한 타워를 다시 확인하면 확인 중으로 바뀌고 재시도를 요청할 것이다", async ({ page, login, request }) => {
