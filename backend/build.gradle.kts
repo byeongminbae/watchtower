@@ -54,7 +54,9 @@ dependencies {
     implementation("com.oracle.cloud.spring:spring-cloud-oci-starter-queue:2.0.4")
     implementation("com.oracle.cloud.spring:spring-cloud-oci-starter-storage:2.0.4")
     implementation("com.slack.api:slack-api-client:1.45.3")
-    implementation("com.openai:openai-java:4.114.0")
+    implementation("com.openai:openai-java:4.114.0") {
+        exclude(group = "io.swagger.core.v3", module = "swagger-annotations")
+    }
     implementation("net.dv8tion:JDA:6.7.0") {
         exclude(module = "opus-java")
         exclude(module = "tink")
