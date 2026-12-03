@@ -11,7 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Spinner } from "@/components/ui/spinner";
 import type { Watch, WatchCondition, WatchSnapshot } from "@/types/tower";
 import { watchApi } from "@/lib/api";
-import { describeCrawlFailure, watchesText } from "@/lib/tower";
+import { describeCrawlFailure, textDetectionOf } from "@/lib/tower";
 import { useApiData, type UseApiDataResult } from "@/lib/useApiData";
 import SnapshotHeatmap from "./SnapshotHeatmap";
 import WatchStats from "./WatchStats";
@@ -62,7 +62,7 @@ export function WatchDetailView({ watch, conditions, snapshots, onChanged, onDel
   const paused = watch.status === "PAUSED";
   const crawlFailed = watch.status === "ERROR";
   const crawling = watch.status === "RUNNING";
-  const textWatched = (conditions.data === null) || watchesText(watch, conditions.data.filter(condition => condition.type === "KEYWORD").length);
+  const textDetection = conditions.data === null ? "ALL" : textDetectionOf(watch, conditions.data.length);
   const Heading = headingLevel === 1 ? "h1" : "h2";
 
   async function toggleStatus() {
@@ -138,11 +138,11 @@ export function WatchDetailView({ watch, conditions, snapshots, onChanged, onDel
     <Card size="sm" className="bg-primary/[0.03]">
       <CardHeader>
         <CardDescription className="flex items-center gap-1.5"><Sparkles aria-hidden="true" className="size-3.5" />최근 AI 요약</CardDescription>
-        <CardTitle className="text-base leading-relaxed font-normal">{watch.latestAiSummary || <span className="text-muted-foreground">{textWatched ? "아직 AI 요약이 없어요." : "텍스트 변화나 키워드 조건을 켜면 바뀐 내용을 AI 가 요약해 드려요."}</span>}</CardTitle>
+        <CardTitle className="text-base leading-relaxed font-normal">{watch.latestAiSummary || <span className="text-muted-foreground">{textDetection === "NONE" ? "텍스트 변화나 키워드 조건을 켜면 바뀐 내용을 AI 가 요약해 드려요." : "아직 AI 요약이 없어요."}</span>}</CardTitle>
       </CardHeader>
     </Card>
 
-    <SnapshotHeatmap watchId={watch.id} watchesText={textWatched} snapshots={snapshots.data} error={snapshots.error} onRetry={snapshots.refetch} />
+    <SnapshotHeatmap watchId={watch.id} textDetection={textDetection} snapshots={snapshots.data} error={snapshots.error} onRetry={snapshots.refetch} />
 
     {editOpen && conditions.data !== null && <EditWatchDialog watch={watch} conditions={conditions.data} onClose={() => setEditOpen(false)} onSaved={() => { setEditOpen(false); conditions.refetch(); onChanged?.(); }} />}
     <AlertDialog open={deleteOpen} onOpenChange={open => { if (!busy) setDeleteOpen(open); }}><AlertDialogContent>

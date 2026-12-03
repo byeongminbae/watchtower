@@ -7,6 +7,7 @@ import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.entity.Base
 import org.hibernate.annotations.DynamicUpdate
@@ -105,17 +106,28 @@ class Tower private constructor(
     }
 
     fun throwIfTextChangeWithKeywords() {
-        if (detectTextChange && hasKeywordCondition()) {
+        if (detectTextChange && findKeywords().isNotEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "모든 텍스트 변화와 키워드 조건은 함께 쓸 수 없어요.")
         }
     }
 
-    fun watchesText(): Boolean {
-        return detectTextChange || hasKeywordCondition()
+    fun findTextDiffToSummarize(previous: DetectionContent, current: DetectionContent): TextDiff? {
+        if (!previous.hasDifferentText(current)) {
+            return null
+        }
+        if (detectTextChange) {
+            return TextDiff.of(previous.text, current.text)
+        }
+
+        val keywords = findKeywords()
+        if (keywords.isEmpty()) {
+            return null
+        }
+        return TextDiff.of(previous.text, current.text).findChangesContaining(keywords)
     }
 
-    private fun hasKeywordCondition(): Boolean {
-        return findActiveConditions().any { it is KeywordCondition }
+    private fun findKeywords(): List<String> {
+        return findActiveConditions().filterIsInstance<KeywordCondition>().map { it.keyword }
     }
 
     fun detectsChange(previous: DetectionContent, current: DetectionContent): Boolean {

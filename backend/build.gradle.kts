@@ -64,6 +64,7 @@ dependencies {
     constraints {
         implementation("com.squareup.okhttp3:okhttp:5.5.0")
     }
+    implementation("org.apache.commons:commons-lang3")
     implementation("org.eclipse.jgit:org.eclipse.jgit:7.8.1.202611041320-r")
     implementation("com.twelvemonkeys.common:common-image:3.15.3")
 

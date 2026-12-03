@@ -5,6 +5,7 @@ import com.openai.errors.RateLimitException
 import com.sun.net.httpserver.HttpServer
 import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.external.llm.config.OpenAiClientConfig
+import kr.byeongmin.watchtower.global.utils.forceNotNull
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.JsonNode
@@ -77,7 +78,23 @@ class LlmTextDiffSummaryClientTest {
         assertEquals("@cf/test/model", receivedBody?.get("model")?.asString())
         assertEquals(false, receivedBody?.get("chat_template_kwargs")?.get("enable_thinking")?.asBoolean())
         assertEquals("user", receivedBody?.get("messages")?.get(1)?.get("role")?.asString())
-        assertEquals(textDiff.unifiedDiff, receivedBody?.get("messages")?.get(1)?.get("content")?.asString())
+        assertEquals(textDiff.gitStyleDiff, receivedBody?.get("messages")?.get(1)?.get("content")?.asString())
+    }
+
+    @Test
+    fun `키워드로 거른 텍스트 차이는 앞에 감시 키워드를 붙여 보냄`() {
+        /** given */
+        val keywordDiff = TextDiff.of("품절\n", "재입고\n").findChangesContaining(listOf("재입고", "채용")).forceNotNull()
+        respondToChatCompletion(200, chatCompletion("요약: 상품이 재입고됐어요"))
+
+        /** when */
+        llmTextDiffSummaryClient.summarize(keywordDiff)
+
+        /** then */
+        assertEquals(
+            "${LlmTextDiffSummaryClient.KEYWORD_LABEL} 재입고, 채용\n${keywordDiff.gitStyleDiff}",
+            receivedBody?.get("messages")?.get(1)?.get("content")?.asString()
+        )
     }
 
     @Test
@@ -91,11 +108,9 @@ class LlmTextDiffSummaryClientTest {
 
         /** then */
         val sentDiff = receivedBody?.get("messages")?.get(1)?.get("content")?.asString()
-        assertEquals(
-            longTextDiff.unifiedDiff.take(LlmTextDiffSummaryClient.MAX_DIFF_LENGTH) + "\n" +
-                    LlmTextDiffSummaryClient.TRUNCATION_MARKER,
-            sentDiff
-        )
+        val abbreviationSuffix = "\n" + LlmTextDiffSummaryClient.ABBREVIATION_MARKER
+        val keptDiffLength = LlmTextDiffSummaryClient.MAX_DIFF_LENGTH - abbreviationSuffix.length
+        assertEquals(longTextDiff.gitStyleDiff.take(keptDiffLength) + abbreviationSuffix, sentDiff)
     }
 
     @Test

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeCrawlFailure, EMPTY_CONDITION, isDetectionAreaSelectorValid, isDetectionValid, textDetectionOf, toDetectionRequest, watchesText } from "./tower";
+import { describeCrawlFailure, EMPTY_CONDITION, isDetectionAreaSelectorValid, isDetectionValid, textDetectionOf, toDetectionRequest } from "./tower";
 import type { WatchConditionInput, WatchDetectionInput } from "@/types/tower";
 
 describe("감시 영역 선택자 검사", () => {
@@ -45,27 +45,16 @@ describe("크롤링 실패 안내", () => {
   });
 });
 
-describe("텍스트 감시 여부", () => {
-  const imageOnly = { detectTextChange: false, detectImageChange: true, ignoreDateTime: false, detectionAreaSelector: null };
-
-  it("이미지 변화만 감지하는 타워는 텍스트를 감시하지 않는다고 볼 것이다", () => {
-    // when
-    const result = watchesText(imageOnly, 0);
-    // then
-    expect(result).toBe(false);
-  });
-
-  it("텍스트 변화 감지를 꺼도 키워드 조건이 있으면 텍스트를 감시한다고 볼 것이다", () => {
-    // when
-    const result = watchesText(imageOnly, 1);
-    // then
-    expect(result).toBe(true);
-  });
-});
-
 describe("텍스트 감지 방식", () => {
   const keyword: WatchConditionInput = { type: "KEYWORD", keyword: "재입고", satisfiedWhen: "APPEAR" };
   const detection: WatchDetectionInput = { textDetection: "KEYWORD", detectImageChange: false, ignoreDateTime: false, detectionAreaSelector: null, conditions: [], pendingCondition: EMPTY_CONDITION };
+
+  it("이미지 변화만 감지하는 타워는 텍스트를 감지하지 않는다고 볼 것이다", () => {
+    // when
+    const result = textDetectionOf({ ...detection, detectTextChange: false, detectImageChange: true }, 0);
+    // then
+    expect(result).toBe("NONE");
+  });
 
   it("키워드 조건이 있으면 텍스트 변화 감지가 켜져 있어도 키워드만 감지한다고 볼 것이다", () => {
     // when

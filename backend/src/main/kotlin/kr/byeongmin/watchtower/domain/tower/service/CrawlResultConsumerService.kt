@@ -17,7 +17,6 @@ import kr.byeongmin.watchtower.domain.tower.entity.TowerRequestHistory
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.sender.TowerNotificationSender
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
-import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.utils.forceNotNull
@@ -107,11 +106,7 @@ class CrawlResultConsumerService(
                     previousSnapshot,
                     pageContent
                 )
-                val aiDiffSummary = if (hasDifferentText && tower.watchesText()) {
-                    summarizeTextChange(tower, previousDetectionContent, currentDetectionContent)
-                } else {
-                    null
-                }
+                val aiDiffSummary = summarizeTextChange(tower, previousDetectionContent, currentDetectionContent)
                 val changeNotification = towerNotificationSender.sendChangeDetected(
                     tower,
                     aiDiffSummary,
@@ -246,7 +241,7 @@ class CrawlResultConsumerService(
         currentDetectionContent: DetectionContent
     ): String? {
         try {
-            val textDiff = TextDiff.of(previousDetectionContent.text, currentDetectionContent.text)
+            val textDiff = tower.findTextDiffToSummarize(previousDetectionContent, currentDetectionContent) ?: return null
             return textDiffSummaryClient.summarize(textDiff)
         } catch (exception: Exception) {
             val failureMessage = "AI 변경 요약 생성 실패 towerId=${tower.id}"

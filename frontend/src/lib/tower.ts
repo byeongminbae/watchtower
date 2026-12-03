@@ -68,10 +68,6 @@ export function toDetectionRequest(detection: WatchDetectionInput): WatchDetecti
   };
 }
 
-export function watchesText(detection: WatchDetection, keywordConditionCount: number): boolean {
-  return textDetectionOf(detection, keywordConditionCount) !== "NONE";
-}
-
 export function intervalMinutes(duration: string): number {
   const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/.exec(duration);
   if (match === null) return Number.NaN;
