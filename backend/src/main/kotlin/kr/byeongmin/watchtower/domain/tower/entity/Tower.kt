@@ -4,6 +4,7 @@ import jakarta.persistence.*
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
+import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
@@ -51,6 +52,9 @@ class Tower private constructor(
 
     @Enumerated(EnumType.STRING)
     var status: TowerStatus = status
+        protected set
+
+    var jobTimeoutAt: LocalDateTime? = null
         protected set
 
     var lastFetchedAt: LocalDateTime? = null
@@ -119,7 +123,7 @@ class Tower private constructor(
     fun recordCrawlResult(crawlingEndedAt: LocalDateTime, crawlerResultCode: CrawlerResultCode, isCrawlingSucceed: Boolean) {
         this.lastFetchedAt = crawlingEndedAt
         this.lastCrawlerResultCode = crawlerResultCode
-        if (status != TowerStatus.RUNNING) {
+        if (!status.isCrawlResultApplicable()) {
             return // 크롤링 중에 정지된 타워는 정지 상태를 유지하고 수집 시각만 기록함
         }
 
@@ -130,7 +134,6 @@ class Tower private constructor(
         }
     }
 
-    // TODO: 요청이 DLQ 로 가거나 만료돼 결과가 오지 않으면 RUNNING 에서 벗어나지 못함. 요청 시각을 기록하고 오래 RUNNING 인 타워를 ERROR 로 돌리는 스케줄러 추가
     fun markCrawlRequested() {
         if (status != TowerStatus.READY) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "크롤링 대기 중인 타워만 크롤링을 요청할 수 있어요.")
@@ -143,6 +146,10 @@ class Tower private constructor(
             throw ResponseStatusException(HttpStatus.CONFLICT, "크롤링에 실패한 타워만 다시 시도할 수 있어요.")
         }
         this.status = TowerStatus.RUNNING
+    }
+
+    fun scheduleJobTimeout(jobStartedAt: LocalDateTime) {
+        this.jobTimeoutAt = jobStartedAt.plus(TowerPolicy.JOB_TIMEOUT)
     }
 
     fun changeStatusByAdmin(status: TowerStatus) {

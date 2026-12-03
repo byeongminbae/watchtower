@@ -36,11 +36,11 @@ describe("크롤링 실패 안내", () => {
     expect(result).toBe("확인할 글자가 너무 많아요. 타워 수정에서 감시할 영역을 지정해 범위를 줄여 주세요.");
   });
 
-  it("실패 이유를 모르면 알 수 없는 결과와 같은 일반 안내를 보여줄 것이다", () => {
+  it("크롤링 결과가 없으면 결과를 받지 못했다고 안내할 것이다", () => {
     // when
-    const results = [describeCrawlFailure(null), describeCrawlFailure("UNKNOWN")];
+    const result = describeCrawlFailure(null);
     // then
-    expect(results[0]).toBe(results[1]);
+    expect(result).toBe("확인 결과를 받지 못했어요. 잠시 뒤 다시 확인해 주세요.");
   });
 });
 

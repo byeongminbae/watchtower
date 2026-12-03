@@ -12,6 +12,7 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import java.util.concurrent.TimeUnit
 
 /** 더 이상 사용되지 않는 타워 관련 리소스를 정리 */
 @Service
@@ -63,5 +64,11 @@ class TowerMaintenanceService(
             lastSignInBefore = now.minus(MemberPolicy.INACTIVITY_PERIOD),
             updatedAt = now
         )
+    }
+
+    @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
+    @Transactional
+    fun markTimedOutTowersAsError(): Long {
+        return towerAccessor.markTimedOutTowersAsError(timeProvider.now())
     }
 }

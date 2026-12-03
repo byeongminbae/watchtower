@@ -47,6 +47,9 @@ class CrawlRequestProducerService(
             return
         }
 
+        val jobStartedAt = timeProvider.now()
+        towers.forEach { it.scheduleJobTimeout(jobStartedAt) }
+
         val latestSnapshots = towerSnapshotAccessor.findLatestSnapshots(towers.map { it.persistedId })
         crawlQueueClient.sendCrawlRequests(
             towers.map {
@@ -54,7 +57,7 @@ class CrawlRequestProducerService(
                     tower = it,
                     latestSnapshot = latestSnapshots[it.id],
                     triggeredBy = triggeredBy,
-                    jobStartedAt = timeProvider.now()
+                    jobStartedAt = jobStartedAt
                 )
             }
         )

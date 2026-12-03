@@ -25,4 +25,8 @@ enum class TowerStatus {
     fun isResumable(): Boolean {
         return this == PAUSED
     }
+
+    fun isCrawlResultApplicable(): Boolean {
+        return this == RUNNING || this == ERROR
+    }
 }

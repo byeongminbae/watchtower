@@ -88,6 +88,20 @@ class TowerTest {
     }
 
     @Test
+    fun `결과를 제때 받지 못해 실패한 타워에 성공 결과가 늦게 오면 다음 크롤링 대기로 바뀜`() {
+        /** given */
+        tower.changeStatusByAdmin(TowerStatus.ERROR)
+        val crawlEndedAt = LocalDateTime.of(2026, 11, 3, 1, 0)
+
+        /** when */
+        tower.recordCrawlResult(crawlingEndedAt = crawlEndedAt, crawlerResultCode = CrawlerResultCode.FETCHED, isCrawlingSucceed = true)
+
+        /** then */
+        assertEquals(TowerStatus.READY, tower.status)
+        assertEquals(crawlEndedAt, tower.lastFetchedAt)
+    }
+
+    @Test
     fun `크롤링에 실패한 타워를 재시도하면 크롤링 중으로 바뀜`() {
         /** given */
         tower.recordCrawlResult(

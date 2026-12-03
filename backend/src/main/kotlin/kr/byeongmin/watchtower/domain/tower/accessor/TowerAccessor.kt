@@ -81,4 +81,8 @@ class TowerAccessor(
     fun pauseTowersOfInactiveMembers(lastSignInBefore: LocalDateTime, updatedAt: LocalDateTime): Long {
         return towerQuerydslRepository.pauseByMemberLastSignInAtBefore(lastSignInBefore, updatedAt)
     }
+
+    fun markTimedOutTowersAsError(now: LocalDateTime): Long {
+        return towerQuerydslRepository.markErrorByJobTimeoutAtBefore(now)
+    }
 }
