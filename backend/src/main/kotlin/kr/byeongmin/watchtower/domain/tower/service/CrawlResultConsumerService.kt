@@ -65,6 +65,10 @@ class CrawlResultConsumerService(
                     return@executeWithoutResult
                 }
                 val tower = towerAccessor.findTower(crawlResult.towerId) ?: return@executeWithoutResult
+                if (crawlResult.isOutdated(tower.lastFetchedAt)) {
+                    crawlResult.pageContent?.let { deletePageContentObjects(it) }
+                    return@executeWithoutResult
+                }
                 val requestHistory = applyCrawlResult(tower, crawlResult)
                 if (!crawlResult.isCrawlingSucceed()) {
                     return@executeWithoutResult

@@ -775,6 +775,31 @@ class CrawlResultConsumerServiceTest {
     }
 
     @Test
+    fun `마지막으로 반영한 크롤링보다 오래된 결과는 반영하지 않고 크롤러가 올린 텍스트와 스크린샷과 큐 메시지를 지움`() {
+        /** given */
+        val newerCrawlingEndedAt = LocalDateTime.of(2026, 11, 3, 1, 0, 6)
+        tower.recordCrawlResult(
+            crawlingEndedAt = newerCrawlingEndedAt,
+            crawlerResultCode = CrawlerResultCode.FETCHED,
+            isCrawlingSucceed = true
+        )
+        whenever(crawlQueueClient.fetchCrawlResults()).thenReturn(listOf(fetchedResultMessage("receipt")))
+        whenever(towerAccessor.findTower(7L)).thenReturn(tower)
+
+        /** when */
+        crawlResultConsumerService.applyCrawlResults()
+
+        /** then */
+        assertEquals(newerCrawlingEndedAt, tower.lastFetchedAt)
+        verify(towerRequestHistoryAccessor, never()).save(any())
+        verify(towerSnapshotAccessor, never()).save(any())
+        verifyNoInteractions(towerNotificationSender)
+        verify(snapshotStorageClient).deleteObject(textObjectName)
+        verify(snapshotStorageClient).deleteObject(screenshotObjectName)
+        verify(crawlQueueClient).deleteCrawlResults(listOf("receipt"))
+    }
+
+    @Test
     fun `삭제됐거나 없는 타워의 결과는 반영하지 않고 큐에서 지움`() {
         /** given */
         whenever(crawlQueueClient.fetchCrawlResults()).thenReturn(listOf(fetchedResultMessage("receipt", 200)))

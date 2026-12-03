@@ -15,6 +15,24 @@ import kotlin.test.assertTrue
 class CrawlResultMessageDtoTest {
     private val objectMapper = jacksonObjectMapper()
 
+    private fun fetchedResult(
+        crawlingEndedAt: LocalDateTime = LocalDateTime.of(2026, 11, 3, 1, 0, 5),
+        pageHttpStatusCode: Int = 200
+    ): CrawlResultMessageDto {
+        return CrawlResultMessageDto(
+            towerId = 7L,
+            requestedUrl = "https://example.com",
+            finalUrl = "https://example.com",
+            jobStartedAt = LocalDateTime.of(2026, 11, 3, 1, 0),
+            crawlingStartedAt = LocalDateTime.of(2026, 11, 3, 1, 0, 1),
+            crawlingEndedAt = crawlingEndedAt,
+            triggeredByMemberId = null,
+            crawlerResultCode = CrawlerResultCode.FETCHED,
+            pageHttpStatusCode = pageHttpStatusCode,
+            pageContent = null
+        )
+    }
+
     @Test
     fun `크롤러가 보낸 페이지 수집 결과를 UTC 시각과 요청한 회원과 받아온 내용과 함께 읽고 모르는 필드는 무시함`() {
         /** given */
@@ -88,21 +106,35 @@ class CrawlResultMessageDtoTest {
     @CsvSource("404", "503")
     fun `페이지를 받아왔더라도 2xx 가 아닌 응답이면 크롤링 실패로 판정함`(pageHttpStatusCode: Int) {
         /** given */
-        val crawlResultMessageDto = CrawlResultMessageDto(
-            towerId = 7L,
-            requestedUrl = "https://example.com",
-            finalUrl = "https://example.com",
-            jobStartedAt = LocalDateTime.of(2026, 11, 3, 1, 0),
-            crawlingStartedAt = LocalDateTime.of(2026, 11, 3, 1, 0, 1),
-            crawlingEndedAt = LocalDateTime.of(2026, 11, 3, 1, 0, 5),
-            triggeredByMemberId = null,
-            crawlerResultCode = CrawlerResultCode.FETCHED,
-            pageHttpStatusCode = pageHttpStatusCode,
-            pageContent = null
-        )
+        val crawlResultMessageDto = fetchedResult(pageHttpStatusCode = pageHttpStatusCode)
 
         /** when */
         val result = crawlResultMessageDto.isCrawlingSucceed()
+
+        /** then */
+        assertFalse(result)
+    }
+
+    @ParameterizedTest
+    @CsvSource("2026-11-03T01:00:04, true", "2026-11-03T01:00:05, false", "2026-11-03T01:00:06, false")
+    fun `타워의 마지막 수집보다 먼저 끝난 크롤링 결과만 오래된 결과로 판정함`(crawlingEndedAt: LocalDateTime, expected: Boolean) {
+        /** given */
+        val crawlResultMessageDto = fetchedResult(crawlingEndedAt = crawlingEndedAt)
+
+        /** when */
+        val result = crawlResultMessageDto.isOutdated(lastFetchedAt = LocalDateTime.of(2026, 11, 3, 1, 0, 5))
+
+        /** then */
+        assertEquals(expected, result)
+    }
+
+    @Test
+    fun `한 번도 수집하지 않은 타워의 결과는 오래된 결과로 판정하지 않음`() {
+        /** given */
+        val crawlResultMessageDto = fetchedResult()
+
+        /** when */
+        val result = crawlResultMessageDto.isOutdated(lastFetchedAt = null)
 
         /** then */
         assertFalse(result)

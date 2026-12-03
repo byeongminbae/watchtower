@@ -3,6 +3,7 @@ package kr.byeongmin.watchtower.domain.tower.dto
 import com.fasterxml.jackson.annotation.JsonFormat
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.global.utils.isNotNull
 import org.springframework.http.HttpStatus
 import java.time.LocalDateTime
 
@@ -34,6 +35,10 @@ data class CrawlResultMessageDto(
 
     fun hasUnknownResultCode(): Boolean {
         return crawlerResultCode == CrawlerResultCode.UNKNOWN
+    }
+
+    fun isOutdated(lastFetchedAt: LocalDateTime?): Boolean {
+        return lastFetchedAt.isNotNull() && (crawlingEndedAt < lastFetchedAt)
     }
 
     /**
