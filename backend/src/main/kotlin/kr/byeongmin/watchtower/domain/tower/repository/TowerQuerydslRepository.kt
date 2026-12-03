@@ -87,6 +87,20 @@ class TowerQuerydslRepository(
             .execute()
     }
 
+    fun markErrorByJobTimeoutAtBefore(now: LocalDateTime): Long {
+        return queryFactory
+            .update(tower)
+            .set(tower.status, TowerStatus.ERROR)
+            .setNull(tower.lastCrawlerResultCode)
+            .set(tower.updatedAt, now)
+            .where(
+                tower.status.eq(TowerStatus.RUNNING),
+                tower.deletedAt.isNull,
+                tower.jobTimeoutAt.before(now)
+            )
+            .execute()
+    }
+
     /**
      * 회원이 소유한 삭제되지 않은 [Tower]를 일괄 논리 삭제
      * @param [deletedAt] 삭제 시각과 수정 시각에 함께 적용할 값

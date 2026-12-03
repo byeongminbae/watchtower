@@ -171,4 +171,16 @@ class TowerMaintenanceServiceTest {
         assertEquals(0L, pausedCount)
         verify(towerAccessor).pauseTowersOfInactiveMembers(inactivityCutoff, now)
     }
+
+    @Test
+    fun `크롤링 결과를 기다릴 기한이 지난 타워를 실패로 바꿈`() {
+        /** given */
+        whenever(towerAccessor.markTimedOutTowersAsError(now)).thenReturn(2L)
+
+        /** when */
+        val markedCount = towerMaintenanceService.markTimedOutTowersAsError()
+
+        /** then */
+        assertEquals(2L, markedCount)
+    }
 }

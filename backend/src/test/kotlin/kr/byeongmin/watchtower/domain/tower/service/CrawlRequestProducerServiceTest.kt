@@ -9,6 +9,7 @@ import kr.byeongmin.watchtower.domain.tower.dto.TowerCreateRequestDto
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
+import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import org.junit.jupiter.api.Test
@@ -132,6 +133,18 @@ class CrawlRequestProducerServiceTest {
 
         /** then */
         verify(crawlQueueClient).sendCrawlRequests(listOf(CrawlRequestMessageDto.from(tower, null, member, now)))
+    }
+
+    @Test
+    fun `크롤링을 요청하면 타워에 결과를 기다릴 기한이 기록됨`() {
+        /** given */
+        val tower = readyTower(7L)
+
+        /** when */
+        crawlRequestProducerService.requestCrawls(listOf(tower), null)
+
+        /** then */
+        assertEquals(now.plus(TowerPolicy.JOB_TIMEOUT), tower.jobTimeoutAt)
     }
 
     @Test
