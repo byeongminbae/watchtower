@@ -18,7 +18,6 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
-import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 
 @Service
@@ -31,7 +30,7 @@ class NotificationService(
     private val transactionTemplate: TransactionTemplate,
     private val eventPublisher: ApplicationEventPublisher,
     private val adminNotifier: AdminNotifier,
-    private val timeProvider: TimeProvider
+    private val timeProvider: TimeProvider,
 ) {
     fun enqueueNotification(recipient: Member, content: String, screenshotObjectName: String?): Notification {
         val notification = notificationAccessor.save(Notification.of(recipient, content, screenshotObjectName))
@@ -59,34 +58,30 @@ class NotificationService(
         val notificationDelivery = notificationDeliveryAccessor.findFirstSendableDeliveryForUpdate(now) ?: return false
         val notification = notificationDelivery.notification
 
-        try {
+        val isSent = try {
             val screenshot = notification.screenshotObjectName?.let {
                 snapshotStorageClient.forceNotNull().getScreenshotBytes(it)
             }
             notificationDelivery.socialAccount.sendNotification(socialAccountNotifier, notification.content, screenshot)
+            true
+        } catch (_: RecipientUnreachableException) {
+            notificationDelivery.markAbandoned(now)
+            false
         } catch (exception: Exception) {
-            recordSendFailure(notificationDelivery, exception, now)
-            return true
+            notificationDelivery.scheduleRetry(now)
+            if (notificationDelivery.isAbandoned()) {
+                adminNotifier.sendErrorAlert(
+                    "알림 재시도 한도 초과 notificationDeliveryId=${notificationDelivery.id}",
+                    exception,
+                )
+            }
+            false
         }
-        notificationDelivery.markSucceeded(now)
-        eventPublisher.publishEvent(NotificationDeliverySucceededEvent(notification.persistedId, now))
+        if (isSent) {
+            notificationDelivery.markSucceeded(now)
+            eventPublisher.publishEvent(NotificationDeliverySucceededEvent(notification.persistedId, now))
+        }
         return true
-    }
-
-    private fun recordSendFailure(
-        notificationDelivery: NotificationDelivery,
-        exception: Exception,
-        failedAt: LocalDateTime
-    ) {
-        if (exception is RecipientUnreachableException) {
-            notificationDelivery.markAbandoned(failedAt)
-            return
-        }
-
-        notificationDelivery.scheduleRetry(failedAt)
-        if (notificationDelivery.isAbandoned()) {
-            adminNotifier.sendErrorAlert("알림 재시도 한도 초과 notificationDeliveryId=${notificationDelivery.id}", exception)
-        }
     }
 
     companion object {

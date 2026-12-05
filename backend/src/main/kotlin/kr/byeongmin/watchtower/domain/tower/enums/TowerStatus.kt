@@ -8,7 +8,12 @@ package kr.byeongmin.watchtower.domain.tower.enums
  * @property [SUSPENDED] 관리자가 정지한 상태(주로 불법적인 내용). 논리 삭제는 가능하지만 관리자만 풀 수 있음
  */
 enum class TowerStatus {
-    READY, ERROR, RUNNING, PAUSED, SUSPENDED;
+    READY,
+    ERROR,
+    RUNNING,
+    PAUSED,
+    SUSPENDED,
+    ;
 
     fun isMemberChangeable(): Boolean {
         return this != SUSPENDED

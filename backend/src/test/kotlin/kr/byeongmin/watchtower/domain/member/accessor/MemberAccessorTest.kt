@@ -22,49 +22,49 @@ class MemberAccessorTest {
 
     @Test
     fun `회원을 찾을 수 없으면 회원 조회에 실패함`() {
-        /** when */
+        // when
         val exception = assertFailsWith<ResponseStatusException> {
             memberAccessor.getMember(21L)
         }
 
-        /** then */
+        // then
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verify(memberRepository).findByIdAndDeletedAtIsNull(21L)
     }
 
     @Test
     fun `회원을 찾을 수 없으면 락 획득에 실패함`() {
-        /** when */
+        // when
         val exception = assertFailsWith<ResponseStatusException> {
             memberAccessor.getMemberForUpdate(21L)
         }
 
-        /** then */
+        // then
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verify(memberRepository).findMemberForUpdateByIdAndDeletedAtIsNull(21L)
     }
 
     @Test
     fun `검색어를 닉네임 검색에 전달함`() {
-        /** given */
+        // given
         val member = mock<Member>()
         val request = OffsetPaginationRequestDto(
             query = "회원",
             page = 1,
             size = 10,
-            sortDirection = Sort.Direction.ASC
+            sortDirection = Sort.Direction.ASC,
         )
         val pageable = PageRequest.of(1, 10, Sort.by(Sort.Direction.ASC, "createdAt"))
         val page = PageImpl(listOf(member), pageable, 11L)
         whenever(
-            memberRepository.findAllByNicknameStartingWith("회원", pageable)
+            memberRepository.findAllByNicknameStartingWith("회원", pageable),
         )
             .thenReturn(page)
 
-        /** when */
+        // when
         val result = memberAccessor.findMembers(request, BaseSortField.CREATED_AT)
 
-        /** then */
+        // then
         assertEquals(page, result)
     }
 }

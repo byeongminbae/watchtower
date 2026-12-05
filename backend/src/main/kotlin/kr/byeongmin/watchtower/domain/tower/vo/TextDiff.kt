@@ -7,10 +7,7 @@ import org.eclipse.jgit.diff.RawText
 import org.eclipse.jgit.diff.RawTextComparator
 import java.io.ByteArrayOutputStream
 
-class TextDiff private constructor(
-    val gitStyleDiff: String,
-    val towerKeywords: List<String> = emptyList()
-) {
+class TextDiff private constructor(val gitStyleDiff: String, val towerKeywords: List<String> = emptyList()) {
     fun findChangesContaining(keywords: List<String>): TextDiff? {
         val hunksWithKeyword = gitStyleDiff.split(HUNK_HEADER)
             .filter { hunk -> hasKeywordInChangedLines(hunk, keywords) }

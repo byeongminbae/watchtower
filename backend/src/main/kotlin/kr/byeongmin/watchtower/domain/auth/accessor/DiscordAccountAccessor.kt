@@ -7,12 +7,10 @@ import org.springframework.stereotype.Component
 import org.springframework.web.server.ResponseStatusException
 
 @Component
-class DiscordAccountAccessor(
-    private val discordAccountRepository: DiscordAccountRepository
-) {
+class DiscordAccountAccessor(private val discordAccountRepository: DiscordAccountRepository) {
     fun findDiscordAccount(providerId: String): DiscordAccount? {
         return discordAccountRepository.findFirstByProviderIdAndDeletedAtIsNullAndMemberDeletedAtIsNull(
-            providerId
+            providerId,
         )
     }
 

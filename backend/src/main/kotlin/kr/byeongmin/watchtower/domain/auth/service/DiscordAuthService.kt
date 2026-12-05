@@ -30,7 +30,7 @@ class DiscordAuthService(
     private val memberAccessor: MemberAccessor,
     private val discordAccountAccessor: DiscordAccountAccessor,
     private val planAccessor: PlanAccessor,
-    private val timeProvider: TimeProvider
+    private val timeProvider: TimeProvider,
 ) : OAuth2UserService<OAuth2UserRequest, OAuth2User> {
     @Transactional
     override fun loadUser(userRequest: OAuth2UserRequest): OAuth2User {
@@ -39,9 +39,15 @@ class DiscordAuthService(
             val discordUser = discordClient.fetchUser(accessToken)
             val signedInMember = SecurityContextHolder.getContext().authentication?.principal as? MemberPrinciple
             if (signedInMember.isNotNull()) {
-                return linkDiscord(signedInMember, discordUser, accessToken)
+                throwIfMemberHasDiscordAccount(signedInMember.memberId)
+                throwIfLinkedToOtherMember(discordUser.id)
+                saveDiscordAccount(memberAccessor.getMember(signedInMember.memberId), discordUser.id, accessToken)
+                return signedInMember
             }
-            return signInWithDiscord(discordUser, accessToken)
+
+            val member = discordAccountAccessor.findDiscordAccount(discordUser.id)?.member
+                ?: signUpWithDiscord(discordUser).also { saveDiscordAccount(it, discordUser.id, accessToken) }
+            return signIn(member)
         } catch (exception: AuthenticationException) {
             throw exception
         } catch (exception: Exception) {
@@ -49,27 +55,11 @@ class DiscordAuthService(
         }
     }
 
-    private fun signInWithDiscord(discordUser: DiscordUserResponseDto, accessToken: String): MemberPrinciple {
-        val discordAccount = discordAccountAccessor.findDiscordAccount(discordUser.id)
-        val member = discordAccount?.member ?: discordSignUp(discordUser, accessToken)
-
+    private fun signIn(member: Member): MemberPrinciple {
         member.ensureSignInAllowed()
 
         member.lastSignInAt = timeProvider.now()
         return MemberPrinciple(member.persistedId, member.role.name)
-    }
-
-    private fun linkDiscord(
-        memberPrinciple: MemberPrinciple,
-        discordUser: DiscordUserResponseDto,
-        accessToken: String
-    ): MemberPrinciple {
-        throwIfMemberHasDiscordAccount(memberPrinciple.memberId)
-        throwIfLinkedToOtherMember(discordUser.id)
-
-        val member = memberAccessor.getMember(memberPrinciple.memberId)
-        saveDiscordAccount(member, discordUser.id, accessToken)
-        return memberPrinciple
     }
 
     private fun throwIfMemberHasDiscordAccount(memberId: Long) {
@@ -84,21 +74,18 @@ class DiscordAuthService(
         }
     }
 
-    private fun discordSignUp(discordUser: DiscordUserResponseDto, accessToken: String): Member {
+    private fun signUpWithDiscord(discordUser: DiscordUserResponseDto): Member {
         val freePlan = planAccessor.findPlan(PlanType.FREE)
             ?: throw IllegalStateException("DB 에 무료 플랜이 존재하지 않음")
 
-        val member = memberAccessor.save(
+        return memberAccessor.save(
             Member.of(
                 nickname = discordUser.getDisplayName(),
                 profileImageUrl = discordUser.getAvatarUrl(),
                 lastSignInAt = timeProvider.now(),
-                plan = freePlan
-            )
+                plan = freePlan,
+            ),
         )
-        saveDiscordAccount(member, discordUser.id, accessToken)
-
-        return member
     }
 
     private fun saveDiscordAccount(member: Member, discordUserId: String, accessToken: String) {

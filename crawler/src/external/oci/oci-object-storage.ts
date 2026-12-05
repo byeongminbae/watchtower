@@ -5,7 +5,7 @@ export class OciObjectStorage implements PageContentStorage {
   constructor(
     private readonly objectStorageClient: ObjectStorageClient,
     private readonly namespaceName: string,
-    private readonly bucketName: string
+    private readonly bucketName: string,
   ) {}
 
   async saveText(objectName: string, text: string): Promise<void> {
@@ -22,7 +22,7 @@ export class OciObjectStorage implements PageContentStorage {
       bucketName: this.bucketName,
       objectName,
       putObjectBody: body,
-      contentType
+      contentType,
     });
   }
 }

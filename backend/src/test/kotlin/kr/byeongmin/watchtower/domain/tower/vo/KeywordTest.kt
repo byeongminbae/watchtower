@@ -11,12 +11,12 @@ class KeywordTest {
     @ParameterizedTest
     @ValueSource(strings = ["", " "])
     fun `공백뿐인 키워드는 만들 수 없음`(value: String) {
-        /** when */
+        // when
         val error = assertFailsWith<ResponseStatusException> {
             Keyword(value)
         }
 
-        /** then */
+        // then
         assertEquals(HttpStatus.BAD_REQUEST, error.statusCode)
     }
 }

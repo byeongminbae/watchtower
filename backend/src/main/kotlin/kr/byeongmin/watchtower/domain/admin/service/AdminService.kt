@@ -11,9 +11,9 @@ import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
 import kr.byeongmin.watchtower.domain.tower.dto.TowerResponseDto
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.entity.persistedId
+import kr.byeongmin.watchtower.global.pagination.BaseSortField
 import kr.byeongmin.watchtower.global.pagination.OffsetPaginationRequestDto
 import kr.byeongmin.watchtower.global.pagination.OffsetPaginationResponseDto
-import kr.byeongmin.watchtower.global.pagination.BaseSortField
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -23,13 +23,10 @@ class AdminService(
     private val towerSnapshotAccessor: TowerSnapshotAccessor,
     private val memberAccessor: MemberAccessor,
     private val memberSessionAccessor: MemberSessionAccessor,
-    private val timeProvider: TimeProvider
+    private val timeProvider: TimeProvider,
 ) {
     @Transactional
-    fun updateTowerStatus(
-        towerId: Long,
-        towerStatusUpdateRequestDto: TowerStatusUpdateRequestDto
-    ): TowerResponseDto {
+    fun updateTowerStatus(towerId: Long, towerStatusUpdateRequestDto: TowerStatusUpdateRequestDto): TowerResponseDto {
         val tower = towerAccessor.getTower(towerId)
 
         tower.changeStatusByAdmin(towerStatusUpdateRequestDto.status)
@@ -41,15 +38,15 @@ class AdminService(
     @Transactional(readOnly = true)
     fun getTowers(
         offsetPaginationRequestDto: OffsetPaginationRequestDto,
-        sortField: BaseSortField
+        sortField: BaseSortField,
     ): OffsetPaginationResponseDto<TowerResponseDto> {
         val towerPages = towerAccessor.findTowers(
             offsetPaginationRequestDto = offsetPaginationRequestDto,
-            sortField = sortField
+            sortField = sortField,
         )
 
         val latestChangeAiSummaryByTowerId = towerSnapshotAccessor.findLatestChangeAiSummaries(
-            towerPages.content.map { it.persistedId }
+            towerPages.content.map { it.persistedId },
         ).associateBy { it.towerId }
 
         return OffsetPaginationResponseDto.from(towerPages) { tower ->
@@ -61,11 +58,11 @@ class AdminService(
     @Transactional(readOnly = true)
     fun getMembers(
         offsetPaginationRequestDto: OffsetPaginationRequestDto,
-        sortField: BaseSortField
+        sortField: BaseSortField,
     ): OffsetPaginationResponseDto<MemberResponseDto> {
         val members = memberAccessor.findMembers(
             offsetPaginationRequestDto = offsetPaginationRequestDto,
-            sortField = sortField
+            sortField = sortField,
         )
 
         return OffsetPaginationResponseDto.from(members) {
@@ -74,10 +71,7 @@ class AdminService(
     }
 
     @Transactional
-    fun updateMemberRole(
-        memberId: Long,
-        memberRoleUpdateRequestDto: MemberRoleUpdateRequestDto
-    ): MemberResponseDto {
+    fun updateMemberRole(memberId: Long, memberRoleUpdateRequestDto: MemberRoleUpdateRequestDto): MemberResponseDto {
         val member = memberAccessor.getMember(memberId)
 
         member.role = memberRoleUpdateRequestDto.role
@@ -89,7 +83,7 @@ class AdminService(
     @Transactional
     fun updateMemberStatus(
         memberId: Long,
-        memberStatusUpdateRequestDto: MemberStatusUpdateRequestDto
+        memberStatusUpdateRequestDto: MemberStatusUpdateRequestDto,
     ): MemberResponseDto {
         val member = memberAccessor.getMember(memberId)
 
@@ -102,5 +96,4 @@ class AdminService(
 
         return MemberResponseDto.from(member)
     }
-
 }

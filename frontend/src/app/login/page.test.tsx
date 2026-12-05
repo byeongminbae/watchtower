@@ -1,20 +1,20 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { consumeOAuthTransaction } from "@/lib/oauthTransaction";
+import { consumeOAuthTransaction } from "@/lib/oauth-transaction";
 import LoginPage from "./page";
 
 const mocks = vi.hoisted(() => ({
   isInitializing: false,
   isLoggedIn: false,
   locationReplace: vi.fn(),
-  search: "next=%2Fwatches%3Ftab%3Dmine",
+  search: "next=%2Ftowers%3Ftab%3Dmine",
 }));
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(mocks.search),
 }));
 
-vi.mock("@/lib/AuthContext", () => ({
+vi.mock("@/lib/auth-context", () => ({
   useAuth: () => ({
     isInitializing: mocks.isInitializing,
     isLoggedIn: mocks.isLoggedIn,
@@ -26,7 +26,7 @@ describe("LoginPage Discord login initiation", () => {
     mocks.isInitializing = false;
     mocks.isLoggedIn = false;
     mocks.locationReplace.mockReset();
-    mocks.search = "next=%2Fwatches%3Ftab%3Dmine";
+    mocks.search = "next=%2Ftowers%3Ftab%3Dmine";
     sessionStorage.clear();
   });
 
@@ -39,7 +39,9 @@ describe("LoginPage Discord login initiation", () => {
     render(<LoginPage />);
 
     // Then
-    await waitFor(() => expect(mocks.locationReplace).toHaveBeenCalledWith("/"));
+    await waitFor(() => {
+      expect(mocks.locationReplace).toHaveBeenCalledWith("/");
+    });
     expect(screen.queryByRole("button", { name: "Discord로 시작하기" })).not.toBeInTheDocument();
   });
 
@@ -54,7 +56,9 @@ describe("LoginPage Discord login initiation", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Discord로 시작하기" }));
 
     // Then
-    await waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledOnce();
+    });
     expect(consumeOAuthTransaction()).toBe("/");
   });
 
@@ -76,9 +80,8 @@ describe("LoginPage Discord login initiation", () => {
     fireEvent.click(button);
 
     // Then
-    expect(navigate).toHaveBeenCalledOnce();
-    expect(navigate).toHaveBeenCalledWith("/bff/oauth2/authorization/discord");
-    expect(consumeOAuthTransaction()).toBe("/watches?tab=mine");
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/bff/oauth2/authorization/discord");
+    expect(consumeOAuthTransaction()).toBe("/towers?tab=mine");
     expect(screen.getByRole("button", { name: "Discord로 연결하고 있어요" })).toBeDisabled();
   });
 });

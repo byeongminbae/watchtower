@@ -13,7 +13,7 @@ data class OffsetPaginationResponseDto<T>(
     @field:Schema(description = "검색 조건에 일치하는 전체 항목 수", example = "135")
     val totalElements: Long,
     @field:Schema(description = "검색 조건에 일치하는 전체 페이지 수", example = "7")
-    val totalPages: Int
+    val totalPages: Int,
 ) {
     companion object {
         fun <T : Any, R> from(page: Page<T>, transform: (T) -> R): OffsetPaginationResponseDto<R> {
@@ -22,7 +22,7 @@ data class OffsetPaginationResponseDto<T>(
                 page = page.number,
                 size = page.size,
                 totalElements = page.totalElements,
-                totalPages = page.totalPages
+                totalPages = page.totalPages,
             )
         }
     }

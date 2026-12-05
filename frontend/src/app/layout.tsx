@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import Header from "@/components/layout/Header";
-import AppShell from "@/components/layout/AppShell";
+import { Header } from "@/components/layout/header";
+import { AppShell } from "@/components/layout/app-shell";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import "./globals.css";
-import { AuthProvider } from "@/lib/AuthContext";
+import "@/app/globals.css";
+import { AuthProvider } from "@/lib/auth-context";
 
 export const metadata: Metadata = {
   title: "Watchtower — 대신 지켜보는 감시탑",
@@ -41,9 +41,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <AuthProvider>
           <TooltipProvider delay={300}>
-          <a className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground" href="#main-content">본문으로 이동</a>
-          <Header />
-          <AppShell>{children}</AppShell>
+            <a
+              className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
+              href="#main-content"
+            >
+              본문으로 이동
+            </a>
+            <Header />
+            <AppShell>{children}</AppShell>
           </TooltipProvider>
         </AuthProvider>
       </body>

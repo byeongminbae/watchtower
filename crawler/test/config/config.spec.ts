@@ -1,21 +1,26 @@
-import { ConfigLoader } from '../../src/config/profile.js';
+import type { ConfigFileAuthenticationDetailsProvider } from 'oci-common';
+import { loadRuntimeConfig } from '../../src/config/profile.js';
 
-const { getSecretBundleByName } = vi.hoisted(() => ({ getSecretBundleByName: vi.fn() }));
+const { getSecretBundleByName } = vi.hoisted(() => ({
+  getSecretBundleByName: vi.fn<(request: unknown) => Promise<unknown>>(),
+}));
 
-vi.mock('oci-common', () => ({ ConfigFileAuthenticationDetailsProvider: class {} }));
+vi.mock('oci-common', () => ({
+  ConfigFileAuthenticationDetailsProvider: vi.fn<typeof ConfigFileAuthenticationDetailsProvider>(),
+}));
 vi.mock('oci-secrets', () => ({
   SecretsClient: class {
     getSecretBundleByName = getSecretBundleByName;
-  }
+  },
 }));
 
 function mockSecretContent(content: string): void {
   getSecretBundleByName.mockResolvedValue({
-    secretBundle: { secretBundleContent: { content: Buffer.from(content).toString('base64') } }
+    secretBundle: { secretBundleContent: { content: Buffer.from(content).toString('base64') } },
   });
 }
 
-describe('ConfigLoader', () => {
+describe('loadRuntimeConfig', () => {
   afterEach(() => {
     getSecretBundleByName.mockReset();
   });
@@ -25,7 +30,7 @@ describe('ConfigLoader', () => {
     const env = {};
 
     // when
-    const loading = () => ConfigLoader.load(env);
+    const loading = () => loadRuntimeConfig(env);
 
     // then
     await expect(loading).rejects.toThrow('CRAWLER_RUN_MODE');
@@ -36,7 +41,7 @@ describe('ConfigLoader', () => {
     const env = { CRAWLER_RUN_MODE: 'prod' };
 
     // when
-    const loading = () => ConfigLoader.load(env);
+    const loading = () => loadRuntimeConfig(env);
 
     // then
     await expect(loading).rejects.toThrow('CRAWLER_RUN_MODE');
@@ -48,12 +53,12 @@ describe('ConfigLoader', () => {
     mockSecretContent(slackWebhookUrl);
 
     // when
-    const config = await ConfigLoader.load({ CRAWLER_RUN_MODE: 'local' });
+    const config = await loadRuntimeConfig({ CRAWLER_RUN_MODE: 'local' });
 
     // then
     expect(config.slackWebhookUrl).toBe(slackWebhookUrl);
     expect(getSecretBundleByName).toHaveBeenCalledWith(
-      expect.objectContaining({ secretName: 'crawler-slack-webhook-url' })
+      expect.objectContaining({ secretName: 'crawler-slack-webhook-url' }),
     );
   });
 
@@ -62,7 +67,7 @@ describe('ConfigLoader', () => {
     mockSecretContent('{"slackWebhookUrl":"https://hooks.slack.com/services/test"}');
 
     // when
-    const loading = () => ConfigLoader.load({ CRAWLER_RUN_MODE: 'local' });
+    const loading = () => loadRuntimeConfig({ CRAWLER_RUN_MODE: 'local' });
 
     // then
     await expect(loading).rejects.toThrow('Invalid URL');

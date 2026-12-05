@@ -41,45 +41,49 @@ class ProblemDetailErrorControllerTest {
                 ErrorMvcAutoConfiguration::class.java,
                 HttpMessageConvertersAutoConfiguration::class.java,
                 JacksonAutoConfiguration::class.java,
-                SecurityFilterAutoConfiguration::class.java
-            )
+                SecurityFilterAutoConfiguration::class.java,
+            ),
         )
         .withUserConfiguration(TestConfig::class.java)
         .withPropertyValues("server.port=0")
 
     @Test
     fun `Security 방화벽이 거부한 요청이면 ProblemDetail 로 400 을 응답함`() {
-        /** when */
+        // when
         val response = requestToRunningServer("/api//towers", MediaType.APPLICATION_JSON_VALUE)
 
-        /** then */
+        // then
         assertProblemDetail(HttpStatus.BAD_REQUEST, response)
     }
 
     @Test
     fun `Security 앞의 필터에서 예외가 나면 ProblemDetail 로 500 을 응답함`() {
-        /** when */
+        // when
         val response = requestToRunningServer(BROKEN_FILTER_PATH, MediaType.APPLICATION_JSON_VALUE)
 
-        /** then */
+        // then
         assertProblemDetail(HttpStatus.INTERNAL_SERVER_ERROR, response)
     }
 
     @Test
     fun `HTML 을 원하는 요청이어도 ProblemDetail 로 응답함`() {
-        /** when */
+        // when
         val response = requestToRunningServer(BROKEN_FILTER_PATH, MediaType.TEXT_HTML_VALUE)
 
-        /** then */
+        // then
         assertProblemDetail(HttpStatus.INTERNAL_SERVER_ERROR, response)
     }
 
     private fun requestToRunningServer(path: String, accept: String): HttpResponse<String> {
         lateinit var response: HttpResponse<String>
         contextRunner.run { context ->
-            val server = context.getSourceApplicationContext(AnnotationConfigServletWebServerApplicationContext::class.java)
+            val server = context.getSourceApplicationContext(
+                AnnotationConfigServletWebServerApplicationContext::class.java,
+            )
             val port = server.webServer.forceNotNull().port
-            val request = HttpRequest.newBuilder(URI.create("http://localhost:$port$path")).header("Accept", accept).build()
+            val request = HttpRequest.newBuilder(
+                URI.create("http://localhost:$port$path"),
+            ).header("Accept", accept).build()
             response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
         }
         return response
@@ -90,7 +94,7 @@ class ProblemDetailErrorControllerTest {
         assertEquals(
             MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             response.headers().firstValue("Content-Type").orElse(null),
-            response.body()
+            response.body(),
         )
         assertContains(response.body(), "\"detail\":\"요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.\"")
     }

@@ -9,10 +9,7 @@ import kr.byeongmin.watchtower.domain.member.entity.Member
 @Entity
 @DiscriminatorValue("DISCORD")
 @Table(name = "discord_account")
-class DiscordAccount private constructor(
-    member: Member,
-    providerId: String
-) : SocialAccount(member, providerId) {
+class DiscordAccount private constructor(member: Member, providerId: String) : SocialAccount(member, providerId) {
     override fun sendNotification(notifier: SocialAccountNotifier, content: String, screenshot: ByteArray?) {
         notifier.send(this, content, screenshot)
     }
@@ -21,7 +18,7 @@ class DiscordAccount private constructor(
         fun of(member: Member, providerId: String): DiscordAccount {
             val discordAccount = DiscordAccount(
                 member = member,
-                providerId = providerId
+                providerId = providerId,
             )
             member.addSocialAccount(discordAccount)
 

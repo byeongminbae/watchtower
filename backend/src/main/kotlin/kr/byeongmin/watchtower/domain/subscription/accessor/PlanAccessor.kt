@@ -6,9 +6,7 @@ import kr.byeongmin.watchtower.domain.subscription.repository.PlanRepository
 import org.springframework.stereotype.Component
 
 @Component
-class PlanAccessor(
-    private val planRepository: PlanRepository
-) {
+class PlanAccessor(private val planRepository: PlanRepository) {
     fun findPlan(planType: PlanType): Plan? {
         return planRepository.findFirstByTypeAndDeletedAtIsNullOrderByIdAsc(planType)
     }

@@ -20,7 +20,7 @@ data class CrawlRequestMessageDto(
     val previousTextHash: String?,
     val previousImageHash: String?,
     val jobStartedAt: LocalDateTime,
-    val extraction: Extraction
+    val extraction: Extraction,
 ) {
     /**
      * 추출할 요소 또는 옵션
@@ -29,7 +29,7 @@ data class CrawlRequestMessageDto(
     data class Extraction(
         val detectionAreaSelector: String?,
         val collectImageHashes: Boolean,
-        val ignoreDateTime: Boolean
+        val ignoreDateTime: Boolean,
     )
 
     companion object {
@@ -42,7 +42,7 @@ data class CrawlRequestMessageDto(
             tower: Tower,
             latestSnapshot: TowerSnapshot?,
             triggeredBy: Member?,
-            jobStartedAt: LocalDateTime
+            jobStartedAt: LocalDateTime,
         ): CrawlRequestMessageDto {
             val comparableSnapshot = latestSnapshot?.takeIf { it.hasSameDetectionArea(tower.detectionAreaSelector) }
             return CrawlRequestMessageDto(
@@ -51,12 +51,12 @@ data class CrawlRequestMessageDto(
                 extraction = Extraction(
                     detectionAreaSelector = tower.detectionAreaSelector,
                     collectImageHashes = tower.detectImageChange,
-                    ignoreDateTime = tower.ignoreDateTime
+                    ignoreDateTime = tower.ignoreDateTime,
                 ),
                 triggeredByMemberId = triggeredBy?.id,
                 previousTextHash = comparableSnapshot?.selectTextHash(tower.ignoreDateTime),
                 previousImageHash = comparableSnapshot?.imageHash,
-                jobStartedAt = jobStartedAt
+                jobStartedAt = jobStartedAt,
             )
         }
     }

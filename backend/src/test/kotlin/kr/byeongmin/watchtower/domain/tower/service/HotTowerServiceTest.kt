@@ -14,50 +14,50 @@ class HotTowerServiceTest {
     private val hotTowerAccessor = mock<HotTowerAccessor>()
 
     private val hotTowerService = HotTowerService(
-        hotTowerAccessor = hotTowerAccessor
+        hotTowerAccessor = hotTowerAccessor,
     )
 
     @Test
     fun `인기 타워 목록에서 사이트 주소와 변경 감지 횟수를 확인할 수 있음`() {
-        /** given */
+        // given
         whenever(hotTowerAccessor.findHotTowers()).thenReturn(
             listOf(
                 HotTower(domain = "a.com", url = "https://a.com", detectionCount = 12),
-                HotTower(domain = "b.com", url = "http://b.com:8080", detectionCount = 7)
-            )
+                HotTower(domain = "b.com", url = "http://b.com:8080", detectionCount = 7),
+            ),
         )
 
-        /** when */
+        // when
         val result = hotTowerService.getTrendingTowers()
 
-        /** then */
+        // then
         assertEquals(
             listOf(
                 HotTowerResponseDto(domain = "a.com", url = "https://a.com", detectionCount = 12),
-                HotTowerResponseDto(domain = "b.com", url = "http://b.com:8080", detectionCount = 7)
+                HotTowerResponseDto(domain = "b.com", url = "http://b.com:8080", detectionCount = 7),
             ),
-            result
+            result,
         )
     }
 
     @Test
     fun `집계된 인기 타워가 없으면 목록은 비어 있음`() {
-        /** given */
+        // given
         whenever(hotTowerAccessor.findHotTowers()).thenReturn(emptyList())
 
-        /** when */
+        // when
         val result = hotTowerService.getTrendingTowers()
 
-        /** then */
+        // then
         assertTrue(result.isEmpty())
     }
 
     @Test
     fun `인기 타워 목록을 갱신하면 집계된 조회 데이터도 갱신함`() {
-        /** when */
+        // when
         hotTowerService.refreshHotTowers()
 
-        /** then */
+        // then
         verify(hotTowerAccessor).refreshHotTowers()
     }
 }

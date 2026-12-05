@@ -5,9 +5,7 @@ import kr.byeongmin.watchtower.domain.tower.repository.HotTowerRepository
 import org.springframework.stereotype.Component
 
 @Component
-class HotTowerAccessor(
-    private val hotTowerRepository: HotTowerRepository
-) {
+class HotTowerAccessor(private val hotTowerRepository: HotTowerRepository) {
     fun findHotTowers(): List<HotTower> {
         return hotTowerRepository.findAll()
     }

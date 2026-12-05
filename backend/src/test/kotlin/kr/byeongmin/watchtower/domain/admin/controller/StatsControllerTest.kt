@@ -19,7 +19,7 @@ class StatsControllerTest {
 
     @Test
     fun `대시보드에서 전체 타워 수와 상태별 타워 수를 확인할 수 있음`() {
-        /** given */
+        // given
         whenever(service.getTowerStats()).thenReturn(
             TowerStatsResponseDto(
                 totalCount = 15,
@@ -27,14 +27,14 @@ class StatsControllerTest {
                 errorCount = 4,
                 runningCount = 2,
                 pausedCount = 3,
-                suspendedCount = 1
-            )
+                suspendedCount = 1,
+            ),
         )
-        /** when */
+        // when
         val result = mvc
             .perform(get("/api/v1/admin/stats/towers"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.totalCount").value(15))
@@ -47,21 +47,21 @@ class StatsControllerTest {
 
     @Test
     fun `대시보드에서 전체 회원 수와 상태별 회원 수를 확인할 수 있음`() {
-        /** given */
+        // given
         whenever(service.getMemberStats()).thenReturn(
             MemberStatsResponseDto(
                 totalCount = 10,
                 activeCount = 8,
                 bannedCount = 2,
-                deletedCount = 4
-            )
+                deletedCount = 4,
+            ),
         )
 
-        /** when */
+        // when
         val result = mvc
             .perform(get("/api/v1/admin/stats/members"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.totalCount").value(10))
@@ -72,19 +72,19 @@ class StatsControllerTest {
 
     @Test
     fun `대시보드에서 최근 7일과 30일의 가입 및 로그인 수를 확인할 수 있음`() {
-        /** given */
+        // given
         whenever(service.getAuthStats()).thenReturn(
             AuthStatsResponseDto(
                 signUps = PeriodStats(last7Days = 3, last30Days = 12),
-                signIns = PeriodStats(last7Days = 7, last30Days = 14)
-            )
+                signIns = PeriodStats(last7Days = 7, last30Days = 14),
+            ),
         )
 
-        /** when */
+        // when
         val result = mvc
             .perform(get("/api/v1/admin/stats/auth"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.signUps.last7Days").value(3))

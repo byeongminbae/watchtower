@@ -14,7 +14,7 @@ data class TowerSnapshotResponseDto(
     val hasDifferentText: Boolean,
     val hasDifferentImage: Boolean,
     val aiDiffSummary: String?,
-    val notifiedAt: LocalDateTime?
+    val notifiedAt: LocalDateTime?,
 ) {
     companion object {
         fun from(towerSnapshot: TowerSnapshot): TowerSnapshotResponseDto {
@@ -25,7 +25,7 @@ data class TowerSnapshotResponseDto(
                 hasDifferentText = towerSnapshot.hasDifferentText,
                 hasDifferentImage = towerSnapshot.hasDifferentImage,
                 aiDiffSummary = towerSnapshot.aiDiffSummary,
-                notifiedAt = towerSnapshot.notifiedAt
+                notifiedAt = towerSnapshot.notifiedAt,
             )
         }
     }

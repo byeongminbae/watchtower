@@ -17,7 +17,17 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import org.mockito.kotlin.*
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.capture
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.whenever
 import org.springframework.security.authentication.InternalAuthenticationServiceException
 import org.springframework.security.authentication.LockedException
 import org.springframework.security.core.context.SecurityContextHolder
@@ -50,7 +60,7 @@ class DiscordAuthServiceTest {
         memberAccessor = memberAccessor,
         discordAccountAccessor = discordAccountAccessor,
         planAccessor = planAccessor,
-        timeProvider = timeProvider
+        timeProvider = timeProvider,
     )
 
     private val accessToken = "Discord-가-발급한-회원-액세스-토큰"
@@ -62,13 +72,18 @@ class DiscordAuthServiceTest {
             .authorizationUri("https://discord.com/oauth2/authorize")
             .tokenUri("https://discord.com/api/v10/oauth2/token")
             .build(),
-        OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, accessToken, Instant.now(), Instant.now().plusSeconds(60))
+        OAuth2AccessToken(
+            OAuth2AccessToken.TokenType.BEARER,
+            accessToken,
+            Instant.now(),
+            Instant.now().plusSeconds(60),
+        ),
     )
     private val discordUser = DiscordUserResponseDto(
         id = "80351110224678912",
         username = "nelly",
         globalName = "넬리",
-        avatar = null
+        avatar = null,
     )
     private val member = mock<Member> {
         on { id } doReturn 31L
@@ -90,13 +105,13 @@ class DiscordAuthServiceTest {
     inner class SignInWithDiscordTest {
         @Test
         fun `이미 가입한 Discord 회원은 로그인 시각을 저장하고 회원 정보를 반환함`() {
-            /** given */
+            // given
             whenever(discordAccountAccessor.findDiscordAccount(discordUser.id)).thenReturn(discordAccount)
 
-            /** when */
+            // when
             val result = assertIs<MemberPrinciple>(discordAuthService.loadUser(userRequest))
 
-            /** then */
+            // then
             assertEquals(31L, result.memberId)
             assertEquals(MemberRole.NORMAL.name, result.role)
             inOrder(member) {
@@ -109,15 +124,15 @@ class DiscordAuthServiceTest {
 
         @Test
         fun `처음 로그인하는 Discord 회원은 무료 플랜으로 가입하고 서버에 참여시킨 뒤 Discord 계정을 연결함`() {
-            /** given */
+            // given
             whenever(discordAccountAccessor.findDiscordAccount(discordUser.id)).thenReturn(null)
             whenever(planAccessor.findPlan(PlanType.FREE)).thenReturn(freePlan)
             whenever(memberAccessor.save(any<Member>())).thenReturn(member)
 
-            /** when */
+            // when
             val result = assertIs<MemberPrinciple>(discordAuthService.loadUser(userRequest))
 
-            /** then */
+            // then
             assertEquals(31L, result.memberId)
             assertEquals(MemberRole.NORMAL.name, result.role)
             val savedMember = argumentCaptor<Member>()
@@ -139,33 +154,33 @@ class DiscordAuthServiceTest {
 
         @Test
         fun `로그인할 수 없는 회원은 로그인 시각을 갱신하지 않고 거부함`() {
-            /** given */
+            // given
             whenever(discordAccountAccessor.findDiscordAccount(discordUser.id)).thenReturn(discordAccount)
             val rejection = LockedException("정지된 계정")
             doThrow(rejection).whenever(member).ensureSignInAllowed()
 
-            /** when */
+            // when
             val exception = assertFailsWith<LockedException> {
                 discordAuthService.loadUser(userRequest)
             }
 
-            /** then */
+            // then
             assertSame(rejection, exception)
             verify(member, never()).lastSignInAt = any()
         }
 
         @Test
         fun `무료 플랜이 준비되지 않으면 신규 회원이 가입할 수 없음`() {
-            /** given */
+            // given
             whenever(discordAccountAccessor.findDiscordAccount(discordUser.id)).thenReturn(null)
             whenever(planAccessor.findPlan(PlanType.FREE)).thenReturn(null)
 
-            /** when */
+            // when
             val exception = assertFailsWith<InternalAuthenticationServiceException> {
                 discordAuthService.loadUser(userRequest)
             }
 
-            /** then */
+            // then
             assertIs<IllegalStateException>(exception.cause)
             verifyNoInteractions(memberAccessor)
             verify(discordClient, never()).addGuildMember(any(), any())
@@ -184,15 +199,15 @@ class DiscordAuthServiceTest {
 
         @Test
         fun `로그인한 회원이 연결되지 않은 Discord 계정으로 인증하면 서버에 참여시키고 계정을 연결함`() {
-            /** given */
+            // given
             whenever(discordAccountAccessor.findDiscordAccount(discordUser.id)).thenReturn(null)
             whenever(discordAccountAccessor.findDiscordAccountOfMember(memberPrinciple.memberId)).thenReturn(null)
             whenever(memberAccessor.getMember(memberPrinciple.memberId)).thenReturn(member)
 
-            /** when */
+            // when
             val result = discordAuthService.loadUser(userRequest)
 
-            /** then */
+            // then
             assertSame(memberPrinciple, result)
             val savedDiscordAccount = argumentCaptor<DiscordAccount>()
             inOrder(discordClient, discordAccountAccessor) {
@@ -206,35 +221,35 @@ class DiscordAuthServiceTest {
 
         @Test
         fun `다른 회원에 연결된 Discord 계정은 연결할 수 없음`() {
-            /** given */
+            // given
             val otherMember = mock<Member> {
                 on { id } doReturn 99L
             }
             val otherMemberDiscordAccount = DiscordAccount.of(otherMember, discordUser.id)
             whenever(discordAccountAccessor.findDiscordAccount(discordUser.id)).thenReturn(otherMemberDiscordAccount)
 
-            /** when */
+            // when
             val exception = assertFailsWith<OAuth2AuthenticationException> {
                 discordAuthService.loadUser(userRequest)
             }
 
-            /** then */
+            // then
             assertEquals(LoginErrorCode.LINKED_TO_OTHER_MEMBER.toString(), exception.error.errorCode)
             verify(discordAccountAccessor, never()).save(any())
         }
 
         @Test
         fun `Discord 계정이 이미 연결된 회원은 같은 계정이어도 Discord 계정을 다시 연결할 수 없음`() {
-            /** given */
+            // given
             whenever(discordAccountAccessor.findDiscordAccountOfMember(memberPrinciple.memberId))
                 .thenReturn(discordAccount)
 
-            /** when */
+            // when
             val exception = assertFailsWith<OAuth2AuthenticationException> {
                 discordAuthService.loadUser(userRequest)
             }
 
-            /** then */
+            // then
             assertEquals(LoginErrorCode.PROVIDER_ALREADY_LINKED.toString(), exception.error.errorCode)
             verify(discordClient, never()).addGuildMember(any(), any())
             verify(discordAccountAccessor, never()).save(any())

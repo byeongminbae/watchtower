@@ -12,7 +12,7 @@ class DetectionContent(
     val textHash: String,
     val detectionAreaSelector: String?,
     val imageHash: String?,
-    textLoader: () -> String
+    textLoader: () -> String,
 ) {
     val text: String by lazy(textLoader)
 
@@ -31,9 +31,9 @@ class DetectionContent(
 
     override fun equals(other: Any?): Boolean {
         return other is DetectionContent &&
-                textHash == other.textHash &&
-                detectionAreaSelector == other.detectionAreaSelector &&
-                imageHash == other.imageHash
+            textHash == other.textHash &&
+            detectionAreaSelector == other.detectionAreaSelector &&
+            imageHash == other.imageHash
     }
 
     override fun hashCode(): Int {

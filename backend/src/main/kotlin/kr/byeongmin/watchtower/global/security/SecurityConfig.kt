@@ -30,19 +30,13 @@ import org.springframework.web.util.UriComponentsBuilder
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-class SecurityConfig(
-    @Value("\${watchtower.frontend-url}") private val frontendUrl: String
-) {
-    private companion object {
-        const val LOGIN_CALLBACK_PATH = "/login/callback"
-    }
-
+class SecurityConfig(@Value("\${watchtower.frontend-url}") private val frontendUrl: String) {
     @Bean
     fun securityFilterChain(
         http: HttpSecurity,
         oauth2UserService: OAuth2UserService<OAuth2UserRequest, OAuth2User>,
         handlerExceptionResolver: HandlerExceptionResolver,
-        adminNotifier: AdminNotifier
+        adminNotifier: AdminNotifier,
     ): SecurityFilterChain {
         val securityExceptionHandlerFilter = SecurityExceptionHandlerFilter(handlerExceptionResolver)
 
@@ -63,7 +57,7 @@ class SecurityConfig(
                     if (exception is InternalAuthenticationServiceException) {
                         adminNotifier.sendErrorAlert("로그인 처리 실패", exception)
                     }
-                    response.sendRedirect(toLoginFailureUrl(exception))
+                    response.sendRedirect(toLoginFailureUrl(toLoginErrorCode(exception)))
                 }
             }
             requestCache { requestCache = NullRequestCache() }
@@ -78,9 +72,9 @@ class SecurityConfig(
         return http.build()
     }
 
-    private fun toLoginFailureUrl(exception: AuthenticationException): String {
+    private fun toLoginFailureUrl(loginErrorCode: String): String {
         return UriComponentsBuilder.fromUriString("$frontendUrl$LOGIN_CALLBACK_PATH")
-            .queryParam("error", toLoginErrorCode(exception))
+            .queryParam("error", loginErrorCode)
             .toUriString()
     }
 
@@ -91,5 +85,9 @@ class SecurityConfig(
             is DisabledException -> LoginErrorCode.ALREADY_DELETED_ACCOUNT.toString()
             else -> OAuth2ErrorCodes.SERVER_ERROR
         }
+    }
+
+    private companion object {
+        const val LOGIN_CALLBACK_PATH = "/login/callback"
     }
 }

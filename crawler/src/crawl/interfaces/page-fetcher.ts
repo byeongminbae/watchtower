@@ -14,7 +14,7 @@ export class FetchedPage {
     readonly text: string,
     readonly imageHashes: readonly string[] | null,
     readonly screenshot: Buffer | null,
-    readonly screenshotCaptureError: unknown = null
+    readonly screenshotCaptureError: unknown = null,
   ) {}
 }
 

@@ -12,13 +12,13 @@ class JacksonConfigTest {
 
     @Test
     fun `서버 시각을 응답으로 보내면 UTC 표시를 붙여 직렬화함`() {
-        /** given */
+        // given
         val value = LocalDateTime.of(2026, 10, 27, 3, 0, 5, 123_000_000)
 
-        /** when */
+        // when
         val result = objectMapper.writeValueAsString(value)
 
-        /** then */
+        // then
         assertEquals("\"2026-10-27T03:00:05.123Z\"", result)
     }
 }

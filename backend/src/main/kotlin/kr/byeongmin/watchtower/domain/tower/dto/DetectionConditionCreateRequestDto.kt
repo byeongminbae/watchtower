@@ -12,10 +12,10 @@ import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 @JsonTypeInfo(
     use = JsonTypeInfo.Id.NAME,
     include = JsonTypeInfo.As.PROPERTY,
-    property = "type"
+    property = "type",
 )
 @JsonSubTypes(
-    JsonSubTypes.Type(value = KeywordConditionCreateRequestDto::class, name = "KEYWORD")
+    JsonSubTypes.Type(value = KeywordConditionCreateRequestDto::class, name = "KEYWORD"),
 )
 sealed interface DetectionConditionCreateRequestDto {
     fun to(tower: Tower): DetectionCondition
@@ -24,13 +24,13 @@ sealed interface DetectionConditionCreateRequestDto {
 data class KeywordConditionCreateRequestDto(
     @field:NotBlank
     val keyword: String,
-    val satisfiedWhen: PresenceChange
+    val satisfiedWhen: PresenceChange,
 ) : DetectionConditionCreateRequestDto {
     override fun to(tower: Tower): DetectionCondition {
         return KeywordCondition.from(
             tower = tower,
             keyword = Keyword(keyword),
-            satisfiedWhen = satisfiedWhen
+            satisfiedWhen = satisfiedWhen,
         )
     }
 }

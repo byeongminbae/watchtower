@@ -12,7 +12,7 @@ import kotlin.reflect.KClass
     AnnotationTarget.FIELD,
     AnnotationTarget.VALUE_PARAMETER,
     AnnotationTarget.PROPERTY_GETTER,
-    AnnotationTarget.ANNOTATION_CLASS
+    AnnotationTarget.ANNOTATION_CLASS,
 )
 @Retention(AnnotationRetention.RUNTIME)
 @Constraint(validatedBy = [MultipleOfValidator::class])
@@ -20,7 +20,7 @@ annotation class MultipleOf(
     val value: Long,
     val message: String = "값은 {value}의 배수여야 합니다.",
     val groups: Array<KClass<*>> = [],
-    val payload: Array<KClass<out Payload>> = []
+    val payload: Array<KClass<out Payload>> = [],
 )
 
 class MultipleOfValidator : ConstraintValidator<MultipleOf, Number> {
@@ -31,6 +31,6 @@ class MultipleOfValidator : ConstraintValidator<MultipleOf, Number> {
     }
 
     override fun isValid(value: Number?, context: ConstraintValidatorContext): Boolean {
-        return value.isNull() || divisor > 0 && value.toLong() % divisor == 0L
+        return value.isNull() || (divisor > 0 && value.toLong() % divisor == 0L)
     }
 }

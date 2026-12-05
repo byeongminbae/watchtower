@@ -1,7 +1,7 @@
 import RE2 from 're2';
 
 const join = (...parts: string[]): string => parts.join('');
-const optional = (...parts: string[]): string => `(?:${join(...parts)})?`;
+const optional = (...parts: string[]): string => `(?:${parts.join('')})?`;
 const oneOf = (...choices: string[]): string => `(?:${choices.join('|')})`;
 
 const SPACE = String.raw`[\s\v\p{Z}﻿]`;
@@ -30,7 +30,7 @@ const NUMERIC_DATE_WITH_OPTIONAL_TIME = join(
   DATE_SEPARATOR,
   DAY,
   optional(String.raw`\.`),
-  optional(DATE_TIME_SEPARATOR, HOUR, ':', MINUTE, optional(':', SECOND, optional(FRACTION)), optional(TIME_ZONE))
+  optional(DATE_TIME_SEPARATOR, HOUR, ':', MINUTE, optional(':', SECOND, optional(FRACTION)), optional(TIME_ZONE)),
 );
 const KOREAN_DATE_WITH_OPTIONAL_WEEKDAY = join(
   optional(String.raw`\d{2,4}`, SPACES, '년', SPACES),
@@ -41,7 +41,7 @@ const KOREAN_DATE_WITH_OPTIONAL_WEEKDAY = join(
   DAY,
   SPACES,
   '일',
-  optional(SPACES, KOREAN_WEEKDAY)
+  optional(SPACES, KOREAN_WEEKDAY),
 );
 const CLOCK_TIME = join(
   optional(KOREAN_MERIDIEM),
@@ -50,36 +50,34 @@ const CLOCK_TIME = join(
   ':',
   MINUTE,
   optional(':', SECOND),
-  optional(SPACES, ENGLISH_MERIDIEM)
+  optional(SPACES, ENGLISH_MERIDIEM),
 );
 const KOREAN_ELAPSED_TIME = join(
   AMOUNT,
   SPACES,
   oneOf('초', '분', '시간', '일', '주', '개월', '달', '년'),
   SPACES,
-  '전'
+  '전',
 );
 const ENGLISH_ELAPSED_TIME = join(
   AMOUNT,
   SPACES,
   oneOf('seconds?', 'minutes?', 'mins?', 'hours?', 'days?', 'weeks?', 'months?', 'years?'),
   `${SPACE}+`,
-  'ago'
+  'ago',
 );
 const JUST_NOW = oneOf(join('방금', SPACES, '전'), 'just now');
 
-/** 숫자만으로 된 표기(11.06 등)는 가격, 버전과 구분할 수 없어서 연도나 단위가 붙은 표기만 지움 */
-export class DateTimeRemover {
-  private static readonly PATTERNS: readonly RE2[] = [
-    new RE2(NUMERIC_DATE_WITH_OPTIONAL_TIME, 'g'),
-    new RE2(KOREAN_DATE_WITH_OPTIONAL_WEEKDAY, 'g'),
-    new RE2(CLOCK_TIME, 'g'),
-    new RE2(KOREAN_ELAPSED_TIME, 'g'),
-    new RE2(ENGLISH_ELAPSED_TIME, 'gi'),
-    new RE2(JUST_NOW, 'gi')
-  ];
+const DATE_TIME_PATTERNS: readonly RE2[] = [
+  new RE2(NUMERIC_DATE_WITH_OPTIONAL_TIME, 'g'),
+  new RE2(KOREAN_DATE_WITH_OPTIONAL_WEEKDAY, 'g'),
+  new RE2(CLOCK_TIME, 'g'),
+  new RE2(KOREAN_ELAPSED_TIME, 'g'),
+  new RE2(ENGLISH_ELAPSED_TIME, 'gi'),
+  new RE2(JUST_NOW, 'gi'),
+];
 
-  static remove(text: string): string {
-    return DateTimeRemover.PATTERNS.reduce((result, pattern) => result.replace(pattern, ''), text);
-  }
+/** 숫자만으로 된 표기(11.06 등)는 가격, 버전과 구분할 수 없어서 연도나 단위가 붙은 표기만 지움 */
+export function removeDateTimes(text: string): string {
+  return DATE_TIME_PATTERNS.reduce((result, pattern) => result.replace(pattern, ''), text);
 }

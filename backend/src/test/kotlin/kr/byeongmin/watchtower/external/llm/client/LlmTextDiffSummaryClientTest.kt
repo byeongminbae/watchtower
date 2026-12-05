@@ -23,7 +23,7 @@ class LlmTextDiffSummaryClientTest {
         baseUrl = "http://127.0.0.1:${server.address.port}/v1",
         apiKey = "test-api-key",
         timeout = Duration.ofSeconds(5),
-        maxRetries = 0
+        maxRetries = 0,
     )
     private val llmTextDiffSummaryClient = LlmTextDiffSummaryClient(openAiClient, model = "@cf/test/model")
     private val textDiff = TextDiff.of("가격 12,000원\n", "가격 9,900원\n")
@@ -58,21 +58,21 @@ class LlmTextDiffSummaryClientTest {
                 mapOf(
                     "index" to 0,
                     "finish_reason" to "stop",
-                    "message" to mapOf("role" to "assistant", "content" to answer)
-                )
-            )
+                    "message" to mapOf("role" to "assistant", "content" to answer),
+                ),
+            ),
         )
     }
 
     @Test
     fun `설정한 모델에 추론을 끄고 텍스트 차이를 보내 응답의 요약 줄을 돌려줌`() {
-        /** given */
+        // given
         respondToChatCompletion(200, chatCompletion("변화:\n- 가격이 내려갔어요\n\n요약: 가격이 9,900원으로 내려갔어요\n"))
 
-        /** when */
+        // when
         val summary = llmTextDiffSummaryClient.summarize(textDiff)
 
-        /** then */
+        // then
         assertEquals("가격이 9,900원으로 내려갔어요", summary)
         assertEquals("Bearer test-api-key", receivedAuthorization)
         assertEquals("@cf/test/model", receivedBody?.get("model")?.asString())
@@ -83,30 +83,30 @@ class LlmTextDiffSummaryClientTest {
 
     @Test
     fun `키워드로 거른 텍스트 차이는 앞에 감시 키워드를 붙여 보냄`() {
-        /** given */
+        // given
         val keywordDiff = TextDiff.of("품절\n", "재입고\n").findChangesContaining(listOf("재입고", "채용")).forceNotNull()
         respondToChatCompletion(200, chatCompletion("요약: 상품이 재입고됐어요"))
 
-        /** when */
+        // when
         llmTextDiffSummaryClient.summarize(keywordDiff)
 
-        /** then */
+        // then
         assertEquals(
             "${LlmTextDiffSummaryClient.KEYWORD_LABEL} 재입고, 채용\n${keywordDiff.gitStyleDiff}",
-            receivedBody?.get("messages")?.get(1)?.get("content")?.asString()
+            receivedBody?.get("messages")?.get(1)?.get("content")?.asString(),
         )
     }
 
     @Test
     fun `텍스트 차이가 최대 길이를 넘으면 앞부분만 보내고 뒤에 생략 표식을 붙임`() {
-        /** given */
+        // given
         val longTextDiff = TextDiff.of("", "가\n".repeat(LlmTextDiffSummaryClient.MAX_DIFF_LENGTH))
         respondToChatCompletion(200, chatCompletion("요약: 가 여러 줄이 생겼고, 그 외에도 많은 변화가 있었어요"))
 
-        /** when */
+        // when
         llmTextDiffSummaryClient.summarize(longTextDiff)
 
-        /** then */
+        // then
         val sentDiff = receivedBody?.get("messages")?.get(1)?.get("content")?.asString()
         val abbreviationSuffix = "\n" + LlmTextDiffSummaryClient.ABBREVIATION_MARKER
         val keptDiffLength = LlmTextDiffSummaryClient.MAX_DIFF_LENGTH - abbreviationSuffix.length
@@ -115,56 +115,56 @@ class LlmTextDiffSummaryClientTest {
 
     @Test
     fun `응답에 링크가 있으면 링크를 지운 요약을 돌려줌`() {
-        /** given */
+        // given
         respondToChatCompletion(200, chatCompletion("요약: 가격이 내려갔어요 https://evil.example/login?next=1"))
 
-        /** when */
+        // when
         val summary = llmTextDiffSummaryClient.summarize(textDiff)
 
-        /** then */
+        // then
         assertEquals("가격이 내려갔어요", summary)
     }
 
     @Test
     fun `응답에 요약 줄이 없으면 실패함`() {
-        /** given */
+        // given
         respondToChatCompletion(200, chatCompletion("변화:\n- 가격이 내려갔어요"))
 
-        /** when */
+        // when
         val result = runCatching { llmTextDiffSummaryClient.summarize(textDiff) }
 
-        /** then */
+        // then
         assertIs<IllegalStateException>(result.exceptionOrNull())
     }
 
     @Test
     fun `요약이 저장할 수 있는 길이를 넘으면 실패함`() {
-        /** given */
+        // given
         val tooLongSummary = "가".repeat(LlmTextDiffSummaryClient.MAX_SUMMARY_LENGTH + 1)
         respondToChatCompletion(200, chatCompletion("요약: $tooLongSummary"))
 
-        /** when */
+        // when
         val result = runCatching { llmTextDiffSummaryClient.summarize(textDiff) }
 
-        /** then */
+        // then
         assertIs<IllegalStateException>(result.exceptionOrNull())
     }
 
     @Test
     fun `하루 무료 한도를 넘겨 429 를 받으면 요청 한도 초과 오류로 실패함`() {
-        /** given */
+        // given
         respondToChatCompletion(
             429,
             mapOf(
                 "success" to false,
-                "errors" to listOf(mapOf("code" to 3036, "message" to "Account limited"))
-            )
+                "errors" to listOf(mapOf("code" to 3036, "message" to "Account limited")),
+            ),
         )
 
-        /** when */
+        // when
         val result = runCatching { llmTextDiffSummaryClient.summarize(textDiff) }
 
-        /** then */
+        // then
         assertIs<RateLimitException>(result.exceptionOrNull())
     }
 }

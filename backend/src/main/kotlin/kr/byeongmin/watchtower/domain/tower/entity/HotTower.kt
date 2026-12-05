@@ -12,5 +12,5 @@ class HotTower(
     @Id
     val domain: String,
     val url: String,
-    val detectionCount: Long
+    val detectionCount: Long,
 )

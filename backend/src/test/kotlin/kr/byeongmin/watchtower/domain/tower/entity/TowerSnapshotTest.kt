@@ -5,8 +5,10 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import java.time.LocalDateTime
-import kotlin.test.*
-
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 class TowerSnapshotTest {
     private val tower = mock<Tower>()
     private val towerRequestHistory = mock<TowerRequestHistory> {
@@ -23,16 +25,16 @@ class TowerSnapshotTest {
             detectionAreaSelector = ".stock",
             imageHash = "b".repeat(64),
             isChangeDetected = false,
-            screenshotObjectName = screenshotObjectName
+            screenshotObjectName = screenshotObjectName,
         )
     }
 
     @Test
     fun `새 스냅샷을 만들면 요청 이력의 타워에 스냅샷을 연결하고 받아온 해시와 감시 영역을 담음`() {
-        /** when */
+        // when
         val snapshot = snapshot()
 
-        /** then */
+        // then
         assertSame(tower, snapshot.tower)
         assertSame(towerRequestHistory, snapshot.towerRequestHistory)
         assertEquals(".stock", snapshot.detectionAreaSelector)
@@ -41,10 +43,10 @@ class TowerSnapshotTest {
 
     @Test
     fun `감시 영역이 같아야 같은 영역에서 뽑은 버전으로 봄`() {
-        /** given */
+        // given
         val snapshot = snapshot()
 
-        /** when, then */
+        // when, then
         assertTrue(snapshot.hasSameDetectionArea(".stock"))
         assertFalse(snapshot.hasSameDetectionArea(".price"))
         assertFalse(snapshot.hasSameDetectionArea(null))
@@ -52,14 +54,14 @@ class TowerSnapshotTest {
 
     @Test
     fun `날짜를 무시하면 날짜와 시간을 뺀 해시로 비교 내용을 만들고 아니면 원문 해시로 만듦`() {
-        /** given */
+        // given
         val snapshot = snapshot()
 
-        /** when */
+        // when
         val ignoringDateTime = snapshot.to(ignoreDateTime = true) { "재고 있음" }
         val notIgnoringDateTime = snapshot.to(ignoreDateTime = false) { "재고 있음" }
 
-        /** then */
+        // then
         assertEquals("d".repeat(64), ignoringDateTime.textHash)
         assertEquals(".stock", ignoringDateTime.detectionAreaSelector)
         assertEquals("a".repeat(64), notIgnoringDateTime.textHash)
@@ -67,26 +69,26 @@ class TowerSnapshotTest {
 
     @Test
     fun `버킷 객체 이름에는 텍스트와 만들어진 스크린샷만 담김`() {
-        /** given */
+        // given
         val snapshot = snapshot(screenshotObjectName = "towers/7/screenshot.png")
 
-        /** when */
+        // when
         val objectNames = snapshot.getAllObjectNames()
 
-        /** then */
+        // then
         assertEquals(listOf(textObjectName, "towers/7/screenshot.png"), objectNames)
     }
 
     @Test
     fun `변경 알림을 보낸 시각을 스냅샷과 타워에 함께 남김`() {
-        /** given */
+        // given
         val snapshot = snapshot()
         val notifiedAt = LocalDateTime.of(2026, 11, 21, 3, 0)
 
-        /** when */
+        // when
         snapshot.markNotified(notifiedAt)
 
-        /** then */
+        // then
         assertEquals(notifiedAt, snapshot.notifiedAt)
         verify(tower).lastNotifiedAt = notifiedAt
     }

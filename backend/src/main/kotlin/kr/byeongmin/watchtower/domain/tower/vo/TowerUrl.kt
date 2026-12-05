@@ -25,7 +25,7 @@ class TowerUrl
 @JsonCreator(mode = JsonCreator.Mode.DISABLED)
 private constructor(
     @get:JsonValue
-    val value: String
+    val value: String,
 ) {
     val host: String = URI(value).host
 
@@ -45,10 +45,10 @@ private constructor(
         val resolvedAddresses = dnsResolver.resolveAll(host)
         return resolvedAddresses.isNotEmpty() && resolvedAddresses.none {
             it.isAnyLocalAddress ||
-                    it.isLoopbackAddress ||
-                    it.isSiteLocalAddress ||
-                    it.isLinkLocalAddress ||
-                    it.isMulticastAddress
+                it.isLoopbackAddress ||
+                it.isSiteLocalAddress ||
+                it.isLinkLocalAddress ||
+                it.isMulticastAddress
         }
     }
 
@@ -86,7 +86,7 @@ private constructor(
 
         private fun validateIsHttpScheme(url: URI): Boolean {
             return url.scheme.equals("http", ignoreCase = true) ||
-                    url.scheme.equals("https", ignoreCase = true)
+                url.scheme.equals("https", ignoreCase = true)
         }
     }
 }

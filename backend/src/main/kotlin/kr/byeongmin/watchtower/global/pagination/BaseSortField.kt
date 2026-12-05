@@ -18,19 +18,17 @@ import java.time.format.DateTimeParseException
  *
  * [ID] 는 [QBase] 에 ID 필드가 없으므로 null 을 id 필드로 규정함
  */
-enum class BaseSortField(
-    private val field: ((QBase) -> DateTimePath<LocalDateTime>)?
-) : SortField {
-    // TODO: 널로 특정 필드를 구분 하는것이 좀 그렇긴 하다. 다른 사람이 확장하다가 오해하진 않을까.. 이게 최선인지 고민해보자
+enum class BaseSortField(private val field: ((QBase) -> DateTimePath<LocalDateTime>)?) : SortField {
     ID(null),
     CREATED_AT({ it.createdAt }),
-    UPDATED_AT({ it.updatedAt });
+    UPDATED_AT({ it.updatedAt }),
+    ;
 
     override fun to(direction: Sort.Direction): Sort {
         return Sort.by(direction, field?.invoke(QBase.base)?.metadata?.name ?: "id")
     }
 
-    override fun getCursorValue(entity: Base): String? {
+    override fun toCursorValue(entity: Base): String? {
         return when (this) {
             ID -> null
             CREATED_AT -> entity.createdAt?.toString()
@@ -38,10 +36,10 @@ enum class BaseSortField(
         }
     }
 
-    fun getCursorCondition(
+    fun createCursorCondition(
         entity: QBase,
         idPath: NumberPath<Long>,
-        cursorPaginationRequestDto: CursorPaginationRequestDto
+        cursorPaginationRequestDto: CursorPaginationRequestDto,
     ): BooleanExpression? {
         val path = field?.invoke(entity)
             ?: return CursorQuery.createIdCursorCondition(idPath, cursorPaginationRequestDto)
@@ -49,14 +47,14 @@ enum class BaseSortField(
             path,
             idPath,
             cursorPaginationRequestDto,
-            ::parseCursorValue
+            ::parseCursorValue,
         )
     }
 
     fun getOrderSpecifiers(
         base: QBase,
         id: NumberPath<Long>,
-        request: CursorPaginationRequestDto
+        request: CursorPaginationRequestDto,
     ): Array<OrderSpecifier<*>> {
         val path = field?.invoke(base) ?: id
         return CursorQuery.createOrderSpecifiers(path, id, request)

@@ -7,9 +7,7 @@ import org.eclipse.jgit.diff.SequenceComparator
 import java.awt.Rectangle
 import java.awt.image.Raster
 
-class ScreenshotColumn(
-    private val columnRaster: Raster
-) {
+class ScreenshotColumn(private val columnRaster: Raster) {
     private val bytesPerPixel = columnRaster.numDataElements
 
     /** 이 컬럼의 로우마다 그 로우의 픽셀 바이트를 담은 목록
@@ -24,7 +22,7 @@ class ScreenshotColumn(
             rowIndex,
             columnRaster.width,
             1,
-            null
+            null,
         ) as ByteArray
     }
 
@@ -54,10 +52,14 @@ class ScreenshotColumn(
 
         return cellIndices.map { cellIndex ->
             val cell = Rectangle(
-                /* x = */ columnRaster.minX,
-                /* y = */ cellIndex * cellSize,
-                /* width = */ columnRaster.width,
-                /* height = */ cellSize
+                /* x = */
+                columnRaster.minX,
+                /* y = */
+                cellIndex * cellSize,
+                /* width = */
+                columnRaster.width,
+                /* height = */
+                cellSize,
             )
             cell.intersection(columnRaster.bounds)
         }

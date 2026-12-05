@@ -1,8 +1,8 @@
-export type ReceivedMessage = {
+export interface ReceivedMessage {
   readonly content: string;
   readonly receipt: string;
   readonly deliveryCount: number;
-};
+}
 
 export interface RequestQueue {
   /** 메시지가 없으면 최대 폴링 대기 시간만큼 기다린 뒤 빈 배열을 돌려줌 */

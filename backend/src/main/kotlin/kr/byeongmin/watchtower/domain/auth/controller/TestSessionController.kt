@@ -15,21 +15,19 @@ import org.springframework.web.bind.annotation.RestController
 
 @Profile("local")
 @RestController
-class TestSessionController(
-    private val memberAccessor: MemberAccessor
-) {
+class TestSessionController(private val memberAccessor: MemberAccessor) {
     private val securityContextRepository = HttpSessionSecurityContextRepository()
 
     @Operation(
         summary = "로컬 테스트용 로그인 세션 발급",
         description = "기존 회원 ID로 로그인. 먼저 /api/v1/auth/csrf의 token을 Authorize의 CSRF Token에 입력",
-        security = [SecurityRequirement(name = "CSRF Token")]
+        security = [SecurityRequirement(name = "CSRF Token")],
     )
     @PostMapping("/api/v1/auth/test-session")
     fun issueTestSession(
         @RequestParam("memberId") memberId: Long,
         request: HttpServletRequest,
-        response: HttpServletResponse
+        response: HttpServletResponse,
     ) {
         val member = memberAccessor.getMember(memberId)
         member.ensureSignInAllowed()

@@ -5,6 +5,6 @@ import { PlaywrightPageFetcher } from './playwright-page-fetcher.js';
 
 @Module({
   providers: [DnsResolver, { provide: PageFetcher, useClass: PlaywrightPageFetcher }],
-  exports: [PageFetcher]
+  exports: [PageFetcher],
 })
 export class PlaywrightModule {}

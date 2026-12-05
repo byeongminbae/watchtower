@@ -11,8 +11,11 @@ import org.springframework.web.server.ResponseStatusException
 import tools.jackson.databind.exc.ValueInstantiationException
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.net.InetAddress
-import kotlin.test.*
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class TowerUrlTest {
     private val mapper = jacksonObjectMapper()
@@ -21,15 +24,15 @@ class TowerUrlTest {
 
     @Test
     fun `외부 IPv4와 IPv6 주소는 감시 대상으로 사용할 수 있음`() {
-        /** given */
+        // given
         whenever(dnsResolver.resolveAll(url.host)).thenReturn(
-            listOf(InetAddress.ofLiteral("8.8.8.8"), InetAddress.ofLiteral("2001:4860:4860::8888"))
+            listOf(InetAddress.ofLiteral("8.8.8.8"), InetAddress.ofLiteral("2001:4860:4860::8888")),
         )
 
-        /** when */
+        // when
         val result = url.isExternalAddress(dnsResolver)
 
-        /** then */
+        // then
         assertTrue(result)
     }
 
@@ -47,44 +50,44 @@ class TowerUrlTest {
             "::1",
             "fe80::1",
             "fec0::1",
-            "ff02::1"
+            "ff02::1",
         ).forEach { blockedAddress ->
-            /** given */
+            // given
             whenever(dnsResolver.resolveAll(url.host)).thenReturn(
-                listOf(InetAddress.ofLiteral("8.8.8.8"), InetAddress.ofLiteral(blockedAddress))
+                listOf(InetAddress.ofLiteral("8.8.8.8"), InetAddress.ofLiteral(blockedAddress)),
             )
 
-            /** when */
+            // when
             val result = url.isExternalAddress(dnsResolver)
 
-            /** then */
+            // then
             assertFalse(result, blockedAddress)
         }
     }
 
     @Test
     fun `IP를 확인할 수 없는 사이트는 감시 대상으로 허용하지 않음`() {
-        /** given */
+        // given
         whenever(dnsResolver.resolveAll(url.host)).thenReturn(emptyList())
 
-        /** when */
+        // when
         val result = url.isExternalAddress(dnsResolver)
 
-        /** then */
+        // then
         assertFalse(result)
     }
 
     @Test
     fun `내부 주소를 감시하려 하면 허용되지 않은 URL이라는 오류가 발생함`() {
-        /** given */
+        // given
         whenever(dnsResolver.resolveAll(url.host)).thenReturn(listOf(InetAddress.ofLiteral("127.0.0.1")))
 
-        /** when */
+        // when
         val exception = assertFailsWith<ResponseStatusException> {
             url.validateIsExternalIp(dnsResolver)
         }
 
-        /** then */
+        // then
         assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
         assertEquals("내부망처럼 허용되지 않는 주소는 등록할 수 없어요.", exception.reason)
     }
@@ -99,10 +102,10 @@ class TowerUrlTest {
             "file:///etc/passwd",
             "https:///path",
             "httpsexample.com",
-        ]
+        ],
     )
     fun `HTTP 또는 HTTPS 절대 주소가 아니면 감시 대상 URL로 사용할 수 없음`(value: String) {
-        /** when */
+        // when
         val exception = assertFailsWith<ResponseStatusException> {
             TowerUrl.from(value)
         }
@@ -110,11 +113,11 @@ class TowerUrlTest {
             mapper.readValue(mapper.writeValueAsBytes(value), TowerUrl::class.java)
         }
 
-        /** then */
+        // then
         assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
         assertEquals(
             HttpStatus.BAD_REQUEST,
-            assertIs<ResponseStatusException>(deserializationException.cause).statusCode
+            assertIs<ResponseStatusException>(deserializationException.cause).statusCode,
         )
     }
 }

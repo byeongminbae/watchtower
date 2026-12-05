@@ -3,7 +3,11 @@ package kr.byeongmin.watchtower.domain.tower.accessor
 import kr.byeongmin.watchtower.domain.tower.entity.DetectionCondition
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
-import kr.byeongmin.watchtower.domain.tower.repository.*
+import kr.byeongmin.watchtower.domain.tower.repository.DetectionConditionQuerydslRepository
+import kr.byeongmin.watchtower.domain.tower.repository.DetectionConditionRepository
+import kr.byeongmin.watchtower.domain.tower.repository.TowerQuerydslRepository
+import kr.byeongmin.watchtower.domain.tower.repository.TowerRepository
+import kr.byeongmin.watchtower.domain.tower.repository.TowerSnapshotQuerydslRepository
 import kr.byeongmin.watchtower.global.pagination.BaseSortField
 import kr.byeongmin.watchtower.global.pagination.CursorPaginationRequestDto
 import kr.byeongmin.watchtower.global.pagination.OffsetPaginationRequestDto
@@ -18,7 +22,7 @@ class TowerAccessor(
     private val towerQuerydslRepository: TowerQuerydslRepository,
     private val detectionConditionRepository: DetectionConditionRepository,
     private val towerSnapshotQuerydslRepository: TowerSnapshotQuerydslRepository,
-    private val detectionConditionQuerydslRepository: DetectionConditionQuerydslRepository
+    private val detectionConditionQuerydslRepository: DetectionConditionQuerydslRepository,
 ) {
     fun getTower(towerId: Long): Tower {
         return towerRepository.get(towerId)
@@ -29,32 +33,32 @@ class TowerAccessor(
     }
 
     fun getOwnedTower(towerId: Long, memberId: Long): Tower {
-        return towerRepository.findByIdAndCreatedBy_IdAndDeletedAtIsNull(towerId, memberId)
+        return towerRepository.findByIdAndCreatedByIdAndDeletedAtIsNull(towerId, memberId)
             .getOrThrowNotFound("타워를 찾을 수 없어요.")
     }
 
     fun getOwnedTowerForUpdate(towerId: Long, memberId: Long): Tower {
-        return towerRepository.findTowerForUpdateByIdAndCreatedBy_IdAndDeletedAtIsNull(towerId, memberId)
+        return towerRepository.findTowerForUpdateByIdAndCreatedByIdAndDeletedAtIsNull(towerId, memberId)
             .getOrThrowNotFound("타워를 찾을 수 없어요.")
     }
 
     fun findTowers(offsetPaginationRequestDto: OffsetPaginationRequestDto, sortField: BaseSortField): Page<Tower> {
         return towerRepository.findByNameStartingWith(
             offsetPaginationRequestDto.query,
-            offsetPaginationRequestDto.to(sortField)
+            offsetPaginationRequestDto.to(sortField),
         )
     }
 
     fun findOwnedTowers(
         memberId: Long,
         cursorPaginationRequestDto: CursorPaginationRequestDto,
-        sortField: BaseSortField
+        sortField: BaseSortField,
     ): List<Tower> {
         return towerQuerydslRepository.findAllByCursor(memberId, cursorPaginationRequestDto, sortField)
     }
 
     fun countOwnedTowers(memberId: Long): Long {
-        return towerRepository.countByCreatedBy_IdAndDeletedAtIsNull(memberId)
+        return towerRepository.countByCreatedByIdAndDeletedAtIsNull(memberId)
     }
 
     fun countTowers(status: TowerStatus): Long {

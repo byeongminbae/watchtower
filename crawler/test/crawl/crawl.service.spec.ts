@@ -10,7 +10,7 @@ import type { RequestQueue, ResultQueue } from '../../src/crawl/interfaces/queue
 const extraction = { detectionAreaSelector: null, collectImageHashes: true, ignoreDateTime: false };
 
 function createRequest(overrides: Record<string, unknown> = {}): CrawlRequestMessage {
-  return CrawlRequestMessage.from(
+  const request = CrawlRequestMessage.from(
     JSON.stringify({
       towerId: 7,
       url: 'https://example.com',
@@ -19,9 +19,11 @@ function createRequest(overrides: Record<string, unknown> = {}): CrawlRequestMes
       previousTextHash: null,
       previousImageHash: null,
       jobStartedAt: JOB_STARTED_AT,
-      ...overrides
-    })
-  )!;
+      ...overrides,
+    }),
+  );
+  assert.isNotNull(request);
+  return request;
 }
 
 const TEXT_HASH = 'cc9d0c783b40ec911451311539bb98451925f5be4fe1492b50d8820c37d0af83';
@@ -44,19 +46,25 @@ function createTimeProvider(): TimeProvider {
 
 function fetcherReturning(text: string, screenshot: Buffer | null = SCREENSHOT): PageFetcher {
   return {
-    fetchPage: vi.fn(async () => {
-      return new FetchedPage('https://example.com/moved', 404, text, ['b'.repeat(64)], screenshot);
-    })
+    fetchPage: vi
+      .fn<PageFetcher['fetchPage']>()
+      .mockResolvedValue(new FetchedPage('https://example.com/moved', 404, text, ['b'.repeat(64)], screenshot)),
   };
 }
 
 function createPageContentStorage(): PageContentStorage {
-  return { saveText: vi.fn(async () => {}), saveScreenshot: vi.fn(async () => {}) };
+  return {
+    saveText: vi.fn<PageContentStorage['saveText']>().mockResolvedValue(undefined),
+    saveScreenshot: vi.fn<PageContentStorage['saveScreenshot']>().mockResolvedValue(undefined),
+  };
 }
 
 function devEnvironmentStoringIn(pageContentStorage: PageContentStorage): CrawlEnvironment {
-  const requestQueue: RequestQueue = { receive: vi.fn(async () => []), completeAll: vi.fn(async () => {}) };
-  const resultQueue: ResultQueue = { publishAll: vi.fn(async () => {}) };
+  const requestQueue: RequestQueue = {
+    receive: vi.fn<RequestQueue['receive']>().mockResolvedValue([]),
+    completeAll: vi.fn<RequestQueue['completeAll']>().mockResolvedValue(undefined),
+  };
+  const resultQueue: ResultQueue = { publishAll: vi.fn<ResultQueue['publishAll']>().mockResolvedValue(undefined) };
   return new CrawlEnvironment('dev', requestQueue, resultQueue, pageContentStorage);
 }
 
@@ -91,8 +99,8 @@ describe('CrawlService', () => {
         detectionAreaSelector: null,
         textObjectName: TEXT_OBJECT_NAME,
         screenshotObjectName: SCREENSHOT_OBJECT_NAME,
-        imageHash: IMAGE_HASH
-      }
+        imageHash: IMAGE_HASH,
+      },
     });
   });
 
@@ -108,7 +116,7 @@ describe('CrawlService', () => {
     expect(pageContentStorage.saveText).toHaveBeenCalledWith(TEXT_OBJECT_NAME, '재입고 알림');
     expect(pageContentStorage.saveScreenshot).not.toHaveBeenCalled();
     expect(result).toMatchObject({
-      pageContent: { textObjectName: TEXT_OBJECT_NAME, screenshotObjectName: null }
+      pageContent: { textObjectName: TEXT_OBJECT_NAME, screenshotObjectName: null },
     });
   });
 
@@ -124,7 +132,7 @@ describe('CrawlService', () => {
     // then
     expect(pageFetcher.fetchPage).toHaveBeenCalledWith('https://example.com', {
       ...extraction,
-      detectionAreaSelector: '.stock'
+      detectionAreaSelector: '.stock',
     });
     expect(result.pageContent?.detectionAreaSelector).toBe('.stock');
   });
@@ -143,7 +151,7 @@ describe('CrawlService', () => {
     expect(pageContentStorage.saveScreenshot).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       crawlerResultCode: 'FETCHED',
-      pageContent: { textHash: TEXT_HASH, textObjectName: null, screenshotObjectName: null, imageHash: IMAGE_HASH }
+      pageContent: { textHash: TEXT_HASH, textObjectName: null, screenshotObjectName: null, imageHash: IMAGE_HASH },
     });
   });
 
@@ -159,7 +167,7 @@ describe('CrawlService', () => {
     // then
     expect(pageContentStorage.saveText).toHaveBeenCalledWith(TEXT_OBJECT_NAME, '재입고 알림');
     expect(result).toMatchObject({
-      pageContent: { textHash: TEXT_HASH, textObjectName: TEXT_OBJECT_NAME, imageHash: IMAGE_HASH }
+      pageContent: { textHash: TEXT_HASH, textObjectName: TEXT_OBJECT_NAME, imageHash: IMAGE_HASH },
     });
   });
 
@@ -168,7 +176,7 @@ describe('CrawlService', () => {
     const request = createRequest({
       extraction: { ...extraction, ignoreDateTime: true },
       previousTextHash: DATE_TIME_IGNORED_TEXT_HASH,
-      previousImageHash: IMAGE_HASH
+      previousImageHash: IMAGE_HASH,
     });
     const pageContentStorage = createPageContentStorage();
     const crawlService = new CrawlService(fetcherReturning(TEXT_WITH_DATE_TIME), createTimeProvider());
@@ -182,8 +190,8 @@ describe('CrawlService', () => {
       pageContent: {
         textHash: TEXT_WITH_DATE_TIME_HASH,
         dateTimeIgnoredTextHash: DATE_TIME_IGNORED_TEXT_HASH,
-        textObjectName: null
-      }
+        textObjectName: null,
+      },
     });
   });
 
@@ -191,7 +199,7 @@ describe('CrawlService', () => {
     // given
     const request = createRequest({
       previousTextHash: DATE_TIME_IGNORED_TEXT_HASH,
-      previousImageHash: IMAGE_HASH
+      previousImageHash: IMAGE_HASH,
     });
     const pageContentStorage = createPageContentStorage();
     const crawlService = new CrawlService(fetcherReturning(TEXT_WITH_DATE_TIME), createTimeProvider());
@@ -205,8 +213,8 @@ describe('CrawlService', () => {
       pageContent: {
         textHash: TEXT_WITH_DATE_TIME_HASH,
         dateTimeIgnoredTextHash: DATE_TIME_IGNORED_TEXT_HASH,
-        textObjectName: TEXT_OBJECT_NAME
-      }
+        textObjectName: TEXT_OBJECT_NAME,
+      },
     });
   });
 
@@ -227,12 +235,12 @@ describe('CrawlService', () => {
     // given
     const captureError = new Error('캡처 실패');
     const pageFetcher: PageFetcher = {
-      fetchPage: async () => {
-        return new FetchedPage('https://example.com/moved', 200, '재입고 알림', null, null, captureError);
-      }
+      fetchPage: vi
+        .fn<PageFetcher['fetchPage']>()
+        .mockResolvedValue(new FetchedPage('https://example.com/moved', 200, '재입고 알림', null, null, captureError)),
     };
     const pageContentStorage = createPageContentStorage();
-    const loggedError = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    const loggedError = vi.spyOn(Logger.prototype, 'error').mockReturnValue(undefined);
     const crawlService = new CrawlService(pageFetcher, createTimeProvider());
 
     // when
@@ -241,21 +249,19 @@ describe('CrawlService', () => {
     // then
     expect(loggedError).toHaveBeenCalledWith(
       '[dev] 스크린샷 캡처 실패. 스크린샷 없이 크롤링 결과를 보냄',
-      expect.objectContaining({ towerId: 7, error: captureError })
+      expect.objectContaining({ towerId: 7, error: captureError }),
     );
     expect(pageContentStorage.saveScreenshot).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       crawlerResultCode: 'FETCHED',
-      pageContent: { textObjectName: TEXT_OBJECT_NAME, screenshotObjectName: null }
+      pageContent: { textObjectName: TEXT_OBJECT_NAME, screenshotObjectName: null },
     });
   });
 
   it('페이지를 받아오지 못하면 아무것도 저장하지 않고 실패 이유를 결과 코드로 담은 결과를 돌려줌', async () => {
     // given
     const pageFetcher: PageFetcher = {
-      fetchPage: async () => {
-        return new PageFetchFailure('URL_NOT_ALLOWED');
-      }
+      fetchPage: vi.fn<PageFetcher['fetchPage']>().mockResolvedValue(new PageFetchFailure('URL_NOT_ALLOWED')),
     };
     const pageContentStorage = createPageContentStorage();
     const crawlService = new CrawlService(pageFetcher, createTimeProvider());
@@ -270,7 +276,7 @@ describe('CrawlService', () => {
       triggeredByMemberId: 21,
       finalUrl: null,
       pageHttpStatusCode: null,
-      pageContent: null
+      pageContent: null,
     });
   });
 });

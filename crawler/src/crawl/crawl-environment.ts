@@ -16,7 +16,7 @@ export class CrawlEnvironment {
     readonly deploymentEnvironment: DeploymentEnvironment,
     readonly requestQueue: RequestQueue,
     resultQueue: ResultQueue,
-    readonly pageContentStorage: PageContentStorage
+    readonly pageContentStorage: PageContentStorage,
   ) {
     this.resultBatchProducer = new CrawlResultBatchProducer(requestQueue, resultQueue);
   }

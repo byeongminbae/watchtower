@@ -1,0 +1,30 @@
+"use client";
+
+import React from "react";
+import { useRouter } from "next/navigation";
+import { Spinner } from "@/components/ui/spinner";
+import { useAuth } from "@/lib/auth-context";
+
+// 로그인이 필요한 페이지를 감싸는 가드.
+// 세션 복원(isInitializing) 완료 후에도 비로그인 상태면, 원래 가려던 경로를 next 쿼리로 실어 /login 으로 리다이렉트.
+export function RequireAuth({ children }: { children: React.ReactNode }) {
+  const { isLoggedIn, isInitializing } = useAuth();
+  const router = useRouter();
+
+  React.useEffect(() => {
+    if (!isInitializing && !isLoggedIn) {
+      const returnPath = `${globalThis.location.pathname}${globalThis.location.search}${globalThis.location.hash}`;
+      router.replace(`/login?next=${encodeURIComponent(returnPath)}`);
+    }
+  }, [isInitializing, isLoggedIn, router]);
+
+  if (isInitializing || !isLoggedIn) {
+    return (
+      <div className="flex justify-center py-20">
+        <Spinner role="progressbar" aria-label="로그인 상태를 확인하고 있어요" />
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}

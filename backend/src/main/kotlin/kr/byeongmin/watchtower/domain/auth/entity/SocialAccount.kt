@@ -1,6 +1,15 @@
 package kr.byeongmin.watchtower.domain.auth.entity
 
-import jakarta.persistence.*
+import jakarta.persistence.DiscriminatorColumn
+import jakarta.persistence.Entity
+import jakarta.persistence.FetchType
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.Inheritance
+import jakarta.persistence.InheritanceType
+import jakarta.persistence.ManyToOne
+import jakarta.persistence.SequenceGenerator
 import kr.byeongmin.watchtower.domain.auth.notifier.SocialAccountNotifier
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.global.entity.Base
@@ -15,17 +24,17 @@ import kr.byeongmin.watchtower.global.entity.Base
 abstract class SocialAccount(
     @ManyToOne(fetch = FetchType.LAZY)
     val member: Member,
-    val providerId: String
+    val providerId: String,
 ) : Base() {
     @Id
     @GeneratedValue(
         strategy = GenerationType.SEQUENCE,
-        generator = "social_account_seq"
+        generator = "social_account_seq",
     )
     @SequenceGenerator(
         name = "social_account_seq",
         sequenceName = "social_account_id_seq",
-        allocationSize = 30
+        allocationSize = 30,
     )
     override val id: Long? = null
 

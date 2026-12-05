@@ -27,7 +27,7 @@ class OciQueueClient(
     private val queueClient: QueueClient,
     private val objectMapper: ObjectMapper,
     @Value("\${watchtower.crawl-queue.request-queue-id}") private val requestQueueId: String,
-    @Value("\${watchtower.crawl-queue.result-queue-id}") private val resultQueueId: String
+    @Value("\${watchtower.crawl-queue.result-queue-id}") private val resultQueueId: String,
 ) : CrawlQueueClient {
     /** 요청을 한 번에 넣음. OCI Queue 는 일부만 넣지 않고, 실패하면 모두 넣지 않음 */
     override fun sendCrawlRequests(crawlRequestMessageDtos: List<CrawlRequestMessageDto>) {
@@ -44,9 +44,9 @@ class OciQueueClient(
                             PutMessagesDetailsEntry.builder()
                                 .content(objectMapper.writeValueAsString(it))
                                 .build()
-                        }
+                        },
                     )
-                    .build()
+                    .build(),
             )
             .build()
 
@@ -73,7 +73,7 @@ class OciQueueClient(
             .deleteMessagesDetails(
                 DeleteMessagesDetails.builder()
                     .entries(receipts.map { DeleteMessagesDetailsEntry.builder().receipt(it).build() })
-                    .build()
+                    .build(),
             )
             .build()
 

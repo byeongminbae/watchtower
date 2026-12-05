@@ -15,12 +15,12 @@ import java.time.Duration
 class StatsService(
     private val towerAccessor: TowerAccessor,
     private val memberAccessor: MemberAccessor,
-    private val timeProvider: TimeProvider
+    private val timeProvider: TimeProvider,
 ) {
     fun getTowerStats(): TowerStatsResponseDto {
         val countByStatus = TowerStatus.entries.associateWith {
             towerAccessor.countTowers(
-                status = it
+                status = it,
             )
         }
 
@@ -30,7 +30,7 @@ class StatsService(
             errorCount = countByStatus.getValue(TowerStatus.ERROR),
             runningCount = countByStatus.getValue(TowerStatus.RUNNING),
             pausedCount = countByStatus.getValue(TowerStatus.PAUSED),
-            suspendedCount = countByStatus.getValue(TowerStatus.SUSPENDED)
+            suspendedCount = countByStatus.getValue(TowerStatus.SUSPENDED),
         )
     }
 
@@ -39,7 +39,7 @@ class StatsService(
             totalCount = memberAccessor.countMembers(),
             activeCount = memberAccessor.countActiveMembers(),
             bannedCount = memberAccessor.countBannedMembers(),
-            deletedCount = memberAccessor.countDeletedMembers()
+            deletedCount = memberAccessor.countDeletedMembers(),
         )
     }
 
@@ -52,20 +52,20 @@ class StatsService(
         return AuthStatsResponseDto(
             signUps = PeriodStats(
                 last7Days = memberAccessor.countSignedUpMembers(
-                    signedUpAfter = now.minus(last7Days)
+                    signedUpAfter = now.minus(last7Days),
                 ),
                 last30Days = memberAccessor.countSignedUpMembers(
-                    signedUpAfter = now.minus(last30Days)
-                )
+                    signedUpAfter = now.minus(last30Days),
+                ),
             ),
             signIns = PeriodStats(
                 last7Days = memberAccessor.countSignedInMembers(
-                    signedInAfter = now.minus(last7Days)
+                    signedInAfter = now.minus(last7Days),
                 ),
                 last30Days = memberAccessor.countSignedInMembers(
-                    signedInAfter = now.minus(last30Days)
-                )
-            )
+                    signedInAfter = now.minus(last30Days),
+                ),
+            ),
         )
     }
 }

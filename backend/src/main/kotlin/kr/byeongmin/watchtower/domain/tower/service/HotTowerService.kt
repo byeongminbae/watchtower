@@ -6,9 +6,7 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
 @Service
-class HotTowerService(
-    private val hotTowerAccessor: HotTowerAccessor
-) {
+class HotTowerService(private val hotTowerAccessor: HotTowerAccessor) {
     fun getTrendingTowers(): List<HotTowerResponseDto> {
         return hotTowerAccessor.findHotTowers().map { HotTowerResponseDto.from(it) }
     }

@@ -9,16 +9,16 @@ import org.mockito.kotlin.verify
 class DiscordAccountTest {
     @Test
     fun `소셜 계정으로 다뤄도 Discord 계정에 보내는 알림은 Discord 계정용 발송으로 보냄`() {
-        /** given */
+        // given
         val discordAccount = DiscordAccount.of(mock<Member>(), "80351110224678912")
         val socialAccount: SocialAccount = discordAccount
         val socialAccountNotifier = mock<SocialAccountNotifier>()
         val screenshot = byteArrayOf(1, 2, 3)
 
-        /** when */
+        // when
         socialAccount.sendNotification(socialAccountNotifier, "알림 내용", screenshot)
 
-        /** then */
+        // then
         verify(socialAccountNotifier).send(discordAccount, "알림 내용", screenshot)
     }
 }

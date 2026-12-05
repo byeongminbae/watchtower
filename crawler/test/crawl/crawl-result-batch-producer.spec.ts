@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { Policy } from '../../src/config/policy.js';
+import * as Policy from '../../src/config/policy.js';
 import { CrawlResultBatchProducer } from '../../src/crawl/crawl-result-batch-producer.js';
 import type { RequestQueue, ResultQueue } from '../../src/crawl/interfaces/queue.js';
 
@@ -9,9 +9,12 @@ describe('CrawlResultBatchProducer', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
-    resultQueue = { publishAll: vi.fn(async () => {}) };
-    requestQueue = { receive: vi.fn(async () => []), completeAll: vi.fn(async () => {}) };
+    vi.spyOn(Logger.prototype, 'error').mockReturnValue(undefined);
+    resultQueue = { publishAll: vi.fn<ResultQueue['publishAll']>().mockResolvedValue(undefined) };
+    requestQueue = {
+      receive: vi.fn<RequestQueue['receive']>().mockResolvedValue([]),
+      completeAll: vi.fn<RequestQueue['completeAll']>().mockResolvedValue(undefined),
+    };
   });
 
   afterEach(() => {
@@ -24,9 +27,11 @@ describe('CrawlResultBatchProducer', () => {
 
     // when
     for (let index = 0; index < Policy.QUEUE_BATCH_SIZE; index++) {
-      producer.add(`receipt-${index}`, `result-${index}`);
+      producer.add(`receipt-${String(index)}`, `result-${String(index)}`);
     }
-    await vi.waitFor(() => expect(requestQueue.completeAll).toHaveBeenCalled());
+    await vi.waitFor(() => {
+      expect(requestQueue.completeAll).toHaveBeenCalled();
+    });
 
     // then
     expect(resultQueue.publishAll).toHaveBeenCalledTimes(1);
@@ -49,9 +54,7 @@ describe('CrawlResultBatchProducer', () => {
 
   it('발행에 실패하면 요청을 완료 처리하지 않아 다시 전달받게 함', async () => {
     // given
-    resultQueue.publishAll = vi.fn(async () => {
-      throw new Error('결과 큐 장애');
-    });
+    resultQueue.publishAll = vi.fn<ResultQueue['publishAll']>().mockRejectedValue(new Error('결과 큐 장애'));
     const producer = new CrawlResultBatchProducer(requestQueue, resultQueue);
     producer.add('receipt-1', 'result-1');
 

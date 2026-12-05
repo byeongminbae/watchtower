@@ -22,7 +22,7 @@ class TowerMaintenanceService(
     private val towerAccessor: TowerAccessor,
     private val snapshotStorageClient: SnapshotStorageClient,
     private val transactionTemplate: TransactionTemplate,
-    private val timeProvider: TimeProvider
+    private val timeProvider: TimeProvider,
 ) {
     /**
      * 객체를 먼저 지워서 DB 삭제가 실패해도 다음 실행에서 다시 지울 수 있게 함
@@ -34,10 +34,10 @@ class TowerMaintenanceService(
         val createdBefore = now.minus(TowerPolicy.SNAPSHOT_RETENTION_PERIOD)
 
         var deletedCount = 0L
-        while (true) { // TODO: 읽기 불편함. 개선해야할듯
+        while (true) {
             val expiredSnapshots = towerSnapshotAccessor.findExpiredSnapshotsExceptLatest(
                 createdBefore = createdBefore,
-                limit = TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE
+                limit = TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE,
             )
             if (expiredSnapshots.isEmpty()) {
                 return deletedCount
@@ -50,7 +50,7 @@ class TowerMaintenanceService(
             deletedCount += transactionTemplate.execute {
                 towerSnapshotAccessor.deleteSnapshots(
                     snapshotIds = expiredSnapshots.map { it.persistedId },
-                    deletedAt = now
+                    deletedAt = now,
                 )
             }
         }
@@ -62,7 +62,7 @@ class TowerMaintenanceService(
         val now = timeProvider.now()
         return towerAccessor.pauseTowersOfInactiveMembers(
             lastSignInBefore = now.minus(MemberPolicy.INACTIVITY_PERIOD),
-            updatedAt = now
+            updatedAt = now,
         )
     }
 

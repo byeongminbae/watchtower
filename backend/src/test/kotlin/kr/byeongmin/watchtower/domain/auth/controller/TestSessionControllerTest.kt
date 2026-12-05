@@ -27,11 +27,11 @@ import org.springframework.context.annotation.Import
 import org.springframework.mock.web.MockHttpSession
 import org.springframework.security.authentication.LockedException
 import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService
 import org.springframework.security.oauth2.core.user.OAuth2User
+import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.TestPropertySource
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig
@@ -79,7 +79,7 @@ class TestSessionControllerTest {
 
     @Test
     fun `로컬에서 테스트 세션을 발급하면 해당 회원의 실제 권한으로 로그인됨`() {
-        /** given */
+        // given
         val member = mock<Member> {
             on { role } doReturn MemberRole.ADMIN
         }
@@ -87,16 +87,16 @@ class TestSessionControllerTest {
         val session = MockHttpSession()
         val csrf = getCsrfHeader(session)
 
-        /** when */
+        // when
         val issueResult = mvc.perform(
             post("/api/v1/auth/test-session")
                 .session(session)
                 .param("memberId", memberId.toString())
-                .header(csrf.first, csrf.second)
+                .header(csrf.first, csrf.second),
         )
         val sessionResult = mvc.perform(get("/api/v1/auth/session").session(session))
 
-        /** then */
+        // then
         issueResult.andExpect(status().isOk)
         sessionResult
             .andExpect(jsonPath("$.memberId").value(memberId))
@@ -105,13 +105,13 @@ class TestSessionControllerTest {
 
     @Test
     fun `CSRF 토큰이 없으면 테스트 세션을 발급할 수 없음`() {
-        /** given */
+        // given
         val request = post("/api/v1/auth/test-session").param("memberId", memberId.toString())
 
-        /** when */
+        // when
         val result = mvc.perform(request)
 
-        /** then */
+        // then
         result
             .andExpect(status().isForbidden)
             .andExpect(jsonPath("$.detail").value("권한이 없어요."))
@@ -121,7 +121,7 @@ class TestSessionControllerTest {
 
     @Test
     fun `정지된 회원은 테스트 세션도 발급할 수 없음`() {
-        /** given */
+        // given
         val member = mock<Member> {
             on { ensureSignInAllowed() } doThrow LockedException("정지된 계정")
         }
@@ -129,16 +129,16 @@ class TestSessionControllerTest {
         val session = MockHttpSession()
         val csrf = getCsrfHeader(session)
 
-        /** when */
+        // when
         val issueResult = mvc.perform(
             post("/api/v1/auth/test-session")
                 .session(session)
                 .param("memberId", memberId.toString())
-                .header(csrf.first, csrf.second)
+                .header(csrf.first, csrf.second),
         )
         val sessionResult = mvc.perform(get("/api/v1/auth/session").session(session))
 
-        /** then */
+        // then
         issueResult
             .andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.detail").value("정지된 계정"))
@@ -151,14 +151,14 @@ class TestSessionControllerTest {
     @ValueSource(strings = ["prod", "dev"])
     fun `운영 및 개발 프로필에서는 테스트 세션 발급 기능을 등록하지 않음`(profile: String) {
         AnnotationConfigApplicationContext().use { applicationContext ->
-            /** given */
+            // given
             applicationContext.environment.setActiveProfiles(profile)
             applicationContext.register(TestSessionController::class.java)
 
-            /** when */
+            // when
             applicationContext.refresh()
 
-            /** then */
+            // then
             assertTrue(applicationContext.getBeansOfType(TestSessionController::class.java).isEmpty())
         }
     }
@@ -178,7 +178,7 @@ class TestSessionControllerTest {
         SecurityConfig::class,
         TestSessionController::class,
         AuthController::class,
-        GlobalExceptionHandler::class
+        GlobalExceptionHandler::class,
     )
     class TestConfig {
         private val objectMapper = jacksonObjectMapper()

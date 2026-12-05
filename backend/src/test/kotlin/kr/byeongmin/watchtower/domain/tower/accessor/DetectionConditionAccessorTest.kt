@@ -18,27 +18,27 @@ class DetectionConditionAccessorTest {
 
     @Test
     fun `소유한 타워가 있으면 감지 조건이 없어도 빈 목록을 조회할 수 있음`() {
-        /** given */
+        // given
         whenever(querydslRepository.findByTowerIdAndMemberId(7L, 21L)).thenReturn(emptyList())
 
-        /** when */
+        // when
         val conditions = accessor.getOwnedDetectionConditions(towerId = 7L, memberId = 21L)
 
-        /** then */
+        // then
         assertTrue(conditions.isEmpty())
     }
 
     @Test
     fun `소유한 타워가 없으면 감지 조건 목록을 조회할 수 없음`() {
-        /** given */
+        // given
         whenever(querydslRepository.findByTowerIdAndMemberId(7L, 21L)).thenReturn(null)
 
-        /** when */
+        // when
         val exception = assertFailsWith<ResponseStatusException> {
             accessor.getOwnedDetectionConditions(towerId = 7L, memberId = 21L)
         }
 
-        /** then */
+        // then
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 }

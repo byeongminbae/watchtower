@@ -8,7 +8,14 @@ import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import org.junit.jupiter.api.Test
-import org.mockito.kotlin.*
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionStatus
 import org.springframework.transaction.support.TransactionTemplate
@@ -34,7 +41,7 @@ class TowerMaintenanceServiceTest {
         towerAccessor = towerAccessor,
         snapshotStorageClient = snapshotStorageClient,
         transactionTemplate = TransactionTemplate(transactionManager),
-        timeProvider = timeProvider
+        timeProvider = timeProvider,
     )
 
     private val retentionCutoff = now.minus(TowerPolicy.SNAPSHOT_RETENTION_PERIOD)
@@ -48,21 +55,21 @@ class TowerMaintenanceServiceTest {
 
     @Test
     fun `보관 기간이 지난 스냅샷의 버킷 객체를 먼저 지운 뒤 스냅샷을 논리 삭제함`() {
-        /** given */
+        // given
         val snapshot = expiredSnapshot(1L, listOf("towers/7/2026-09-01T00:00:00.000Z.txt", "screenshot.png"))
         whenever(
             towerSnapshotAccessor.findExpiredSnapshotsExceptLatest(
                 retentionCutoff,
-                TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE
-            )
+                TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE,
+            ),
         )
             .thenReturn(listOf(snapshot), emptyList())
         whenever(towerSnapshotAccessor.deleteSnapshots(listOf(1L), now)).thenReturn(1L)
 
-        /** when */
+        // when
         val deletedCount = towerMaintenanceService.deleteExpiredSnapshots()
 
-        /** then */
+        // then
         assertEquals(1L, deletedCount)
         inOrder(snapshotStorageClient, towerSnapshotAccessor) {
             verify(snapshotStorageClient).deleteObject("towers/7/2026-09-01T00:00:00.000Z.txt")
@@ -73,50 +80,50 @@ class TowerMaintenanceServiceTest {
 
     @Test
     fun `정리할 스냅샷이 남지 않을 때까지 묶음 단위로 다시 조회해 지움`() {
-        /** given */
+        // given
         val fullBatch = (1L..TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE).map {
             expiredSnapshot(
                 it,
-                listOf("text-$it.txt")
+                listOf("text-$it.txt"),
             )
         }
         val lastBatch = listOf(expiredSnapshot(1_000L, listOf("text-1000.txt")))
         whenever(
             towerSnapshotAccessor.findExpiredSnapshotsExceptLatest(
                 retentionCutoff,
-                TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE
-            )
+                TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE,
+            ),
         )
             .thenReturn(fullBatch, lastBatch, emptyList())
         whenever(towerSnapshotAccessor.deleteSnapshots(any(), any()))
             .thenReturn(TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE, 1L)
 
-        /** when */
+        // when
         val deletedCount = towerMaintenanceService.deleteExpiredSnapshots()
 
-        /** then */
+        // then
         assertEquals(TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE + 1, deletedCount)
         verify(towerSnapshotAccessor, times(3)).findExpiredSnapshotsExceptLatest(
             retentionCutoff,
-            TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE
+            TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE,
         )
     }
 
     @Test
     fun `정리할 스냅샷이 없으면 아무것도 지우지 않고 삭제 건수는 0임`() {
-        /** given */
+        // given
         whenever(
             towerSnapshotAccessor.findExpiredSnapshotsExceptLatest(
                 retentionCutoff,
-                TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE
-            )
+                TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE,
+            ),
         )
             .thenReturn(emptyList())
 
-        /** when */
+        // when
         val deletedCount = towerMaintenanceService.deleteExpiredSnapshots()
 
-        /** then */
+        // then
         assertEquals(0L, deletedCount)
         verify(snapshotStorageClient, never()).deleteObject(any())
         verify(towerSnapshotAccessor, never()).deleteSnapshots(any(), any())
@@ -124,63 +131,63 @@ class TowerMaintenanceServiceTest {
 
     @Test
     fun `버킷 객체를 지우지 못하면 스냅샷을 논리 삭제하지 않고 다음 실행에서 다시 지우도록 남김`() {
-        /** given */
+        // given
         val snapshot = expiredSnapshot(1L, listOf("towers/7/2026-09-01T00:00:00.000Z.txt"))
         whenever(
             towerSnapshotAccessor.findExpiredSnapshotsExceptLatest(
                 retentionCutoff,
-                TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE
-            )
+                TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE,
+            ),
         )
             .thenReturn(listOf(snapshot))
         whenever(snapshotStorageClient.deleteObject(any()))
             .thenThrow(RuntimeException("외부 서비스 실패"))
 
-        /** when */
+        // when
         assertFailsWith<RuntimeException> { towerMaintenanceService.deleteExpiredSnapshots() }
 
-        /** then */
+        // then
         verify(towerSnapshotAccessor, never()).deleteSnapshots(any(), any())
     }
 
     @Test
     fun `휴면 기간이 지난 회원의 타워를 일시정지할 수 있음`() {
-        /** given */
+        // given
         val inactivityCutoff = now.minus(MemberPolicy.INACTIVITY_PERIOD)
         whenever(towerAccessor.pauseTowersOfInactiveMembers(inactivityCutoff, now))
             .thenReturn(2L)
 
-        /** when */
+        // when
         val pausedCount = towerMaintenanceService.pauseTowersOfInactiveMembers()
 
-        /** then */
+        // then
         assertEquals(2L, pausedCount)
     }
 
     @Test
     fun `휴면으로 정지할 타워가 없으면 정지 건수는 0임`() {
-        /** given */
+        // given
         val inactivityCutoff = now.minus(MemberPolicy.INACTIVITY_PERIOD)
         whenever(towerAccessor.pauseTowersOfInactiveMembers(inactivityCutoff, now))
             .thenReturn(0L)
 
-        /** when */
+        // when
         val pausedCount = towerMaintenanceService.pauseTowersOfInactiveMembers()
 
-        /** then */
+        // then
         assertEquals(0L, pausedCount)
         verify(towerAccessor).pauseTowersOfInactiveMembers(inactivityCutoff, now)
     }
 
     @Test
     fun `크롤링 결과를 기다릴 기한이 지난 타워를 실패로 바꿈`() {
-        /** given */
+        // given
         whenever(towerAccessor.markTimedOutTowersAsError(now)).thenReturn(2L)
 
-        /** when */
+        // when
         val markedCount = towerMaintenanceService.markTimedOutTowersAsError()
 
-        /** then */
+        // then
         assertEquals(2L, markedCount)
     }
 }

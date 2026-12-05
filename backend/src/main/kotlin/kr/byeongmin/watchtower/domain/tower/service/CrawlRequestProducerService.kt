@@ -22,7 +22,7 @@ class CrawlRequestProducerService(
     private val towerAccessor: TowerAccessor,
     private val towerSnapshotAccessor: TowerSnapshotAccessor,
     private val transactionTemplate: TransactionTemplate,
-    private val timeProvider: TimeProvider
+    private val timeProvider: TimeProvider,
 ) {
     @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
     fun requestScheduledCrawls() {
@@ -57,9 +57,9 @@ class CrawlRequestProducerService(
                     tower = it,
                     latestSnapshot = latestSnapshots[it.id],
                     triggeredBy = triggeredBy,
-                    jobStartedAt = jobStartedAt
+                    jobStartedAt = jobStartedAt,
                 )
-            }
+            },
         )
     }
 }

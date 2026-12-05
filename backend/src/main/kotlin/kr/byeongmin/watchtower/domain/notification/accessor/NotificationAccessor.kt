@@ -5,9 +5,7 @@ import kr.byeongmin.watchtower.domain.notification.repository.NotificationReposi
 import org.springframework.stereotype.Component
 
 @Component
-class NotificationAccessor(
-    private val notificationRepository: NotificationRepository
-) {
+class NotificationAccessor(private val notificationRepository: NotificationRepository) {
     fun save(notification: Notification): Notification {
         return notificationRepository.save(notification)
     }

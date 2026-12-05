@@ -22,20 +22,20 @@ import { OciQueue } from './oci-queue.js';
               OciQueue.of(
                 authenticationDetailsProvider,
                 environmentConfig.requestQueueId,
-                environmentConfig.requestQueueEndpoint
+                environmentConfig.requestQueueEndpoint,
               ),
               OciQueue.of(
                 authenticationDetailsProvider,
                 environmentConfig.resultQueueId,
-                environmentConfig.resultQueueEndpoint
+                environmentConfig.resultQueueEndpoint,
               ),
-              new OciObjectStorage(objectStorageClient, objectStorageNamespace, environmentConfig.bucketName)
+              new OciObjectStorage(objectStorageClient, objectStorageNamespace, environmentConfig.bucketName),
             );
-          })
+          }),
         );
-      }
-    }
+      },
+    },
   ],
-  exports: [CrawlEnvironments]
+  exports: [CrawlEnvironments],
 })
 export class OciModule {}

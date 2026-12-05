@@ -25,7 +25,7 @@ class MemberSessionAccessorTest {
         .build()
     private val sessionRepository = JdbcIndexedSessionRepository(
         JdbcTemplate(dataSource),
-        TransactionTemplate(DataSourceTransactionManager(dataSource))
+        TransactionTemplate(DataSourceTransactionManager(dataSource)),
     )
     private val memberSessionAccessor = MemberSessionAccessor(sessionRepository)
 
@@ -34,7 +34,7 @@ class MemberSessionAccessorTest {
         val session = sessionRepository.createSession()
         session.setAttribute(
             HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
-            SecurityContextImpl(OAuth2AuthenticationToken(principal, principal.authorities, "discord"))
+            SecurityContextImpl(OAuth2AuthenticationToken(principal, principal.authorities, "discord")),
         )
         sessionRepository.save(session)
         return session.id
@@ -42,15 +42,15 @@ class MemberSessionAccessorTest {
 
     @Test
     fun `회원의 세션을 무효화하면 그 회원이 여러 기기에서 로그인한 세션만 모두 사라짐`() {
-        /** given */
+        // given
         val desktopSessionId = signIn(sessionRepository, memberId = 7L)
         val mobileSessionId = signIn(sessionRepository, memberId = 7L)
         val otherMemberSessionId = signIn(sessionRepository, memberId = 77L)
 
-        /** when */
+        // when
         memberSessionAccessor.invalidateSessions(7L)
 
-        /** then */
+        // then
         assertNull(sessionRepository.findById(desktopSessionId))
         assertNull(sessionRepository.findById(mobileSessionId))
         assertNotNull(sessionRepository.findById(otherMemberSessionId))

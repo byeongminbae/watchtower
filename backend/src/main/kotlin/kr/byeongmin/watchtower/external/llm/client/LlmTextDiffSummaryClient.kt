@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component
 @Component
 class LlmTextDiffSummaryClient(
     private val openAiClient: OpenAIClient,
-    @Value("\${watchtower.llm.model}") private val model: String
+    @Value("\${watchtower.llm.model}") private val model: String,
 ) : TextDiffSummaryClient {
     private val logger = KotlinLogging.logger {}
 

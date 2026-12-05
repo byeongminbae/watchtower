@@ -24,16 +24,18 @@ class InMemoryRequestQueue implements RequestQueue {
     return this.messages.splice(0, limit);
   }
 
-  async completeAll(receipts: readonly string[]): Promise<void> {
+  completeAll(receipts: readonly string[]): Promise<void> {
     this.completedReceipts.push(...receipts);
+    return Promise.resolve();
   }
 }
 
 class InMemoryResultQueue implements ResultQueue {
   readonly published: string[] = [];
 
-  async publishAll(contents: readonly string[]): Promise<void> {
+  publishAll(contents: readonly string[]): Promise<void> {
     this.published.push(...contents);
+    return Promise.resolve();
   }
 }
 
@@ -45,10 +47,10 @@ describe('크롤러 (e2e)', () => {
   let prodResultQueue: InMemoryResultQueue;
   let savedBuckets: string[];
   let compileModule: (isolationCheck: Pick<InternalNetworkIsolationCheck, 'onModuleInit'>) => Promise<TestingModule>;
-  const passingIsolationCheck = { onModuleInit: async () => undefined };
+  const passingIsolationCheck = { onModuleInit: () => Promise.resolve() };
 
   beforeEach(async () => {
-    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger.prototype, 'error').mockReturnValue(undefined);
     devRequestQueue = new InMemoryRequestQueue([]);
     prodRequestQueue = new InMemoryRequestQueue([
       {
@@ -59,33 +61,32 @@ describe('크롤러 (e2e)', () => {
           triggeredByMemberId: null,
           previousTextHash: null,
           previousImageHash: null,
-          jobStartedAt: '2026-10-30T00:00:00.123456Z'
+          jobStartedAt: '2026-10-30T00:00:00.123456Z',
         }),
         receipt: 'prod-1',
-        deliveryCount: 1
-      }
+        deliveryCount: 1,
+      },
     ]);
     devResultQueue = new InMemoryResultQueue();
     prodResultQueue = new InMemoryResultQueue();
     savedBuckets = [];
 
     const pageFetcher: PageFetcher = {
-      fetchPage: async () => {
-        return new FetchedPage('https://example.com', 200, '재입고 알림', null, null);
-      }
+      fetchPage: () => Promise.resolve(new FetchedPage('https://example.com', 200, '재입고 알림', null, null)),
     };
     const pageContentStorageOf = (bucketName: string): PageContentStorage => {
       return {
-        saveText: async () => {
+        saveText: () => {
           savedBuckets.push(bucketName);
+          return Promise.resolve();
         },
-        saveScreenshot: async () => {}
+        saveScreenshot: () => Promise.resolve(),
       };
     };
 
     compileModule = (isolationCheck) =>
       Test.createTestingModule({
-        imports: [ConfigModule.forRoot({ isGlobal: true, load: [() => ({ concurrency: 2 })] }), CrawlModule]
+        imports: [ConfigModule.forRoot({ isGlobal: true, load: [() => ({ concurrency: 2 })] }), CrawlModule],
       })
         // 호스트 방화벽 검사는 실제 인스턴스 메타데이터 주소에 연결을 시도하므로 테스트마다 검사 결과를 정해서 넣음
         .overrideProvider(InternalNetworkIsolationCheck)
@@ -95,14 +96,19 @@ describe('크롤러 (e2e)', () => {
         .overrideProvider(CrawlEnvironments)
         .useValue(
           new CrawlEnvironments([
-            new CrawlEnvironment('dev', devRequestQueue, devResultQueue, pageContentStorageOf('watchtower-snapshot-dev')),
+            new CrawlEnvironment(
+              'dev',
+              devRequestQueue,
+              devResultQueue,
+              pageContentStorageOf('watchtower-snapshot-dev'),
+            ),
             new CrawlEnvironment(
               'prod',
               prodRequestQueue,
               prodResultQueue,
-              pageContentStorageOf('watchtower-snapshot-prod')
-            )
-          ])
+              pageContentStorageOf('watchtower-snapshot-prod'),
+            ),
+          ]),
         )
         .compile();
     moduleRef = await compileModule(passingIsolationCheck);
@@ -113,13 +119,15 @@ describe('크롤러 (e2e)', () => {
 
     // when
     await moduleRef.init();
-    await vi.waitFor(() => expect(savedBuckets).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(savedBuckets).toHaveLength(1);
+    });
     await moduleRef.close();
 
     // then
     expect(savedBuckets).toEqual(['watchtower-snapshot-prod']);
-    expect(prodResultQueue.published.map((content) => JSON.parse(content))).toEqual([
-      expect.objectContaining({ towerId: 7, crawlerResultCode: 'FETCHED', pageHttpStatusCode: 200 })
+    expect(prodResultQueue.published.map((content): unknown => JSON.parse(content))).toEqual([
+      expect.objectContaining({ towerId: 7, crawlerResultCode: 'FETCHED', pageHttpStatusCode: 200 }),
     ]);
     expect(devResultQueue.published).toEqual([]);
     expect(prodRequestQueue.completedReceipts).toEqual(['prod-1']);
@@ -128,9 +136,8 @@ describe('크롤러 (e2e)', () => {
   it('호스트 방화벽 검사가 실패하면 기동을 멈추고 큐에서 요청을 하나도 받지 않음', async () => {
     // given
     const failingIsolationCheck = {
-      onModuleInit: async () => {
-        throw new Error('크롤러 컨테이너가 인스턴스 메타데이터에 접근할 수 있어 기동을 멈춤');
-      }
+      onModuleInit: () =>
+        Promise.reject(new Error('크롤러 컨테이너가 인스턴스 메타데이터에 접근할 수 있어 기동을 멈춤')),
     };
     const blockedModuleRef = await compileModule(failingIsolationCheck);
 

@@ -19,22 +19,22 @@ class StatsServiceTest {
     private val statsService = StatsService(
         towerAccessor = towerAccessor,
         memberAccessor = memberAccessor,
-        timeProvider = timeProvider
+        timeProvider = timeProvider,
     )
 
     @Test
     fun `관리자는 전체 타워 수와 상태별 타워 수를 조회할 수 있음`() {
-        /** given */
+        // given
         whenever(towerAccessor.countTowers(TowerStatus.READY)).thenReturn(5L)
         whenever(towerAccessor.countTowers(TowerStatus.ERROR)).thenReturn(4L)
         whenever(towerAccessor.countTowers(TowerStatus.RUNNING)).thenReturn(2L)
         whenever(towerAccessor.countTowers(TowerStatus.PAUSED)).thenReturn(3L)
         whenever(towerAccessor.countTowers(TowerStatus.SUSPENDED)).thenReturn(1L)
 
-        /** when */
+        // when
         val response = statsService.getTowerStats()
 
-        /** then */
+        // then
         assertEquals(15L, response.totalCount)
         assertEquals(5L, response.readyCount)
         assertEquals(4L, response.errorCount)
@@ -45,16 +45,16 @@ class StatsServiceTest {
 
     @Test
     fun `관리자는 전체 회원 수와 상태별 회원 수를 조회할 수 있음`() {
-        /** given */
+        // given
         whenever(memberAccessor.countMembers()).thenReturn(10L)
         whenever(memberAccessor.countActiveMembers()).thenReturn(8L)
         whenever(memberAccessor.countBannedMembers()).thenReturn(2L)
         whenever(memberAccessor.countDeletedMembers()).thenReturn(4L)
 
-        /** when */
+        // when
         val response = statsService.getMemberStats()
 
-        /** then */
+        // then
         assertEquals(10L, response.totalCount)
         assertEquals(8L, response.activeCount)
         assertEquals(2L, response.bannedCount)
@@ -63,17 +63,17 @@ class StatsServiceTest {
 
     @Test
     fun `관리자는 최근 7일과 30일의 가입 회원 수와 로그인 회원 수를 조회할 수 있음`() {
-        /** given */
+        // given
         whenever(timeProvider.now()).thenReturn(now)
         whenever(memberAccessor.countSignedUpMembers(now.minusDays(7))).thenReturn(3L)
         whenever(memberAccessor.countSignedUpMembers(now.minusDays(30))).thenReturn(12L)
         whenever(memberAccessor.countSignedInMembers(now.minusDays(7))).thenReturn(7L)
         whenever(memberAccessor.countSignedInMembers(now.minusDays(30))).thenReturn(14L)
 
-        /** when */
+        // when
         val response = statsService.getAuthStats()
 
-        /** then */
+        // then
         assertEquals(3L, response.signUps.last7Days)
         assertEquals(12L, response.signUps.last30Days)
         assertEquals(7L, response.signIns.last7Days)

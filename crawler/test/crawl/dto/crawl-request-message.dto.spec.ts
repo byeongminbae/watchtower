@@ -15,7 +15,7 @@ function requestContent(overrides: Record<string, unknown>): string {
     previousTextHash: TEXT_HASH,
     previousImageHash: IMAGE_HASH,
     jobStartedAt: JOB_STARTED_AT,
-    ...overrides
+    ...overrides,
   });
 }
 
@@ -35,7 +35,7 @@ describe('CrawlRequestMessage.from', () => {
       triggeredByMemberId: 21,
       previousTextHash: TEXT_HASH,
       previousImageHash: IMAGE_HASH,
-      jobStartedAt: JOB_STARTED_AT
+      jobStartedAt: JOB_STARTED_AT,
     });
   });
 
@@ -44,7 +44,7 @@ describe('CrawlRequestMessage.from', () => {
     const content = requestContent({
       extraction: { detectionAreaSelector: null, collectImageHashes: false, ignoreDateTime: false },
       previousTextHash: null,
-      previousImageHash: null
+      previousImageHash: null,
     });
 
     // when
@@ -55,7 +55,7 @@ describe('CrawlRequestMessage.from', () => {
       towerId: 1,
       extraction: { detectionAreaSelector: null },
       previousTextHash: null,
-      previousImageHash: null
+      previousImageHash: null,
     });
   });
 
@@ -84,12 +84,13 @@ describe('CrawlRequestMessage.from', () => {
 
   it('텍스트 저장 위치는 같은 텍스트라도 크롤링 시작 시각마다 다름', () => {
     // given
-    const request = CrawlRequestMessage.from(requestContent({}))!;
+    const request = CrawlRequestMessage.from(requestContent({}));
+    assert.isNotNull(request);
 
     // when
     const objectNames = [
       request.toTextObjectName(new Date('2026-10-30T00:00:01.000Z')),
-      request.toTextObjectName(new Date('2026-10-30T00:10:01.000Z'))
+      request.toTextObjectName(new Date('2026-10-30T00:10:01.000Z')),
     ];
 
     // then
@@ -98,7 +99,8 @@ describe('CrawlRequestMessage.from', () => {
 
   it('스크린샷은 같은 크롤링의 텍스트와 같은 위치에 PNG 확장자로 저장함', () => {
     // given
-    const request = CrawlRequestMessage.from(requestContent({}))!;
+    const request = CrawlRequestMessage.from(requestContent({}));
+    assert.isNotNull(request);
     const crawlingStartedAt = new Date('2026-10-30T00:00:01.000Z');
 
     // when
@@ -110,13 +112,14 @@ describe('CrawlRequestMessage.from', () => {
 
   it('날짜와 시간을 무시하면 날짜와 시간을 뺀 해시로 텍스트와 이미지가 모두 같아야 같은 내용으로 판단함', () => {
     // given
-    const request = CrawlRequestMessage.from(requestContent({}))!;
+    const request = CrawlRequestMessage.from(requestContent({}));
+    assert.isNotNull(request);
 
     // when
     const results = [
       request.hasSameContentAsPrevious(new ContentHashes('d'.repeat(64), TEXT_HASH, IMAGE_HASH)),
       request.hasSameContentAsPrevious(new ContentHashes('d'.repeat(64), 'f'.repeat(64), IMAGE_HASH)),
-      request.hasSameContentAsPrevious(new ContentHashes('d'.repeat(64), TEXT_HASH, null))
+      request.hasSameContentAsPrevious(new ContentHashes('d'.repeat(64), TEXT_HASH, null)),
     ];
 
     // then
@@ -125,7 +128,8 @@ describe('CrawlRequestMessage.from', () => {
 
   it('날짜와 시간을 무시하지 않으면 원문 해시로 비교함', () => {
     // given
-    const request = CrawlRequestMessage.from(requestContent({ extraction: { ...extraction, ignoreDateTime: false } }))!;
+    const request = CrawlRequestMessage.from(requestContent({ extraction: { ...extraction, ignoreDateTime: false } }));
+    assert.isNotNull(request);
     const contentHashes = new ContentHashes(TEXT_HASH, 'd'.repeat(64), IMAGE_HASH);
 
     // when
@@ -172,7 +176,7 @@ describe('CrawlRequestMessage.from', () => {
       requestContent({ previousImageHash: 'abc' }),
       requestContent({ jobStartedAt: undefined }),
       requestContent({ jobStartedAt: '2026-10-30' }),
-      requestContent({ jobStartedAt: 'not datetime' })
+      requestContent({ jobStartedAt: 'not datetime' }),
     ]) {
       // given, when
       const request = CrawlRequestMessage.from(content);
