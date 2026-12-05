@@ -22,7 +22,7 @@ class Screenshot private constructor(private val objectName: String, private val
         if (highlights.isEmpty()) {
             return null
         }
-        return Screenshot(objectName, cropWithHighlights(calculateCropArea(highlights), highlights))
+        return Screenshot(objectName, cropWithHighlights(encloseWithPadding(highlights), highlights))
     }
 
     fun toPng(): ByteArray {
@@ -48,7 +48,7 @@ class Screenshot private constructor(private val objectName: String, private val
             .reduceOrNull(Rectangle::union)
     }
 
-    private fun calculateCropArea(highlights: List<Rectangle>): Rectangle {
+    private fun encloseWithPadding(highlights: List<Rectangle>): Rectangle {
         val highlightBounds = highlights.reduce(Rectangle::union)
         return Rectangle(highlightBounds)
             .apply { grow(CROP_PADDING, CROP_PADDING) }

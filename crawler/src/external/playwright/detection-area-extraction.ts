@@ -10,13 +10,17 @@ export interface RectInPage {
   readonly height: number;
 }
 
+export interface HighlightableRects {
+  readonly textRects: RectInPage[];
+  readonly imageRects: RectInPage[];
+  readonly keywordRects: Record<string, RectInPage[]>;
+}
+
 export interface ExtractedDetectionArea {
   readonly text: string;
   readonly imageUrls: string[];
   readonly areaRects: RectInPage[];
-  readonly textRects: RectInPage[];
-  readonly imageRects: RectInPage[];
-  readonly keywordRects: Record<string, RectInPage[]>;
+  readonly highlightableRects: HighlightableRects;
 }
 
 /**
@@ -37,15 +41,17 @@ export function extractDetectionArea({ selector, keywords }: DetectionAreaQuery)
     areaRects:
       selector === null
         ? [measureWholePageRect()]
-        : outermostAreas.map((area) => toRectInPage(area.getBoundingClientRect())),
-    textRects: textNodes.flatMap(measureTextRects).map(toRectInPage),
-    imageRects: images.map((image) => toRectInPage(image.getBoundingClientRect())),
-    keywordRects: Object.fromEntries(
-      keywords.map((keyword) => [
-        keyword,
-        textNodes.flatMap((textNode) => measureKeywordRects(textNode, keyword)).map(toRectInPage),
-      ]),
-    ),
+        : outermostAreas.map((area) => offsetByScroll(area.getBoundingClientRect())),
+    highlightableRects: {
+      textRects: textNodes.flatMap(measureTextRects).map(offsetByScroll),
+      imageRects: images.map((image) => offsetByScroll(image.getBoundingClientRect())),
+      keywordRects: Object.fromEntries(
+        keywords.map((keyword) => [
+          keyword,
+          textNodes.flatMap((textNode) => measureKeywordRects(textNode, keyword)).map(offsetByScroll),
+        ]),
+      ),
+    },
   };
 
   /** 다른 매칭 영역 안에 들어 있지 않은 영역만 고름. 텍스트와 이미지가 중복되지 않게 함 */
@@ -105,7 +111,7 @@ export function extractDetectionArea({ selector, keywords }: DetectionAreaQuery)
     return keywordRects;
   }
 
-  function toRectInPage(rectInViewport: DOMRect): RectInPage {
+  function offsetByScroll(rectInViewport: DOMRect): RectInPage {
     return {
       x: rectInViewport.x + window.scrollX,
       y: rectInViewport.y + window.scrollY,

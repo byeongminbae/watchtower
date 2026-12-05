@@ -5,7 +5,7 @@ import type { Browser, Page } from 'playwright';
 import { WebSocketServer } from 'ws';
 import * as Policy from '../../../src/config/policy.js';
 import type { Extraction } from '../../../src/crawl/dto/crawl-request-message.dto.js';
-import { FetchedPage, PageFetchFailure } from '../../../src/crawl/interfaces/page-fetcher.js';
+import { FetchedPage, PageFetchFailure, type Rectangle } from '../../../src/crawl/interfaces/page-fetcher.js';
 import { PlaywrightPageFetcher } from '../../../src/external/playwright/playwright-page-fetcher.js';
 import { RequestFilter } from '../../../src/external/playwright/request-filter.js';
 import { DnsResolver } from '../../../src/network/dns-resolver.js';
@@ -110,7 +110,7 @@ beforeAll(async () => {
         return;
       case '/highlightable-areas':
         response.end(
-          `<html><body style="margin:0; font-size:20px"><p style="margin:0; height:30px">품절 상품</p><img src="/image-a.png" style="display:block; width:120px; height:80px; margin-top:1000px"><p style="margin:0; height:30px">재입고 알림 재입고</p><p style="display:none">재입고 숨김</p><div class="stock" style="position:absolute; left:40px; top:300px"><img src="/image-c.png" style="display:block; width:50px; height:50px">재입고 3개</div></body></html>`,
+          `<html><body style="margin:0; font-size:20px"><p style="margin:0; height:30px">품절 상품</p><img src="/image-a.png" style="display:block; width:120px; height:80px; margin-top:1000px"><p style="margin:0; height:30px">재입고 알림 재입고</p><p style="display:none">재입고 숨김</p><div class="stock" style="position:absolute; left:40px; top:300px"><img src="/image-c.png" style="display:block; width:50px; height:50px"><p style="margin:0; height:30px">재입고 3개</p></div></body></html>`,
         );
         return;
       case '/scrolled-highlightable-areas':
@@ -126,6 +126,11 @@ beforeAll(async () => {
       case '/too-large':
         response.end(
           `<html><body style="margin:0"><div style="width:${String(Policy.MAX_SCREENSHOT_WIDTH_PIXELS + 500)}px; height:${String(Policy.MAX_SCREENSHOT_HEIGHT_PIXELS + 500)}px">아주 넓고 긴 페이지</div></body></html>`,
+        );
+        return;
+      case '/keyword-beyond-max-size':
+        response.end(
+          `<html><body style="margin:0; font-size:20px"><p style="margin:0; height:30px">재입고</p><div style="height:${String(Policy.MAX_SCREENSHOT_HEIGHT_PIXELS)}px"></div><p style="margin:0; height:30px">재입고</p></body></html>`,
         );
         return;
       case '/large':
@@ -158,6 +163,18 @@ afterAll(() => {
 
 function pngSize(png: Buffer): { width: number; height: number } {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+}
+
+function expectOneAreaInsideRow(
+  areas: readonly Rectangle[] | undefined,
+  row: { x: number; top: number; height: number },
+): void {
+  expect(areas).toHaveLength(1);
+  const [area] = areas ?? [];
+  assert.isDefined(area);
+  expect(area.x).toBe(row.x);
+  expect(area.y).toBeGreaterThanOrEqual(row.top);
+  expect(area.y + area.height).toBeLessThanOrEqual(row.top + row.height);
 }
 
 function replaceScreenshotOfOpenedPage(takeScreenshot: (page: Page) => Promise<Buffer>): void {
@@ -424,7 +441,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     assert.isNotNull(outcome.screenshot);
     const highlightableAreas = outcome.screenshot.highlightableAreas;
     expect(highlightableAreas.imageAreas).toEqual([{ x: 0, y: 0, width: 50, height: 50 }]);
-    expect(highlightableAreas.keywordAreas['재입고']).toEqual([expect.objectContaining({ x: 0, y: 50 })]);
+    expectOneAreaInsideRow(highlightableAreas.keywordAreas['재입고'], { x: 0, top: 50, height: 30 });
     expect(highlightableAreas.keywordAreas['품절']).toEqual([]);
   });
 
@@ -439,7 +456,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     assert.instanceOf(outcome, FetchedPage);
     assert.isNotNull(outcome.screenshot);
     const highlightableAreas = outcome.screenshot.highlightableAreas;
-    expect(highlightableAreas.keywordAreas['재입고']).toEqual([expect.objectContaining({ x: 0, y: 2000 })]);
+    expectOneAreaInsideRow(highlightableAreas.keywordAreas['재입고'], { x: 0, top: 2000, height: 30 });
   });
 
   it('페이지가 스크린샷 최대 크기보다 넓고 길면 최대 가로 폭과 높이까지만 찍음', async () => {
@@ -456,6 +473,19 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
       width: Policy.MAX_SCREENSHOT_WIDTH_PIXELS,
       height: Policy.MAX_SCREENSHOT_HEIGHT_PIXELS,
     });
+  });
+
+  it('스크린샷 최대 크기 밖에 있는 위치는 칠할 수 있는 영역에서 뺌', async () => {
+    // given
+    const url = `${allowedOrigin}/keyword-beyond-max-size`;
+
+    // when
+    const outcome = await pageFetcher.fetchPage(url, { ...wholePage, keywords: ['재입고'] });
+
+    // then
+    assert.instanceOf(outcome, FetchedPage);
+    assert.isNotNull(outcome.screenshot);
+    expectOneAreaInsideRow(outcome.screenshot.highlightableAreas.keywordAreas['재입고'], { x: 0, top: 0, height: 30 });
   });
 
   it('스크린샷 캡처가 실패하면 스크린샷 없이 텍스트와 캡처 오류를 담아 돌려줌', async () => {

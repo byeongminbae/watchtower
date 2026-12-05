@@ -5,12 +5,12 @@ import {
   FetchedPage,
   PageFetchFailure,
   type PageFetchResult,
-  type Screenshot,
+  type Rectangle,
 } from '../../crawl/interfaces/page-fetcher.js';
 import { type DetectionAreaQuery, extractDetectionArea } from './detection-area-extraction.js';
 import { ImageHashRecorder } from './image-hash-recorder.js';
 import type { RequestFilter } from './request-filter.js';
-import { type ScreenshotTarget, toScreenshotTarget } from './screenshot-target.js';
+import { findScreenshotRect, placeOnScreenshot } from './screenshot-areas.js';
 
 export class BrowserTab {
   private constructor(
@@ -56,16 +56,20 @@ export class BrowserTab {
     if (extractedDetectionArea === null) {
       return new PageFetchFailure('INVALID_SELECTOR');
     }
-    const { text, imageUrls } = extractedDetectionArea;
+    const { text, imageUrls, areaRects, highlightableRects } = extractedDetectionArea;
     if (Buffer.byteLength(text) > Policy.MAX_TEXT_BYTES) {
       return new PageFetchFailure('TEXT_TOO_LARGE');
     }
 
     const imageHashes = (await this.imageHashRecorder?.findHashes(imageUrls)) ?? null;
-    const screenshotTarget = toScreenshotTarget(extractedDetectionArea);
+    const screenshotRect = findScreenshotRect(areaRects);
+    if (screenshotRect === null) {
+      return new FetchedPage(mainResponse.url(), mainResponse.status(), text, imageHashes, null);
+    }
     try {
-      const screenshot = await this.takeScreenshot(screenshotTarget);
-      return new FetchedPage(mainResponse.url(), mainResponse.status(), text, imageHashes, screenshot);
+      const png = await this.takeScreenshot(screenshotRect);
+      const highlightableAreas = placeOnScreenshot(highlightableRects, screenshotRect);
+      return new FetchedPage(mainResponse.url(), mainResponse.status(), text, imageHashes, { png, highlightableAreas });
     } catch (error) {
       this.rethrowIfBrowserDisconnected(error);
       return new FetchedPage(mainResponse.url(), mainResponse.status(), text, imageHashes, null, error);
@@ -90,17 +94,8 @@ export class BrowserTab {
     });
   }
 
-  private async takeScreenshot(screenshotTarget: ScreenshotTarget | null): Promise<Screenshot | null> {
-    if (screenshotTarget === null) {
-      return null;
-    }
-    const png = await this.page.screenshot({
-      fullPage: true,
-      clip: screenshotTarget.area,
-      animations: 'disabled',
-      caret: 'hide',
-    });
-    return { png, highlightableAreas: screenshotTarget.highlightableAreas };
+  private takeScreenshot(screenshotRect: Rectangle): Promise<Buffer> {
+    return this.page.screenshot({ fullPage: true, clip: screenshotRect, animations: 'disabled', caret: 'hide' });
   }
 
   private async waitIgnoringTimeout(waiting: Promise<unknown>): Promise<void> {
