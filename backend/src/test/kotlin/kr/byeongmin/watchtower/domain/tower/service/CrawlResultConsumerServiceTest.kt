@@ -5,6 +5,7 @@ import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.dto.CrawlResultMessageDto
 import kr.byeongmin.watchtower.domain.tower.dto.QueueResultMessageDto
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -146,7 +147,7 @@ class CrawlResultConsumerServiceTest {
         crawlResultConsumerService.applyCrawlResults()
 
         // then
-        verify(snapshotStorageClient).deleteObject(highlightableAreasObjectName)
+        verify(snapshotStorageClient).deleteObject(HighlightableAreasObjectName(highlightableAreasObjectName))
         verify(crawlQueueClient).deleteCrawlResults(listOf("receipt"))
     }
 

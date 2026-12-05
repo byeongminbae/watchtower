@@ -4,6 +4,7 @@ import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
+import kr.byeongmin.watchtower.domain.tower.vo.TextHash
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 import java.awt.Rectangle
@@ -219,7 +220,7 @@ class KeywordConditionTest {
     /** 텍스트만 비교하는 조건용 내용. 해시는 텍스트마다 다른 값이면 충분함 */
     private fun textContent(text: String): DetectionContent {
         return DetectionContent(
-            textHash = "hash-of-$text",
+            textHash = TextHash("hash-of-$text"),
             detectionAreaSelector = null,
             imageHash = null,
             textLoader = { text },

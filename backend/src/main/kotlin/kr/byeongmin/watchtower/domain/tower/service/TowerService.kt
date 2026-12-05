@@ -13,7 +13,6 @@ import kr.byeongmin.watchtower.domain.tower.dto.TowerResponseDto
 import kr.byeongmin.watchtower.domain.tower.dto.TowerSnapshotResponseDto
 import kr.byeongmin.watchtower.domain.tower.dto.TowerUpdateRequestDto
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
-import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.external.dns.DnsResolver
 import kr.byeongmin.watchtower.external.google.GoogleFaviconClient
@@ -56,7 +55,7 @@ class TowerService(
         checkIsTowerQuotaExceeded(memberId, member)
         newTower.throwIfConditionQuotaExceeded()
 
-        googleFaviconClient.buildFaviconUrl(newTower.url)?.let {
+        googleFaviconClient.buildFaviconUrl(newTower.url.value)?.let {
             newTower.faviconUrl = it
         }
 
@@ -103,7 +102,7 @@ class TowerService(
         existTower.detectTextChange = towerUpdateRequestDto.detectTextChange
         existTower.detectImageChange = towerUpdateRequestDto.detectImageChange
         existTower.ignoreDateTime = towerUpdateRequestDto.ignoreDateTime
-        existTower.changeDetectionAreaSelector(towerUpdateRequestDto.detectionAreaSelector?.let { CssSelector(it) })
+        existTower.changeDetectionAreaSelector(towerUpdateRequestDto.detectionAreaSelector)
 
         existTower.deleteConditions()
         val newConditions = towerUpdateRequestDto.conditions.map { it.to(existTower) }

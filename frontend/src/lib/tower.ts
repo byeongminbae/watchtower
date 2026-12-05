@@ -9,6 +9,8 @@ import type {
 /** 백엔드 CssSelector.MAX_LENGTH 와 같은 값 */
 export const MAX_DETECTION_AREA_SELECTOR_LENGTH = 500;
 
+export const MAX_TOWER_NAME_LENGTH = 60;
+
 const MISSING_CRAWL_RESULT = "확인 결과를 받지 못했어요. 잠시 뒤 다시 확인해 주세요.";
 const CRAWL_FAILURE_DESCRIPTIONS: Record<CrawlerResultCode, string> = {
   FETCHED:

@@ -2,7 +2,6 @@ package kr.byeongmin.watchtower.domain.tower.dto
 
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
-import jakarta.validation.constraints.NotBlank
 import kr.byeongmin.watchtower.domain.tower.entity.DetectionCondition
 import kr.byeongmin.watchtower.domain.tower.entity.KeywordCondition
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
@@ -22,14 +21,13 @@ sealed interface DetectionConditionCreateRequestDto {
 }
 
 data class KeywordConditionCreateRequestDto(
-    @field:NotBlank
-    val keyword: String,
+    val keyword: Keyword,
     val satisfiedWhen: PresenceChange,
 ) : DetectionConditionCreateRequestDto {
     override fun to(tower: Tower): DetectionCondition {
         return KeywordCondition.from(
             tower = tower,
-            keyword = Keyword(keyword),
+            keyword = keyword,
             satisfiedWhen = satisfiedWhen,
         )
     }

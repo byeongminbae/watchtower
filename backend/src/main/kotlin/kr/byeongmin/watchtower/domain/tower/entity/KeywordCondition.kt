@@ -17,15 +17,13 @@ import java.awt.Rectangle
 @DiscriminatorValue("KEYWORD")
 class KeywordCondition private constructor(
     tower: Tower,
-    keyword: Keyword,
+    val keyword: Keyword,
     @Enumerated(EnumType.STRING)
     val satisfiedWhen: PresenceChange,
 ) : DetectionCondition(tower) {
-    val keyword: String = keyword.value
-
     override fun isConditionSatisfied(previous: DetectionContent, current: DetectionContent): Boolean {
-        val previousOccurrenceCount = countKeywordAppearances(previous.text)
-        val currentOccurrenceCount = countKeywordAppearances(current.text)
+        val previousOccurrenceCount = keyword.countAppearancesIn(previous.text)
+        val currentOccurrenceCount = keyword.countAppearancesIn(current.text)
 
         return satisfiedWhen.hasOccurred(previousCount = previousOccurrenceCount, currentCount = currentOccurrenceCount)
     }
@@ -39,21 +37,6 @@ class KeywordCondition private constructor(
             return emptyList()
         }
         return highlightableAreas.findKeywordAreas(keyword)
-    }
-
-    private fun countKeywordAppearances(text: String): Int {
-        var appearanceCount = 0
-        var searchStartIndex = 0
-
-        while (true) {
-            val appearanceIndex = text.indexOf(keyword, startIndex = searchStartIndex)
-            if (appearanceIndex < 0) {
-                return appearanceCount
-            }
-
-            appearanceCount++
-            searchStartIndex = appearanceIndex + 1
-        }
     }
 
     companion object {

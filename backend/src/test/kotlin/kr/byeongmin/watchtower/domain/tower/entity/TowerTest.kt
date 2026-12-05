@@ -9,8 +9,12 @@ import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
+import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
+import kr.byeongmin.watchtower.domain.tower.vo.TextHash
+import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -35,7 +39,7 @@ class TowerTest {
         on { plan } doReturn plan
     }
     private val request = TowerCreateRequestDto(
-        name = "타워",
+        name = TowerName("타워"),
         url = TowerUrl.from("https://example.com"),
         fetchInterval = Duration.ofMinutes(10),
         includeInStat = true,
@@ -673,8 +677,8 @@ class TowerTest {
     /** 텍스트만 비교하는 조건용 내용. 해시는 텍스트마다 다른 값이면 충분함 */
     private fun textContent(text: String, detectionAreaSelector: String? = null): DetectionContent {
         return DetectionContent(
-            textHash = "hash-of-$text",
-            detectionAreaSelector = detectionAreaSelector,
+            textHash = TextHash("hash-of-$text"),
+            detectionAreaSelector = detectionAreaSelector?.let { CssSelector(it) },
             imageHash = null,
             textLoader = { text },
         )
@@ -683,18 +687,18 @@ class TowerTest {
     /** 텍스트는 같고 이미지만 다른 내용 */
     private fun imageContent(imageHash: String): DetectionContent {
         return DetectionContent(
-            textHash = "hash-of-text",
+            textHash = TextHash("hash-of-text"),
             detectionAreaSelector = null,
-            imageHash = imageHash,
+            imageHash = ImageHash(imageHash),
             textLoader = { "text" },
         )
     }
 
     private fun textAndImageContent(text: String, imageHash: String): DetectionContent {
         return DetectionContent(
-            textHash = "hash-of-$text",
+            textHash = TextHash("hash-of-$text"),
             detectionAreaSelector = null,
-            imageHash = imageHash,
+            imageHash = ImageHash(imageHash),
             textLoader = { text },
         )
     }
@@ -702,9 +706,9 @@ class TowerTest {
     private fun snapshot(): TowerSnapshot {
         return TowerSnapshot.of(
             towerRequestHistory = mock<TowerRequestHistory> { on { tower } doReturn tower },
-            textObjectName = "towers/7/2026-11-04T01:00:00.000Z.txt",
-            textHash = "a".repeat(64),
-            dateTimeIgnoredTextHash = "d".repeat(64),
+            textObjectName = TextObjectName("towers/7/2026-11-04T01:00:00.000Z.txt"),
+            textHash = TextHash("a".repeat(64)),
+            dateTimeIgnoredTextHash = TextHash("d".repeat(64)),
             detectionAreaSelector = null,
             imageHash = null,
             isChangeDetected = false,

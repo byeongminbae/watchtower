@@ -1,13 +1,11 @@
 package kr.byeongmin.watchtower.domain.tower.dto
 
 import com.fasterxml.jackson.annotation.JsonFormat
-import jakarta.validation.Valid
-import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.Size
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
+import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.validation.DurationMultipleOf
 import org.hibernate.validator.constraints.time.DurationMax
@@ -15,9 +13,7 @@ import org.hibernate.validator.constraints.time.DurationMin
 import java.time.Duration
 
 data class TowerCreateRequestDto(
-    @field:NotBlank
-    @field:Size(max = 255)
-    val name: String,
+    val name: TowerName,
     val url: TowerUrl,
     @field:DurationMin(
         minutes = TowerPolicy.MIN_FETCH_INTERVAL_MINUTES,
@@ -34,9 +30,7 @@ data class TowerCreateRequestDto(
     val detectTextChange: Boolean = true,
     val detectImageChange: Boolean = false,
     val ignoreDateTime: Boolean = false,
-    @field:Size(max = TowerPolicy.MAX_DETECTION_AREA_SELECTOR_LENGTH)
-    val detectionAreaSelector: String? = null,
-    @field:Valid
+    val detectionAreaSelector: CssSelector? = null,
     val conditions: List<DetectionConditionCreateRequestDto> = emptyList(),
 ) {
     fun to(createdBy: Member): Tower {
@@ -49,7 +43,7 @@ data class TowerCreateRequestDto(
             detectTextChange = detectTextChange,
             detectImageChange = detectImageChange,
             ignoreDateTime = ignoreDateTime,
-            detectionAreaSelector = detectionAreaSelector?.let { CssSelector(it) },
+            detectionAreaSelector = detectionAreaSelector,
         )
     }
 }

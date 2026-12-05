@@ -11,6 +11,11 @@ import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.entity.TowerRequestHistory
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TextHash
+import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import org.junit.jupiter.api.Test
@@ -50,17 +55,19 @@ class CrawlResultServiceTest {
     private val crawlingStartedAt = LocalDateTime.of(2026, 11, 3, 1, 0, 1)
     private val crawlingEndedAt = LocalDateTime.of(2026, 11, 3, 1, 0, 5)
     private val pageContent = PageContent(
-        textHash = "a".repeat(64),
-        dateTimeIgnoredTextHash = "d".repeat(64),
+        textHash = TextHash("a".repeat(64)),
+        dateTimeIgnoredTextHash = TextHash("d".repeat(64)),
         detectionAreaSelector = null,
-        textObjectName = "towers/7/2026-11-03T01:00:01.000Z.txt",
-        screenshotObjectName = "towers/7/2026-11-03T01:00:01.000Z.png",
-        highlightableAreasObjectName = "towers/7/2026-11-03T01:00:01.000Z-highlightable-areas.json",
+        textObjectName = TextObjectName("towers/7/2026-11-03T01:00:01.000Z.txt"),
+        screenshotObjectName = ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z.png"),
+        highlightableAreasObjectName = HighlightableAreasObjectName(
+            "towers/7/2026-11-03T01:00:01.000Z-highlightable-areas.json",
+        ),
         imageHash = null,
     )
     private val tower: Tower = spy(
         TowerCreateRequestDto(
-            name = "타워",
+            name = TowerName("타워"),
             url = TowerUrl.from("https://example.com"),
             fetchInterval = Duration.ofMinutes(10),
             includeInStat = true,
@@ -72,7 +79,7 @@ class CrawlResultServiceTest {
     private fun fetchedResult(pageHttpStatusCode: Int = 200, triggeredByMemberId: Long? = null): CrawlResultMessageDto {
         return CrawlResultMessageDto(
             towerId = 7L,
-            requestedUrl = "https://example.com",
+            requestedUrl = TowerUrl.from("https://example.com"),
             finalUrl = "https://example.com/moved",
             jobStartedAt = jobStartedAt,
             crawlingStartedAt = crawlingStartedAt,
@@ -87,7 +94,7 @@ class CrawlResultServiceTest {
     private fun failedResult(crawlerResultCode: CrawlerResultCode): CrawlResultMessageDto {
         return CrawlResultMessageDto(
             towerId = 7L,
-            requestedUrl = "https://example.com",
+            requestedUrl = TowerUrl.from("https://example.com"),
             finalUrl = null,
             jobStartedAt = jobStartedAt,
             crawlingStartedAt = crawlingStartedAt,

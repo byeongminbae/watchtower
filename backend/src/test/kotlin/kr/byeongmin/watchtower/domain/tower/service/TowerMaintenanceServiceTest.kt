@@ -6,6 +6,9 @@ import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
 import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
+import kr.byeongmin.watchtower.domain.tower.vo.ObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -46,7 +49,7 @@ class TowerMaintenanceServiceTest {
 
     private val retentionCutoff = now.minus(TowerPolicy.SNAPSHOT_RETENTION_PERIOD)
 
-    private fun expiredSnapshot(id: Long, objectNames: List<String>): TowerSnapshot {
+    private fun expiredSnapshot(id: Long, objectNames: List<ObjectName>): TowerSnapshot {
         return mock {
             on { this.id } doReturn id
             on { getAllObjectNames() } doReturn objectNames
@@ -56,7 +59,10 @@ class TowerMaintenanceServiceTest {
     @Test
     fun `보관 기간이 지난 스냅샷의 버킷 객체를 먼저 지운 뒤 스냅샷을 논리 삭제함`() {
         // given
-        val snapshot = expiredSnapshot(1L, listOf("towers/7/2026-09-01T00:00:00.000Z.txt", "screenshot.png"))
+        val snapshot = expiredSnapshot(
+            1L,
+            listOf(TextObjectName("towers/7/2026-09-01T00:00:00.000Z.txt"), ScreenshotObjectName("screenshot.png")),
+        )
         whenever(
             towerSnapshotAccessor.findExpiredSnapshotsExceptLatest(
                 retentionCutoff,
@@ -72,8 +78,8 @@ class TowerMaintenanceServiceTest {
         // then
         assertEquals(1L, deletedCount)
         inOrder(snapshotStorageClient, towerSnapshotAccessor) {
-            verify(snapshotStorageClient).deleteObject("towers/7/2026-09-01T00:00:00.000Z.txt")
-            verify(snapshotStorageClient).deleteObject("screenshot.png")
+            verify(snapshotStorageClient).deleteObject(TextObjectName("towers/7/2026-09-01T00:00:00.000Z.txt"))
+            verify(snapshotStorageClient).deleteObject(ScreenshotObjectName("screenshot.png"))
             verify(towerSnapshotAccessor).deleteSnapshots(listOf(1L), now)
         }
     }
@@ -84,10 +90,10 @@ class TowerMaintenanceServiceTest {
         val fullBatch = (1L..TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE).map {
             expiredSnapshot(
                 it,
-                listOf("text-$it.txt"),
+                listOf(TextObjectName("text-$it.txt")),
             )
         }
-        val lastBatch = listOf(expiredSnapshot(1_000L, listOf("text-1000.txt")))
+        val lastBatch = listOf(expiredSnapshot(1_000L, listOf(TextObjectName("text-1000.txt"))))
         whenever(
             towerSnapshotAccessor.findExpiredSnapshotsExceptLatest(
                 retentionCutoff,
@@ -132,7 +138,7 @@ class TowerMaintenanceServiceTest {
     @Test
     fun `버킷 객체를 지우지 못하면 스냅샷을 논리 삭제하지 않고 다음 실행에서 다시 지우도록 남김`() {
         // given
-        val snapshot = expiredSnapshot(1L, listOf("towers/7/2026-09-01T00:00:00.000Z.txt"))
+        val snapshot = expiredSnapshot(1L, listOf(TextObjectName("towers/7/2026-09-01T00:00:00.000Z.txt")))
         whenever(
             towerSnapshotAccessor.findExpiredSnapshotsExceptLatest(
                 retentionCutoff,

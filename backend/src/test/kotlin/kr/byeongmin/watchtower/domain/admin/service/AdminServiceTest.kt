@@ -12,6 +12,7 @@ import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
 import kr.byeongmin.watchtower.domain.tower.dto.TowerCreateRequestDto
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
 import kr.byeongmin.watchtower.domain.tower.vo.LatestChangeAiSummary
+import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.pagination.BaseSortField
@@ -69,7 +70,7 @@ class AdminServiceTest {
     }
     private val tower = spy(
         TowerCreateRequestDto(
-            name = "타워",
+            name = TowerName("타워"),
             url = TowerUrl.from("https://example.com"),
             fetchInterval = Duration.ofMinutes(10),
             includeInStat = true,
@@ -136,8 +137,8 @@ class AdminServiceTest {
         // then
         assertEquals(1, response.data.size)
         assertEquals(tower.id, response.data.first().id)
-        assertEquals(tower.name, response.data.first().name)
-        assertEquals(tower.url, response.data.first().url)
+        assertEquals(tower.name.value, response.data.first().name)
+        assertEquals(tower.url.value, response.data.first().url)
         assertEquals("재입고됨", response.data.first().latestAiSummary)
     }
 

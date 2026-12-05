@@ -30,14 +30,14 @@ data class TowerResponseDto(
         fun from(tower: Tower, latestAiSummary: String?): TowerResponseDto {
             return TowerResponseDto(
                 id = tower.persistedId,
-                name = tower.name,
-                url = tower.url,
+                name = tower.name.value,
+                url = tower.url.value,
                 fetchInterval = tower.fetchInterval,
                 includeInStat = tower.includeInStat,
                 detectTextChange = tower.detectTextChange,
                 detectImageChange = tower.detectImageChange,
                 ignoreDateTime = tower.ignoreDateTime,
-                detectionAreaSelector = tower.detectionAreaSelector,
+                detectionAreaSelector = tower.detectionAreaSelector?.value,
                 status = tower.status,
                 faviconUrl = tower.faviconUrl,
                 lastFetchedAt = tower.lastFetchedAt,

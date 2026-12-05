@@ -12,6 +12,8 @@ import kr.byeongmin.watchtower.domain.tower.entity.TowerRequestHistory
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.sender.TowerNotificationSender
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.entity.persistedId
 import kr.byeongmin.watchtower.global.utils.isNull
@@ -97,11 +99,11 @@ class TowerSnapshotService(
     private fun saveSnapshot(
         requestHistory: TowerRequestHistory,
         pageContent: PageContent,
-        textObjectName: String,
+        textObjectName: TextObjectName,
         isChangeDetected: Boolean,
         hasDifferentText: Boolean = false,
         hasDifferentImage: Boolean = false,
-        highlightedScreenshotObjectName: String? = null,
+        highlightedScreenshotObjectName: ScreenshotObjectName? = null,
         aiDiffSummary: String? = null,
         notification: Notification? = null,
     ) {
@@ -129,7 +131,7 @@ class TowerSnapshotService(
         previousDetectionContent: DetectionContent,
         pageContent: PageContent,
         currentDetectionContent: DetectionContent,
-    ): String? {
+    ): ScreenshotObjectName? {
         val previousScreenshotObjectName = previousSnapshot.screenshotObjectName ?: return null
         val currentScreenshotObjectName = pageContent.screenshotObjectName ?: return null
         val highlightableAreasObjectName = pageContent.highlightableAreasObjectName ?: return null
@@ -149,12 +151,12 @@ class TowerSnapshotService(
             currentScreenshot
                 .toHighlightedChanges(previousScreenshot, areasToHighlight)
                 ?.let { highlightedScreenshot ->
-                    val highlightedScreenshotObjectName = highlightedScreenshot.toHighlightedObjectName()
+                    val highlightedScreenshotObjectName = currentScreenshotObjectName.toHighlighted()
                     snapshotStorageClient.saveScreenshot(highlightedScreenshotObjectName, highlightedScreenshot)
                     highlightedScreenshotObjectName
                 }
         } catch (exception: Exception) {
-            val failureMessage = "변경 영역 스크린샷 저장 실패 screenshotObjectName=$currentScreenshotObjectName"
+            val failureMessage = "변경 영역 스크린샷 저장 실패 screenshotObjectName=${currentScreenshotObjectName.value}"
             logger.error(exception) { failureMessage }
             adminNotifier.sendErrorAlert(failureMessage, exception)
             null

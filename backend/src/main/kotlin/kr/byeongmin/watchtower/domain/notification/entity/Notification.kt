@@ -8,6 +8,7 @@ import jakarta.persistence.Id
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.SequenceGenerator
 import kr.byeongmin.watchtower.domain.member.entity.Member
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.global.entity.Base
 
 @Entity
@@ -15,7 +16,7 @@ class Notification private constructor(
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     val recipient: Member,
     val content: String,
-    val screenshotObjectName: String?,
+    val screenshotObjectName: ScreenshotObjectName?,
 ) : Base() {
     @Id
     @GeneratedValue(
@@ -30,7 +31,7 @@ class Notification private constructor(
     override val id: Long? = null
 
     companion object {
-        fun of(recipient: Member, content: String, screenshotObjectName: String?): Notification {
+        fun of(recipient: Member, content: String, screenshotObjectName: ScreenshotObjectName?): Notification {
             return Notification(
                 recipient = recipient,
                 content = content,

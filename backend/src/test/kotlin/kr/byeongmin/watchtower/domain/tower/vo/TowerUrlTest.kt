@@ -8,13 +8,11 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
-import tools.jackson.databind.exc.ValueInstantiationException
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.net.InetAddress
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class TowerUrlTest {
@@ -109,15 +107,12 @@ class TowerUrlTest {
         val exception = assertFailsWith<ResponseStatusException> {
             TowerUrl.from(value)
         }
-        val deserializationException = assertFailsWith<ValueInstantiationException> {
+        val deserializationException = assertFailsWith<ResponseStatusException> {
             mapper.readValue(mapper.writeValueAsBytes(value), TowerUrl::class.java)
         }
 
         // then
         assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
-        assertEquals(
-            HttpStatus.BAD_REQUEST,
-            assertIs<ResponseStatusException>(deserializationException.cause).statusCode,
-        )
+        assertEquals(HttpStatus.BAD_REQUEST, deserializationException.statusCode)
     }
 }

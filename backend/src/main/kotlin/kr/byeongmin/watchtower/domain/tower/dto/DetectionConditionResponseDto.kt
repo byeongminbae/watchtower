@@ -40,7 +40,7 @@ data class KeywordConditionResponseDto(
         fun from(condition: KeywordCondition): KeywordConditionResponseDto {
             return KeywordConditionResponseDto(
                 id = condition.persistedId,
-                keyword = condition.keyword,
+                keyword = condition.keyword.value,
                 satisfiedWhen = condition.satisfiedWhen,
             )
         }

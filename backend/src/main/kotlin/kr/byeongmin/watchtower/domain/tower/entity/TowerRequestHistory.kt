@@ -11,6 +11,7 @@ import jakarta.persistence.ManyToOne
 import jakarta.persistence.SequenceGenerator
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
+import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.entity.HistoryBase
 import java.time.LocalDateTime
 
@@ -32,7 +33,7 @@ import java.time.LocalDateTime
 class TowerRequestHistory private constructor(
     @ManyToOne(fetch = FetchType.LAZY)
     val tower: Tower,
-    val requestedUrl: String,
+    val requestedUrl: TowerUrl,
     val finalUrl: String?,
     val jobStartedAt: LocalDateTime,
     val jobEndedAt: LocalDateTime,
@@ -59,7 +60,7 @@ class TowerRequestHistory private constructor(
     companion object {
         fun of(
             tower: Tower,
-            requestedUrl: String,
+            requestedUrl: TowerUrl,
             finalUrl: String?,
             jobStartedAt: LocalDateTime,
             jobEndedAt: LocalDateTime,

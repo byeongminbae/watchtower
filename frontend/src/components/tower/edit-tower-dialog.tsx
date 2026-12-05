@@ -10,7 +10,14 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import type { Tower, TowerCondition, TowerDetectionInput } from "@/types/tower";
 import { towerApi } from "@/lib/api";
-import { EMPTY_CONDITION, intervalMinutes, isDetectionValid, textDetectionOf, toDetectionRequest } from "@/lib/tower";
+import {
+  EMPTY_CONDITION,
+  intervalMinutes,
+  isDetectionValid,
+  MAX_TOWER_NAME_LENGTH,
+  textDetectionOf,
+  toDetectionRequest,
+} from "@/lib/tower";
 import { DetectionFields } from "./detection-fields";
 
 export function EditTowerDialog({
@@ -95,7 +102,7 @@ export function EditTowerDialog({
                 id={`${id}-name`}
                 required
                 value={name}
-                maxLength={60}
+                maxLength={MAX_TOWER_NAME_LENGTH}
                 onChange={(event) => {
                   setName(event.target.value);
                 }}
