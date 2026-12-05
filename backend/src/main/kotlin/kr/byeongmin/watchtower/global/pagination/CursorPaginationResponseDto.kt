@@ -10,11 +10,11 @@ data class CursorPaginationResponseDto<T>(
     @field:Schema(
         description = "다음 요청의 cursorId. 다음 페이지가 없으면 null",
         example = "101",
-        nullable = true
+        nullable = true,
     )
     val nextCursorId: Long?,
     @field:Schema(description = "다음 요청의 cursorValue. ID 정렬이거나 정렬값이 null이면 null")
     val nextCursorValue: String?,
     @field:Schema(description = "다음 페이지 존재 여부", example = "true")
-    val hasNext: Boolean
+    val hasNext: Boolean,
 )

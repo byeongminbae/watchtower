@@ -16,9 +16,7 @@ import org.springframework.stereotype.Repository
 import java.time.LocalDateTime
 
 @Repository
-class TowerQuerydslRepository(
-    private val queryFactory: JPAQueryFactory
-) {
+class TowerQuerydslRepository(private val queryFactory: JPAQueryFactory) {
     /**
      * 커서 페이지네이션으로 회원이 소유한 삭제되지 않은 [Tower] 조회
      * @return 다음 페이지 존재 여부 확인을 위해 요청 크기보다 최대 한 건 더 포함한 목록
@@ -26,7 +24,7 @@ class TowerQuerydslRepository(
     fun findAllByCursor(
         memberId: Long,
         cursorPaginationRequestDto: CursorPaginationRequestDto,
-        sortField: BaseSortField
+        sortField: BaseSortField,
     ): List<Tower> {
         return queryFactory
             .selectFrom(tower)
@@ -34,7 +32,7 @@ class TowerQuerydslRepository(
                 tower.createdBy.id.eq(memberId),
                 tower.name.startsWith(cursorPaginationRequestDto.query),
                 tower.deletedAt.isNull,
-                sortField.getCursorCondition(tower._super, tower.id, cursorPaginationRequestDto)
+                sortField.createCursorCondition(tower._super, tower.id, cursorPaginationRequestDto),
             )
             .orderBy(*sortField.getOrderSpecifiers(tower._super, tower.id, cursorPaginationRequestDto))
             .limit(cursorPaginationRequestDto.queryLimit())
@@ -56,8 +54,8 @@ class TowerQuerydslRepository(
                 tower.status.eq(TowerStatus.READY),
                 tower.deletedAt.isNull,
                 tower.lastFetchedAt.isNull.or(
-                    Expressions.booleanTemplate("{0} <= {1} - {2}", tower.lastFetchedAt, now, tower.fetchInterval)
-                )
+                    Expressions.booleanTemplate("{0} <= {1} - {2}", tower.lastFetchedAt, now, tower.fetchInterval),
+                ),
             )
             .orderBy(tower.lastFetchedAt.asc().nullsFirst())
             .limit(limit)
@@ -81,8 +79,8 @@ class TowerQuerydslRepository(
                 tower.createdBy.id.`in`(
                     JPAExpressions.select(member.id)
                         .from(member)
-                        .where(member.lastSignInAt.before(lastSignInBefore))
-                )
+                        .where(member.lastSignInAt.before(lastSignInBefore)),
+                ),
             )
             .execute()
     }
@@ -96,7 +94,7 @@ class TowerQuerydslRepository(
             .where(
                 tower.status.eq(TowerStatus.RUNNING),
                 tower.deletedAt.isNull,
-                tower.jobTimeoutAt.before(now)
+                tower.jobTimeoutAt.before(now),
             )
             .execute()
     }
@@ -113,9 +111,8 @@ class TowerQuerydslRepository(
             .set(tower.updatedAt, deletedAt)
             .where(
                 tower.createdBy.id.eq(memberId),
-                tower.deletedAt.isNull
+                tower.deletedAt.isNull,
             )
             .execute()
     }
-
 }

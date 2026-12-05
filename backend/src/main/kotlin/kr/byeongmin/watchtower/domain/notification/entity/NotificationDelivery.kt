@@ -1,6 +1,12 @@
 package kr.byeongmin.watchtower.domain.notification.entity
 
-import jakarta.persistence.*
+import jakarta.persistence.Entity
+import jakarta.persistence.FetchType
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.ManyToOne
+import jakarta.persistence.SequenceGenerator
 import kr.byeongmin.watchtower.domain.auth.entity.SocialAccount
 import kr.byeongmin.watchtower.global.entity.Base
 import kr.byeongmin.watchtower.global.utils.isNotNull
@@ -18,17 +24,17 @@ class NotificationDelivery private constructor(
     val notification: Notification,
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     val socialAccount: SocialAccount,
-    nextAttemptAt: LocalDateTime
+    nextAttemptAt: LocalDateTime,
 ) : Base() {
     @Id
     @GeneratedValue(
         strategy = GenerationType.SEQUENCE,
-        generator = "notification_delivery_seq"
+        generator = "notification_delivery_seq",
     )
     @SequenceGenerator(
         name = "notification_delivery_seq",
         sequenceName = "notification_delivery_id_seq",
-        allocationSize = 30
+        allocationSize = 30,
     )
     override val id: Long? = null
 
@@ -79,7 +85,7 @@ class NotificationDelivery private constructor(
     }
 
     companion object {
-        const val MAX_RETRY_COUNT = 5L // TODO: 맥시멈 넘기면ㄴ 사용자가 알수있게 프론트에서 타워에 표시해야할듯
+        const val MAX_RETRY_COUNT = 5L
         const val RETRY_MULTIPLIER = 2.0
         val RETRY_INITIAL_INTERVAL: Duration = Duration.ofMinutes(1)
         val RETRY_MAX_INTERVAL: Duration = Duration.ofHours(1)
@@ -95,12 +101,12 @@ class NotificationDelivery private constructor(
         fun of(
             notification: Notification,
             socialAccount: SocialAccount,
-            nextAttemptAt: LocalDateTime
+            nextAttemptAt: LocalDateTime,
         ): NotificationDelivery {
             return NotificationDelivery(
                 notification = notification,
                 socialAccount = socialAccount,
-                nextAttemptAt = nextAttemptAt
+                nextAttemptAt = nextAttemptAt,
             )
         }
     }

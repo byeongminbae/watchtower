@@ -11,6 +11,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (!request.cookies.has("SESSION")) return NextResponse.next();
   const result = await readBackendSession(request.headers.get("cookie") ?? "");
   if (result.kind !== "authenticated") return NextResponse.next();
-  return NextResponse.redirect(new URL(result.principal.role === "ADMIN" ? "/admin" : "/watches", request.url));
+  return NextResponse.redirect(new URL(result.principal.role === "ADMIN" ? "/admin" : "/towers", request.url));
 }
-export const config = { matcher: ["/login", "/watches/:path*", "/mypage/:path*", "/admin/:path*"] };
+export const config = { matcher: ["/login", "/towers/:path*", "/mypage/:path*", "/admin/:path*"] };

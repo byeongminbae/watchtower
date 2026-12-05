@@ -17,9 +17,7 @@ class AuthController {
     @Operation(summary = "현재 로그인한 회원의 세션 조회")
     @GetMapping("/session")
     @MemberOnly
-    fun getSession(
-        @AuthenticationPrincipal principal: MemberPrinciple
-    ): MemberSessionResponseDto {
+    fun getSession(@AuthenticationPrincipal principal: MemberPrinciple): MemberSessionResponseDto {
         return MemberSessionResponseDto(principal.memberId, principal.role)
     }
 
@@ -28,7 +26,7 @@ class AuthController {
      */
     @Operation(
         summary = "프론트가 POST, PUT, DELETE 요청마다 X-CSRF-TOKEN 헤더에 담아야 하는 CSRF 토큰 발행",
-        description = "기존 토큰이 없으면 스프링이 토큰을 생성해서 세션(없으면 같이 생성)에 저장함"
+        description = "기존 토큰이 없으면 스프링이 토큰을 생성해서 세션(없으면 같이 생성)에 저장함",
     )
     @GetMapping("/csrf")
     fun getCsrfToken(csrfToken: CsrfToken): CsrfTokenResponseDto {

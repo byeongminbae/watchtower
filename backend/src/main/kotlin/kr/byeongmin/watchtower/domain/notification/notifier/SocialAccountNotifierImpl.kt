@@ -7,9 +7,7 @@ import kr.byeongmin.watchtower.global.utils.isNull
 import org.springframework.stereotype.Component
 
 @Component
-class SocialAccountNotifierImpl(
-    private val discordClient: DiscordClient
-) : SocialAccountNotifier {
+class SocialAccountNotifierImpl(private val discordClient: DiscordClient) : SocialAccountNotifier {
     override fun send(discordAccount: DiscordAccount, content: String, screenshot: ByteArray?) {
         if (screenshot.isNull()) {
             discordClient.sendMessage(discordAccount.providerId, content)

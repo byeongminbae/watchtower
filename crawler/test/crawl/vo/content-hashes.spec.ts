@@ -10,7 +10,7 @@ describe('ContentHashes', () => {
     // given
     const pages = [
       pageWithImageHashes(['a'.repeat(64), 'b'.repeat(64)]),
-      pageWithImageHashes(['b'.repeat(64), 'a'.repeat(64)])
+      pageWithImageHashes(['b'.repeat(64), 'a'.repeat(64)]),
     ];
 
     // when
@@ -19,7 +19,7 @@ describe('ContentHashes', () => {
     // then
     expect(imageHashes).toEqual([
       '5e9ae866add9a85d69c3481d059bb9f158a39e5670ba11f95112fc409630894e',
-      '5e9ae866add9a85d69c3481d059bb9f158a39e5670ba11f95112fc409630894e'
+      '5e9ae866add9a85d69c3481d059bb9f158a39e5670ba11f95112fc409630894e',
     ]);
   });
 

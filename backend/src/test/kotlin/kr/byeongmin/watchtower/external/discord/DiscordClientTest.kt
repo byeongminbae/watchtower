@@ -51,7 +51,7 @@ class DiscordClientTest {
     private val discordClient = DiscordClient(
         restClientBuilder = restClientBuilder,
         discordBot = discordBot,
-        guildId = guildId
+        guildId = guildId,
     )
 
     private val messageCreateAction = mock<MessageCreateAction>(defaultAnswer = RETURNS_SELF)
@@ -74,7 +74,7 @@ class DiscordClientTest {
 
     @Test
     fun `회원 액세스 토큰으로 Discord 사용자 ID 와 이름을 가져옴`() {
-        /** given */
+        // given
         mockServer
             .expect(requestTo("https://discord.com/api/v10/users/@me"))
             .andExpect(method(GET))
@@ -82,16 +82,16 @@ class DiscordClientTest {
             .andRespond(
                 withSuccess(
                     objectMapper.writeValueAsBytes(
-                        mapOf("id" to userId, "username" to "nelly", "global_name" to null, "avatar" to null)
+                        mapOf("id" to userId, "username" to "nelly", "global_name" to null, "avatar" to null),
                     ),
-                    APPLICATION_JSON
-                )
+                    APPLICATION_JSON,
+                ),
             )
 
-        /** when */
+        // when
         val result = discordClient.fetchUser(accessToken)
 
-        /** then */
+        // then
         assertEquals(userId, result.id)
         assertEquals("nelly", result.getDisplayName())
         mockServer.verify()
@@ -99,16 +99,16 @@ class DiscordClientTest {
 
     @Test
     fun `회원 액세스 토큰으로 회원을 우리 서버에 가입시킴`() {
-        /** given */
+        // given
         val guild = mock<Guild>()
         val memberAction = mock<MemberAction>()
         whenever(discordBot.getGuildById(guildId)).thenReturn(guild)
         whenever(guild.addMember(eq(accessToken), any())).thenReturn(memberAction)
 
-        /** when */
+        // when
         discordClient.addGuildMember(userId, accessToken)
 
-        /** then */
+        // then
         val addedUser = argumentCaptor<UserSnowflake>()
         verify(guild).addMember(eq(accessToken), addedUser.capture())
         assertEquals(userId, addedUser.firstValue.id)
@@ -117,41 +117,41 @@ class DiscordClientTest {
 
     @Test
     fun `봇이 우리 서버를 찾지 못하면 서버에 가입시킬 수 없음`() {
-        /** given */
+        // given
         whenever(discordBot.getGuildById(guildId)).thenReturn(null)
 
-        /** when */
+        // when
         val result = runCatching {
             discordClient.addGuildMember(userId, accessToken)
         }
 
-        /** then */
+        // then
         assertIs<IllegalStateException>(result.exceptionOrNull())
     }
 
     @Test
     fun `메시지는 멘션 알림 없이 회원과의 DM 채널로 보냄`() {
-        /** given */
+        // given
         stubDirectMessageChannel()
 
-        /** when */
+        // when
         discordClient.sendMessage(userId, message)
 
-        /** then */
+        // then
         verify(messageCreateAction).setAllowedMentions(emptySet())
         verify(messageCreateAction).complete()
     }
 
     @Test
     fun `이미지를 첨부한 메시지는 멘션 알림 없이 내용과 이미지 파일을 함께 DM 채널로 보냄`() {
-        /** given */
+        // given
         val image = byteArrayOf(1, 2, 3)
         stubDirectMessageChannel()
 
-        /** when */
+        // when
         discordClient.sendMessageWithImageOrTextOnly(userId, message, image)
 
-        /** then */
+        // then
         val attachedFile = argumentCaptor<FileUpload>()
         verify(messageCreateAction).addFiles(attachedFile.capture())
         assertEquals(DiscordClient.IMAGE_FILE_NAME, attachedFile.firstValue.name)
@@ -162,15 +162,15 @@ class DiscordClientTest {
 
     @Test
     fun `이미지가 Discord 가 받을 수 있는 첨부 크기를 넘으면 내용만 다시 보냄`() {
-        /** given */
+        // given
         stubDirectMessageChannel()
         val rejection = discordError(ErrorResponse.REQUEST_ENTITY_TOO_LARGE)
         whenever(messageCreateAction.complete()).thenThrow(rejection).thenReturn(mock())
 
-        /** when */
+        // when
         discordClient.sendMessageWithImageOrTextOnly(userId, message, byteArrayOf(1, 2, 3))
 
-        /** then */
+        // then
         verify(directMessageChannel, times(2)).sendMessage(message)
         verify(messageCreateAction, times(1)).addFiles(any<FileUpload>())
         verify(messageCreateAction, times(2)).complete()
@@ -178,68 +178,68 @@ class DiscordClientTest {
 
     @Test
     fun `첨부 크기가 아닌 이유로 이미지 메시지가 거부되면 내용만 다시 보내지 않고 Discord 오류를 그대로 던짐`() {
-        /** given */
+        // given
         stubDirectMessageChannel()
         val rejection = discordError(ErrorResponse.MISSING_ACCESS)
         whenever(messageCreateAction.complete()).thenThrow(rejection)
 
-        /** when */
+        // when
         val exception = assertFailsWith<ErrorResponseException> {
             discordClient.sendMessageWithImageOrTextOnly(userId, message, byteArrayOf(1, 2, 3))
         }
 
-        /** then */
+        // then
         assertSame(rejection, exception)
         verify(directMessageChannel, times(1)).sendMessage(message)
     }
 
     @Test
     fun `회원이 서버 멤버의 DM 을 막아 두었으면 받을 수 없는 회원 오류로 처리함`() {
-        /** given */
+        // given
         stubDirectMessageChannel()
         val rejection = discordError(ErrorResponse.CANNOT_SEND_TO_USER)
         whenever(messageCreateAction.complete()).thenThrow(rejection)
 
-        /** when */
+        // when
         val exception = assertFailsWith<RecipientUnreachableException> {
             discordClient.sendMessage(userId, message)
         }
 
-        /** then */
+        // then
         assertSame(rejection, exception.cause)
     }
 
     @Test
     fun `그 밖의 이유로 메시지가 거부되면 Discord 오류를 그대로 던짐`() {
-        /** given */
+        // given
         stubDirectMessageChannel()
         val rejection = discordError(ErrorResponse.MISSING_ACCESS)
         whenever(messageCreateAction.complete()).thenThrow(rejection)
 
-        /** when */
+        // when
         val exception = assertFailsWith<ErrorResponseException> {
             discordClient.sendMessage(userId, message)
         }
 
-        /** then */
+        // then
         assertSame(rejection, exception)
     }
 
     @Test
     fun `Discord 봇 접속을 끈 환경에서는 메시지를 보낼 수 없음`() {
-        /** given */
+        // given
         val discordClientWithoutBot = DiscordClient(
             restClientBuilder = restClientBuilder,
             discordBot = null,
-            guildId = guildId
+            guildId = guildId,
         )
 
-        /** when */
+        // when
         val result = runCatching {
             discordClientWithoutBot.sendMessage(userId, message)
         }
 
-        /** then */
+        // then
         assertIs<IllegalStateException>(result.exceptionOrNull())
     }
 }

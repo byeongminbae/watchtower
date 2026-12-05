@@ -7,6 +7,6 @@ export default defineConfig({
     root: './',
     include: ['**/*.spec.ts'],
     setupFiles: ['reflect-metadata'],
-    restoreMocks: true
-  }
+    restoreMocks: true,
+  },
 });

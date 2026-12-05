@@ -58,115 +58,115 @@ class EndpointAuthorizationTest {
         SecurityContextHolder.getContext().authentication = UsernamePasswordAuthenticationToken.authenticated(
             MemberPrinciple(21L, role),
             null,
-            listOf(SimpleGrantedAuthority("ROLE_$role"))
+            listOf(SimpleGrantedAuthority("ROLE_$role")),
         )
     }
 
     @Test
     fun `관리자는 관리자 전용 API를 사용할 수 있음`() {
-        /** given */
+        // given
         authenticate("ADMIN")
 
-        /** when */
+        // when
         adminController.getMembers(OffsetPaginationRequestDto(), BaseSortField.ID)
         statsController.getTowerStats()
 
-        /** then */
+        // then
         verify(adminService).getMembers(OffsetPaginationRequestDto(), BaseSortField.ID)
         verify(statsService).getTowerStats()
     }
 
     @Test
     fun `일반 회원은 관리자 전용 API를 사용할 수 없음`() {
-        /** given */
+        // given
         authenticate("NORMAL")
 
-        /** when */
+        // when
         assertFailsWith<AccessDeniedException> {
             adminController.getMembers(OffsetPaginationRequestDto(), BaseSortField.ID)
         }
         assertFailsWith<AccessDeniedException> { statsController.getTowerStats() }
 
-        /** then */
+        // then
         verifyNoInteractions(adminService, statsService)
     }
 
     @Test
     fun `로그인하지 않으면 관리자 전용 API를 사용할 수 없음`() {
-        /** given */
+        // given
         SecurityContextHolder.clearContext()
 
-        /** when */
+        // when
         assertFailsWith<AuthenticationCredentialsNotFoundException> {
             adminController.getMembers(OffsetPaginationRequestDto(), BaseSortField.ID)
         }
         assertFailsWith<AuthenticationCredentialsNotFoundException> { statsController.getTowerStats() }
 
-        /** then */
+        // then
         verifyNoInteractions(adminService, statsService)
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["NORMAL", "ADMIN"])
     fun `회원용 API에서는 권한과 관계없이 다른 회원의 계정에 접근할 수 없음`(role: String) {
-        /** given */
+        // given
         authenticate(role)
 
-        /** when */
+        // when
         assertFailsWith<AccessDeniedException> { memberController.getMember(99L) }
 
-        /** then */
+        // then
         verifyNoInteractions(memberService)
     }
 
     @Test
     fun `로그인한 회원은 자신의 프로필을 조회할 수 있음`() {
-        /** given */
+        // given
         authenticate("NORMAL")
 
-        /** when */
+        // when
         memberController.getMember(21L)
 
-        /** then */
+        // then
         verify(memberService).getMember(21L)
     }
 
     @Test
     fun `로그인한 회원은 세션을 조회할 수 있음`() {
-        /** given */
+        // given
         authenticate("NORMAL")
 
-        /** when */
+        // when
         val response = authController.getSession(MemberPrinciple(21L, "NORMAL"))
 
-        /** then */
+        // then
         assertEquals(21L, response.memberId)
     }
 
     @Test
     fun `로그인하지 않으면 회원용 API를 사용할 수 없음`() {
-        /** given */
+        // given
         SecurityContextHolder.clearContext()
 
-        /** when */
+        // when
         assertFailsWith<AuthenticationCredentialsNotFoundException> { memberController.getMember(21L) }
         assertFailsWith<AuthenticationCredentialsNotFoundException> {
             authController.getSession(MemberPrinciple(21L, "NORMAL"))
         }
 
-        /** then */
+        // then
         verifyNoInteractions(memberService)
     }
 
     @Test
     fun `인기 타워 조회는 로그인하지 않아도 사용할 수 있음`() {
-        /** given */
+        // given
         SecurityContextHolder.clearContext()
 
-        /** when */
+        // when
         towerController.getTrendingTowers()
 
-        /** then */
+        // then
         verify(hotTowerService).getTrendingTowers()
     }
 }

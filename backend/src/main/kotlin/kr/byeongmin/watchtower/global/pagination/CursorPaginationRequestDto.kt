@@ -15,7 +15,7 @@ data class CursorPaginationRequestDto(
     @field:Schema(
         description = "직전 응답의 nextCursorId. 첫 페이지는 생략",
         example = "120",
-        nullable = true
+        nullable = true,
     )
     val cursorId: Long? = null,
 
@@ -31,9 +31,9 @@ data class CursorPaginationRequestDto(
         description = "선택한 정렬 기준의 방향. 값이 같은 항목은 ID를 같은 방향으로 정렬함",
         example = "DESC",
         defaultValue = "DESC",
-        allowableValues = ["ASC", "DESC"]
+        allowableValues = ["ASC", "DESC"],
     )
-    val sortDirection: Sort.Direction = Sort.Direction.DESC
+    val sortDirection: Sort.Direction = Sort.Direction.DESC,
 ) {
     /** 다음 페이지가 존재하는지 체크하기 위해 +1 조회 */
     fun queryLimit(): Long {
@@ -53,18 +53,22 @@ data class CursorPaginationRequestDto(
     fun <T : Base, R> to(
         queriedData: List<T>,
         sortField: SortField,
-        transform: (T) -> R
+        transform: (T) -> R,
     ): CursorPaginationResponseDto<R> {
         val hasNext = queriedData.size > size
         val data = queriedData.take(size)
-        val last = if (hasNext) data.last() else null
+        val last = if (hasNext) {
+            data.last()
+        } else {
+            null
+        }
 
         return CursorPaginationResponseDto(
             data = data.map(transform),
             size = size,
             nextCursorId = last?.persistedId,
-            nextCursorValue = last?.let { sortField.getCursorValue(it) },
-            hasNext = hasNext
+            nextCursorValue = last?.let { sortField.toCursorValue(it) },
+            hasNext = hasNext,
         )
     }
 }

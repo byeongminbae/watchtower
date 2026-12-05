@@ -1,19 +1,19 @@
 import { sha256 } from '../../common/sha256.js';
 import type { FetchedPage } from '../interfaces/page-fetcher.js';
-import { DateTimeRemover } from '../text/date-time-remover.js';
+import { removeDateTimes } from '../text/date-time-remover.js';
 
 export class ContentHashes {
   constructor(
     readonly textHash: string,
     readonly dateTimeIgnoredTextHash: string,
-    readonly imageHash: string | null
+    readonly imageHash: string | null,
   ) {}
 
   static from(page: FetchedPage): ContentHashes {
     return new ContentHashes(
       sha256(page.text),
-      sha256(DateTimeRemover.remove(page.text)),
-      ContentHashes.toImageHash(page.imageHashes)
+      sha256(removeDateTimes(page.text)),
+      ContentHashes.toImageHash(page.imageHashes),
     );
   }
 

@@ -1,6 +1,15 @@
 package kr.byeongmin.watchtower.domain.member.entity
 
-import jakarta.persistence.*
+import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
+import jakarta.persistence.FetchType
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.ManyToOne
+import jakarta.persistence.OneToMany
+import jakarta.persistence.SequenceGenerator
 import kr.byeongmin.watchtower.domain.auth.entity.SocialAccount
 import kr.byeongmin.watchtower.domain.member.enums.MemberRole
 import kr.byeongmin.watchtower.domain.subscription.entity.Plan
@@ -20,17 +29,17 @@ class Member private constructor(
     @Enumerated(EnumType.STRING)
     var role: MemberRole,
     var lastSignInAt: LocalDateTime,
-    plan: Plan
+    plan: Plan,
 ) : Base() {
     @Id
     @GeneratedValue(
         strategy = GenerationType.SEQUENCE,
-        generator = "member_seq"
+        generator = "member_seq",
     )
     @SequenceGenerator(
         name = "member_seq",
         sequenceName = "member_id_seq",
-        allocationSize = 30
+        allocationSize = 30,
     )
     override val id: Long? = null
 
@@ -84,18 +93,13 @@ class Member private constructor(
     }
 
     companion object {
-        fun of(
-            nickname: String,
-            profileImageUrl: String,
-            lastSignInAt: LocalDateTime,
-            plan: Plan
-        ): Member {
+        fun of(nickname: String, profileImageUrl: String, lastSignInAt: LocalDateTime, plan: Plan): Member {
             return Member(
                 nickname = nickname,
                 profileImageUrl = profileImageUrl,
                 role = MemberRole.NORMAL,
                 lastSignInAt = lastSignInAt,
-                plan = plan
+                plan = plan,
             )
         }
     }

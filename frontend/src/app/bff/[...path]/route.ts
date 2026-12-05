@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { bffError, forwardBackendRequest } from "@/lib/server/backendGateway";
+import { bffError, forwardBackendRequest } from "@/lib/server/backend-gateway";
 
 const routes: readonly [RegExp, readonly string[]][] = [
   [/^auth\/(session|csrf)$/, ["GET"]],
@@ -16,9 +16,11 @@ const routes: readonly [RegExp, readonly string[]][] = [
   [/^admin\/(towers|members)$/, ["GET"]],
   [/^admin\/towers\/[1-9]\d*$/, ["PUT"]],
   [/^admin\/members\/[1-9]\d*\/(roles|status)$/, ["PUT"]],
-  [/^admin\/stats\/(towers|members|auth)$/, ["GET"]]
+  [/^admin\/stats\/(towers|members|auth)$/, ["GET"]],
 ];
-type Context = { readonly params: Promise<{ readonly path: string[] }> };
+interface Context {
+  readonly params: Promise<{ readonly path: string[] }>;
+}
 async function forward(request: NextRequest, context: Context): Promise<Response> {
   const pathname = (await context.params).path.join("/");
   const route = routes.find(([pattern]) => pattern.test(pathname));

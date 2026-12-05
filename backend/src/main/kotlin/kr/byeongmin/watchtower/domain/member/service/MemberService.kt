@@ -23,7 +23,7 @@ class MemberService(
     private val towerAccessor: TowerAccessor,
     private val towerSnapshotAccessor: TowerSnapshotAccessor,
     private val memberNotificationSender: MemberNotificationSender,
-    private val timeProvider: TimeProvider
+    private val timeProvider: TimeProvider,
 ) {
     fun getMember(memberId: Long): MemberResponseDto {
         val member = memberAccessor.getMember(memberId)
@@ -35,16 +35,16 @@ class MemberService(
     fun getMemberTowers(
         memberId: Long,
         cursorPaginationRequestDto: CursorPaginationRequestDto,
-        sortField: BaseSortField
+        sortField: BaseSortField,
     ): CursorPaginationResponseDto<TowerResponseDto> {
         val towers = towerAccessor.findOwnedTowers(
             memberId = memberId,
             cursorPaginationRequestDto = cursorPaginationRequestDto,
-            sortField = sortField
+            sortField = sortField,
         )
 
         val latestChangeAiSummaryByTowerId = towerSnapshotAccessor.findLatestChangeAiSummaries(
-            towers.map { it.persistedId }
+            towers.map { it.persistedId },
         ).associateBy { it.towerId }
 
         val cursorPaginationResponseDto = cursorPaginationRequestDto.to(towers, sortField) { tower ->
@@ -55,10 +55,7 @@ class MemberService(
     }
 
     @Transactional
-    fun updateMember(
-        memberId: Long,
-        memberUpdateRequestDto: MemberUpdateRequestDto
-    ): MemberResponseDto {
+    fun updateMember(memberId: Long, memberUpdateRequestDto: MemberUpdateRequestDto): MemberResponseDto {
         val member = memberAccessor.getMember(memberId)
 
         member.nickname = memberUpdateRequestDto.nickname
@@ -74,7 +71,6 @@ class MemberService(
         memberNotificationSender.sendTestNotification(member)
     }
 
-    // TODO: 결제 넣으면 여기에 환불 로직도 넣어야됨
     @Transactional
     fun deleteMember(memberId: Long) {
         val member = memberAccessor.getMember(memberId)

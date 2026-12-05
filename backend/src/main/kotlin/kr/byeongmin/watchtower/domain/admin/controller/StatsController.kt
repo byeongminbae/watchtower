@@ -13,9 +13,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/v1/admin/stats")
 @AdminOnly
-class StatsController(
-    private val statsService: StatsService
-) {
+class StatsController(private val statsService: StatsService) {
     @Operation(summary = "대시보드 타워 통계 조회")
     @GetMapping("/towers")
     fun getTowerStats(): TowerStatsResponseDto {

@@ -20,7 +20,7 @@ import org.springframework.web.client.body
 class DiscordClient(
     restClientBuilder: RestClient.Builder,
     private val discordBot: JDA?,
-    @Value("\${watchtower.discord.guild-id}") private val guildId: String
+    @Value("\${watchtower.discord.guild-id}") private val guildId: String,
 ) {
     private val discordRestClient = restClientBuilder
         .baseUrl(API_BASE_URL)
@@ -43,12 +43,14 @@ class DiscordClient(
     }
 
     fun sendMessage(userId: String, content: String) {
-        sendDirectMessage(userId) { it.sendMessage(content) }
+        sendDirectMessage(getDiscordBot(), userId) { it.sendMessage(content) }
     }
 
     fun sendMessageWithImageOrTextOnly(userId: String, content: String, image: ByteArray) {
         try {
-            sendDirectMessage(userId) { it.sendMessage(content).addFiles(FileUpload.fromData(image, IMAGE_FILE_NAME)) }
+            sendDirectMessage(getDiscordBot(), userId) {
+                it.sendMessage(content).addFiles(FileUpload.fromData(image, IMAGE_FILE_NAME))
+            }
         } catch (exception: ErrorResponseException) {
             if (exception.errorResponse != ErrorResponse.REQUEST_ENTITY_TOO_LARGE) {
                 throw exception
@@ -57,9 +59,13 @@ class DiscordClient(
         }
     }
 
-    private fun sendDirectMessage(userId: String, createMessage: (PrivateChannel) -> MessageCreateAction) {
+    private fun sendDirectMessage(
+        discordBot: JDA,
+        userId: String,
+        createMessage: (PrivateChannel) -> MessageCreateAction,
+    ) {
         try {
-            val directMessageChannel = getDiscordBot().openPrivateChannelById(userId).complete()
+            val directMessageChannel = discordBot.openPrivateChannelById(userId).complete()
             createMessage(directMessageChannel).setAllowedMentions(emptySet()).complete()
         } catch (exception: ErrorResponseException) {
             if (exception.errorResponse == ErrorResponse.CANNOT_SEND_TO_USER) {

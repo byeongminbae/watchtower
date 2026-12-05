@@ -1,7 +1,8 @@
 import type { EnvironmentConfig, RunModeConfig } from './profile.js';
 
 const QUEUE_ENDPOINT = 'https://cell-1.queue.messaging.ap-osaka-1.oci.oraclecloud.com';
-const COMMON_SECRET_VAULT_ID = 'ocid1.vault.oc1.ap-osaka-1.fzvqakbgaafqe.abvwsljrroq6wci3nv5uz6a2y4hii4kzzmxtgr26mi5mjygc5zm2isq4budq';
+const COMMON_SECRET_VAULT_ID =
+  'ocid1.vault.oc1.ap-osaka-1.fzvqakbgaafqe.abvwsljrroq6wci3nv5uz6a2y4hii4kzzmxtgr26mi5mjygc5zm2isq4budq';
 
 const dev: EnvironmentConfig = {
   deploymentEnvironment: 'dev',
@@ -9,7 +10,7 @@ const dev: EnvironmentConfig = {
   requestQueueEndpoint: QUEUE_ENDPOINT,
   resultQueueId: 'ocid1.queue.oc1.ap-osaka-1.amaaaaaaw36r47iaodfs4xklavbthpbpaamu5jta5ovojxbv2rvvit2ele4q',
   resultQueueEndpoint: QUEUE_ENDPOINT,
-  bucketName: 'watchtower-snapshot-dev'
+  bucketName: 'watchtower-snapshot-dev',
 };
 
 const prod: EnvironmentConfig = {
@@ -18,7 +19,7 @@ const prod: EnvironmentConfig = {
   requestQueueEndpoint: QUEUE_ENDPOINT,
   resultQueueId: 'ocid1.queue.oc1.ap-osaka-1.amaaaaaaw36r47iakszih55zlhcigegkju6bnyzawtb4iqdvgzamywqzrjja',
   resultQueueEndpoint: QUEUE_ENDPOINT,
-  bucketName: 'watchtower-snapshot-prod'
+  bucketName: 'watchtower-snapshot-prod',
 };
 
 const local: EnvironmentConfig = {
@@ -27,7 +28,7 @@ const local: EnvironmentConfig = {
   requestQueueEndpoint: QUEUE_ENDPOINT,
   resultQueueId: 'ocid1.queue.oc1.ap-osaka-1.amaaaaaaw36r47iae4shyzwkan7zjiwsgio2ezjbluws53x2kiejsflqxhkq',
   resultQueueEndpoint: QUEUE_ENDPOINT,
-  bucketName: 'watchtower-snapshot-local'
+  bucketName: 'watchtower-snapshot-local',
 };
 
 export const RUN_MODES: Record<string, RunModeConfig> = {
@@ -35,12 +36,12 @@ export const RUN_MODES: Record<string, RunModeConfig> = {
     objectStorageNamespace: 'ax7wkezrucld',
     concurrency: 2,
     environments: [dev, prod],
-    secretVaultId: COMMON_SECRET_VAULT_ID
+    secretVaultId: COMMON_SECRET_VAULT_ID,
   },
   local: {
     objectStorageNamespace: 'ax7wkezrucld',
     concurrency: 1,
     environments: [local],
-    secretVaultId: COMMON_SECRET_VAULT_ID
-  }
+    secretVaultId: COMMON_SECRET_VAULT_ID,
+  },
 };

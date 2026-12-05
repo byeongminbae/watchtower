@@ -10,9 +10,7 @@ import org.springframework.stereotype.Repository
 import java.time.LocalDateTime
 
 @Repository
-class NotificationDeliveryQuerydslRepository(
-    private val queryFactory: JPAQueryFactory
-) {
+class NotificationDeliveryQuerydslRepository(private val queryFactory: JPAQueryFactory) {
     fun findFirstSendableForUpdate(now: LocalDateTime): NotificationDelivery? {
         return queryFactory
             .selectFrom(notificationDelivery)
@@ -20,7 +18,7 @@ class NotificationDeliveryQuerydslRepository(
                 notificationDelivery.succeededAt.isNull,
                 notificationDelivery.abandonedAt.isNull,
                 notificationDelivery.deletedAt.isNull,
-                notificationDelivery.nextAttemptAt.loe(now)
+                notificationDelivery.nextAttemptAt.loe(now),
             )
             .orderBy(notificationDelivery.nextAttemptAt.asc())
             .setLockMode(LockModeType.PESSIMISTIC_WRITE)

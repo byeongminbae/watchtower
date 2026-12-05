@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { Member } from "@/types/domain";
+import type { Member } from "@/types/member";
 
 function isMember(value: unknown): value is Member {
   return (
@@ -20,17 +20,12 @@ function isMember(value: unknown): value is Member {
 }
 
 export const memberApi = {
-  getMember: (memberId: number) =>
-    apiClient.get(`/bff/member/${memberId}`, isMember),
+  getMember: (memberId: number) => apiClient.get(`/bff/member/${String(memberId)}`, isMember),
 
-  updateMember: (
-    memberId: number,
-    body: Pick<Member, "nickname" | "profileImageUrl">,
-  ) => apiClient.put(`/bff/member/${memberId}`, body, isMember),
+  updateMember: (memberId: number, body: Pick<Member, "nickname" | "profileImageUrl">) =>
+    apiClient.put(`/bff/member/${String(memberId)}`, body, isMember),
 
-  deleteMember: (memberId: number) =>
-    apiClient.deleteEmpty(`/bff/member/${memberId}`),
+  deleteMember: (memberId: number) => apiClient.deleteEmpty(`/bff/member/${String(memberId)}`),
 
-  sendTestNotification: (memberId: number) =>
-    apiClient.postEmpty(`/bff/member/${memberId}/test-notification`),
+  sendTestNotification: (memberId: number) => apiClient.postEmpty(`/bff/member/${String(memberId)}/test-notification`),
 };

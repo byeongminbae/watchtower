@@ -16,12 +16,14 @@ import org.springframework.web.servlet.HandlerExceptionResolver
  * 서블릿에 도달하기 전에 생긴 예외도 [kr.byeongmin.watchtower.global.exception.GlobalExceptionHandler] 가 ProblemDetail 로 응답하게 넘기는 필터
  */
 class SecurityExceptionHandlerFilter(
-    private val handlerExceptionResolver: HandlerExceptionResolver
-) : OncePerRequestFilter(), AuthenticationEntryPoint, AccessDeniedHandler {
+    private val handlerExceptionResolver: HandlerExceptionResolver,
+) : OncePerRequestFilter(),
+    AuthenticationEntryPoint,
+    AccessDeniedHandler {
     override fun doFilterInternal(
         request: HttpServletRequest,
         response: HttpServletResponse,
-        filterChain: FilterChain
+        filterChain: FilterChain,
     ) {
         try {
             filterChain.doFilter(request, response)
@@ -35,7 +37,7 @@ class SecurityExceptionHandlerFilter(
     override fun commence(
         request: HttpServletRequest,
         response: HttpServletResponse,
-        authException: AuthenticationException
+        authException: AuthenticationException,
     ) {
         val unauthorized = ResponseStatusException(HttpStatus.UNAUTHORIZED, authException.message)
         handlerExceptionResolver.resolveException(request, response, null, unauthorized)
@@ -44,7 +46,7 @@ class SecurityExceptionHandlerFilter(
     override fun handle(
         request: HttpServletRequest,
         response: HttpServletResponse,
-        accessDeniedException: AccessDeniedException
+        accessDeniedException: AccessDeniedException,
     ) {
         val forbidden = ResponseStatusException(HttpStatus.FORBIDDEN, "권한이 없어요.")
         handlerExceptionResolver.resolveException(request, response, null, forbidden)

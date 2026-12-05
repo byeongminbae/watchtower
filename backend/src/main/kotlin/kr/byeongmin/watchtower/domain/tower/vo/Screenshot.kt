@@ -8,10 +8,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 
-class Screenshot private constructor(
-    private val objectName: String,
-    private val image: BufferedImage
-) {
+class Screenshot private constructor(private val objectName: String, private val image: BufferedImage) {
     fun toHighlightedObjectName(): String {
         if (objectName.endsWith(HIGHLIGHTED_SUFFIX)) {
             return objectName
@@ -23,7 +20,7 @@ class Screenshot private constructor(
         val graphics = image.createGraphics()
         graphics.color = TRANSLUCENT_RED
 
-        findChangedCellsComparedTo(previous).forEach { graphics.fill(it) }
+        findChangedCells(splitToColumns(), previous.splitToColumns()).forEach { graphics.fill(it) }
         graphics.dispose()
     }
 
@@ -33,10 +30,11 @@ class Screenshot private constructor(
         return png.toByteArray()
     }
 
-    private fun findChangedCellsComparedTo(previous: Screenshot): List<Rectangle> {
-        val previousColumns = previous.splitToColumns()
-
-        return splitToColumns().flatMapIndexed { index, column ->
+    private fun findChangedCells(
+        columns: List<ScreenshotColumn>,
+        previousColumns: List<ScreenshotColumn>,
+    ): List<Rectangle> {
+        return columns.flatMapIndexed { index, column ->
             val changedRows = column.detectChangedRows(previousColumns.getOrNull(index))
             column.cellsToHighlight(changedRows, CELL_SIZE)
         }
@@ -53,8 +51,8 @@ class Screenshot private constructor(
                     image.height,
                     columnStartX,
                     0,
-                    null
-                )
+                    null,
+                ),
             )
         }
     }

@@ -10,7 +10,7 @@ class GoogleFaviconClient {
         val host = try {
             UriComponentsBuilder.fromUriString(url.trim()).build().host
         } catch (_: IllegalArgumentException) {
-            return null
+            null
         }
 
         if (host.isNullOrBlank()) {

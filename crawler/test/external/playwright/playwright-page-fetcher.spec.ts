@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Browser, Page } from 'playwright';
 import { WebSocketServer } from 'ws';
-import { Policy } from '../../../src/config/policy.js';
+import * as Policy from '../../../src/config/policy.js';
 import type { Extraction } from '../../../src/crawl/dto/crawl-request-message.dto.js';
 import { FetchedPage, PageFetchFailure } from '../../../src/crawl/interfaces/page-fetcher.js';
 import { PlaywrightPageFetcher } from '../../../src/external/playwright/playwright-page-fetcher.js';
@@ -12,17 +12,20 @@ import { DnsResolver } from '../../../src/network/dns-resolver.js';
 
 /** 127.0.0.1 은 외부 주소로 조회되게 하고 localhost 는 그대로 두어, 같은 테스트 서버로 허용과 차단을 모두 재현함 */
 class TestDnsResolver extends DnsResolver {
-  override async resolveAll(host: string): Promise<string[]> {
-    return host === '127.0.0.1' ? ['93.184.216.34'] : ['127.0.0.1'];
+  override resolveAll(host: string): Promise<string[]> {
+    return Promise.resolve(host === '127.0.0.1' ? ['93.184.216.34'] : ['127.0.0.1']);
   }
 }
 
 const pageFetcher = new PlaywrightPageFetcher(new TestDnsResolver());
 const wholePage: Extraction = { detectionAreaSelector: null, collectImageHashes: false, ignoreDateTime: false };
+const IMAGE_A = Buffer.from('이미지 A');
+const IMAGE_B = Buffer.from('이미지 B');
+const IMAGE_C = Buffer.from('이미지 C');
 const IMAGE_BODIES: Record<string, Buffer> = {
-  '/image-a.png': Buffer.from('이미지 A'),
-  '/image-b.png': Buffer.from('이미지 B'),
-  '/image-c.png': Buffer.from('이미지 C')
+  '/image-a.png': IMAGE_A,
+  '/image-b.png': IMAGE_B,
+  '/image-c.png': IMAGE_C,
 };
 
 let server: Server;
@@ -49,12 +52,12 @@ beforeAll(async () => {
     switch (request.url) {
       case '/page':
         response.end(
-          `<html><body>감시 대상<img src="${blockedSecretUrl}"><script src="${blockedSecretUrl}"></script></body></html>`
+          `<html><body>감시 대상<img src="${blockedSecretUrl}"><script src="${blockedSecretUrl}"></script></body></html>`,
         );
         return;
       case '/client-rendered':
         response.end(
-          `<html><body><div id="content"></div><script>window.addEventListener('load', async () => { document.getElementById('content').textContent = await (await fetch('/client-rendered-data')).text(); });</script></body></html>`
+          `<html><body><div id="content"></div><script>window.addEventListener('load', async () => { document.getElementById('content').textContent = await (await fetch('/client-rendered-data')).text(); });</script></body></html>`,
         );
         return;
       case '/client-rendered-data':
@@ -62,7 +65,7 @@ beforeAll(async () => {
         return;
       case '/navigate-to-blocked-after-load':
         response.end(
-          `<html><body>처음 페이지<script>window.addEventListener('load', () => { location.href = '/redirect-to-blocked'; });</script></body></html>`
+          `<html><body>처음 페이지<script>window.addEventListener('load', () => { location.href = '/redirect-to-blocked'; });</script></body></html>`,
         );
         return;
       case '/web-socket-allowed':
@@ -76,17 +79,17 @@ beforeAll(async () => {
         return;
       case '/areas':
         response.end(
-          `<html><body><p class="notice">공지 1</p><p>무관한 글</p><div class="notice">공지 2 <span class="notice">중첩</span></div></body></html>`
+          `<html><body><p class="notice">공지 1</p><p>무관한 글</p><div class="notice">공지 2 <span class="notice">중첩</span></div></body></html>`,
         );
         return;
       case '/images':
         response.end(
-          `<html><body><div class="area"><img src="/image-a.png"><img loading="lazy" style="display:block; margin-top:5000px" src="/image-b.png"></div><img src="/image-c.png"><img src="${blockedSecretUrl}"></body></html>`
+          `<html><body><div class="area"><img src="/image-a.png"><img loading="lazy" style="display:block; margin-top:5000px" src="/image-b.png"></div><img src="/image-c.png"><img src="${blockedSecretUrl}"></body></html>`,
         );
         return;
       case '/hidden-elements':
         response.end(
-          `<html><head><style>.hidden { display: none; }</style></head><body><p data-ved="요청마다 바뀌는 값">보이는 공지</p><p class="hidden">숨긴 공지</p><input type="hidden" value="숨긴 입력값"><script>window.trackingValue = '스크립트 값';</script></body></html>`
+          `<html><head><style>.hidden { display: none; }</style></head><body><p data-ved="요청마다 바뀌는 값">보이는 공지</p><p class="hidden">숨긴 공지</p><input type="hidden" value="숨긴 입력값"><script>window.trackingValue = '스크립트 값';</script></body></html>`,
         );
         return;
       case '/redirect-to-blocked':
@@ -97,17 +100,17 @@ beforeAll(async () => {
         return;
       case '/screenshot':
         response.end(
-          `<html><body style="margin:0"><div style="height:2000px">긴 페이지</div><p class="price" style="width:120px; height:30px; margin:0">12,000원</p><p class="sold-out" style="display:none">품절</p></body></html>`
+          `<html><body style="margin:0"><div style="height:2000px">긴 페이지</div><p class="price" style="width:120px; height:30px; margin:0">12,000원</p><p class="sold-out" style="display:none">품절</p></body></html>`,
         );
         return;
       case '/rendered-resources':
         response.end(
-          `<html><head><style>@font-face { font-family: Rendered; src: url(/rendered-font.woff2); } body { font-family: Rendered; }</style></head><body>웹 글꼴<img src="/rendered-image.png"><img loading="lazy" style="display:block; margin-top:5000px" src="/rendered-lazy-image.png"></body></html>`
+          `<html><head><style>@font-face { font-family: Rendered; src: url(/rendered-font.woff2); } body { font-family: Rendered; }</style></head><body>웹 글꼴<img src="/rendered-image.png"><img loading="lazy" style="display:block; margin-top:5000px" src="/rendered-lazy-image.png"></body></html>`,
         );
         return;
       case '/too-large':
         response.end(
-          `<html><body style="margin:0"><div style="width:${Policy.MAX_SCREENSHOT_WIDTH_PIXELS + 500}px; height:${Policy.MAX_SCREENSHOT_HEIGHT_PIXELS + 500}px">아주 넓고 긴 페이지</div></body></html>`
+          `<html><body style="margin:0"><div style="width:${String(Policy.MAX_SCREENSHOT_WIDTH_PIXELS + 500)}px; height:${String(Policy.MAX_SCREENSHOT_HEIGHT_PIXELS + 500)}px">아주 넓고 긴 페이지</div></body></html>`,
         );
         return;
       case '/large':
@@ -124,8 +127,8 @@ beforeAll(async () => {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
-  allowedOrigin = `http://127.0.0.1:${port}`;
-  blockedOrigin = `http://localhost:${port}`;
+  allowedOrigin = `http://127.0.0.1:${String(port)}`;
+  blockedOrigin = `http://localhost:${String(port)}`;
 });
 
 /** 받은 WebSocket 메시지를 본문에 그리는 페이지. origin 의 http 를 ws 로 바꿔 연결함 */
@@ -146,7 +149,7 @@ function replaceScreenshotOfOpenedPage(takeScreenshot: (page: Page) => Promise<B
   const openFilteredPage = RequestFilter.prototype.openFilteredPage;
   vi.spyOn(RequestFilter.prototype, 'openFilteredPage').mockImplementation(async function (
     this: RequestFilter,
-    browser: Browser
+    browser: Browser,
   ) {
     const page = await openFilteredPage.call(this, browser);
     vi.spyOn(page, 'screenshot').mockImplementation(() => takeScreenshot(page));
@@ -164,12 +167,9 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const outcome = await pageFetcher.fetchPage(url, wholePage);
 
     // then
-    expect(outcome).toMatchObject({
-      finalUrl: url,
-      httpStatusCode: 200,
-      text: expect.stringContaining('감시 대상'),
-      imageHashes: null
-    });
+    assert.instanceOf(outcome, FetchedPage);
+    expect(outcome).toMatchObject({ finalUrl: url, httpStatusCode: 200, imageHashes: null });
+    expect(outcome.text).toContain('감시 대상');
     expect(secretRequestCount).toBe(0);
   });
 
@@ -205,11 +205,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
 
     // then
     expect(outcome).toMatchObject({
-      imageHashes: [
-        hash('sha256', IMAGE_BODIES['/image-a.png']!),
-        hash('sha256', IMAGE_BODIES['/image-b.png']!),
-        hash('sha256', IMAGE_BODIES['/image-c.png']!)
-      ]
+      imageHashes: [hash('sha256', IMAGE_A), hash('sha256', IMAGE_B), hash('sha256', IMAGE_C)],
     });
     expect(secretRequestCount).toBe(0);
   });
@@ -222,12 +218,12 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const outcome = await pageFetcher.fetchPage(url, {
       ...wholePage,
       detectionAreaSelector: '.area',
-      collectImageHashes: true
+      collectImageHashes: true,
     });
 
     // then
     expect(outcome).toMatchObject({
-      imageHashes: [hash('sha256', IMAGE_BODIES['/image-a.png']!), hash('sha256', IMAGE_BODIES['/image-b.png']!)]
+      imageHashes: [hash('sha256', IMAGE_A), hash('sha256', IMAGE_B)],
     });
   });
 
@@ -250,7 +246,8 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const result = await pageFetcher.fetchPage(url, wholePage);
 
     // then
-    expect(result).toMatchObject({ text: expect.stringContaining('나중에 그려진 감시 대상') });
+    assert.instanceOf(result, FetchedPage);
+    expect(result.text).toContain('나중에 그려진 감시 대상');
   });
 
   it('load 이후 스크립트가 내부 주소로 리다이렉트되는 주소로 이동하려 하면 막고 처음 페이지를 수집함', async () => {
@@ -262,8 +259,9 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const result = await pageFetcher.fetchPage(url, wholePage);
 
     // then
-    expect(result).toMatchObject({ text: expect.stringContaining('처음 페이지') });
-    expect(result).not.toMatchObject({ text: expect.stringContaining('내부 비밀') });
+    assert.instanceOf(result, FetchedPage);
+    expect(result.text).toContain('처음 페이지');
+    expect(result.text).not.toContain('내부 비밀');
     expect(secretRequestCount).toBe(0);
   });
 
@@ -275,7 +273,8 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const result = await pageFetcher.fetchPage(url, wholePage);
 
     // then
-    expect(result).toMatchObject({ text: expect.stringContaining('WebSocket 으로 받은 감시 대상') });
+    assert.instanceOf(result, FetchedPage);
+    expect(result.text).toContain('WebSocket 으로 받은 감시 대상');
   });
 
   it('페이지가 내부 주소로 WebSocket 을 연결하려 하면 서버에 연결하지 않고 끊음', async () => {
@@ -287,8 +286,9 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const result = await pageFetcher.fetchPage(url, wholePage);
 
     // then
-    expect(result).toMatchObject({ text: expect.stringContaining('처음 페이지') });
-    expect(result).not.toMatchObject({ text: expect.stringContaining('WebSocket 으로 받은 감시 대상') });
+    assert.instanceOf(result, FetchedPage);
+    expect(result.text).toContain('처음 페이지');
+    expect(result.text).not.toContain('WebSocket 으로 받은 감시 대상');
     expect(webSocketConnectionCount).toBe(0);
   });
 
@@ -344,8 +344,9 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const outcome = await pageFetcher.fetchPage(url, wholePage);
 
     // then
-    expect(outcome).toBeInstanceOf(FetchedPage);
-    expect(pngSize((outcome as FetchedPage).screenshot!)).toEqual({ width: 1280, height: 2030 });
+    assert.instanceOf(outcome, FetchedPage);
+    assert.isNotNull(outcome.screenshot);
+    expect(pngSize(outcome.screenshot)).toEqual({ width: 1280, height: 2030 });
   });
 
   it('감시 영역을 고르면 그 영역만 스크린샷으로 찍음', async () => {
@@ -356,7 +357,9 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const outcome = await pageFetcher.fetchPage(url, { ...wholePage, detectionAreaSelector: '.price' });
 
     // then
-    expect(pngSize((outcome as FetchedPage).screenshot!)).toEqual({ width: 120, height: 30 });
+    assert.instanceOf(outcome, FetchedPage);
+    assert.isNotNull(outcome.screenshot);
+    expect(pngSize(outcome.screenshot)).toEqual({ width: 120, height: 30 });
   });
 
   it('감시 영역이 화면에 보이지 않으면 스크린샷을 찍지 않음', async () => {
@@ -378,9 +381,11 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const outcome = await pageFetcher.fetchPage(url, wholePage);
 
     // then
-    expect(pngSize((outcome as FetchedPage).screenshot!)).toEqual({
+    assert.instanceOf(outcome, FetchedPage);
+    assert.isNotNull(outcome.screenshot);
+    expect(pngSize(outcome.screenshot)).toEqual({
       width: Policy.MAX_SCREENSHOT_WIDTH_PIXELS,
-      height: Policy.MAX_SCREENSHOT_HEIGHT_PIXELS
+      height: Policy.MAX_SCREENSHOT_HEIGHT_PIXELS,
     });
   });
 
@@ -394,18 +399,16 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const outcome = await pageFetcher.fetchPage(url, wholePage);
 
     // then
-    expect(outcome).toMatchObject({
-      text: expect.stringContaining('긴 페이지'),
-      screenshot: null,
-      screenshotCaptureError: captureError
-    });
+    assert.instanceOf(outcome, FetchedPage);
+    expect(outcome).toMatchObject({ screenshot: null, screenshotCaptureError: captureError });
+    expect(outcome.text).toContain('긴 페이지');
   });
 
   it('스크린샷을 찍다가 브라우저 연결이 끊기면 예외를 던져 요청을 다시 전달받음', async () => {
     // given
     const url = `${allowedOrigin}/screenshot`;
     replaceScreenshotOfOpenedPage(async (page) => {
-      await page.context().browser()!.close();
+      await page.context().browser()?.close();
       throw new Error('브라우저 종료');
     });
 
@@ -425,7 +428,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
 
     // then
     expect([...requestedPaths]).toEqual(
-      expect.arrayContaining(['/rendered-image.png', '/rendered-lazy-image.png', '/rendered-font.woff2'])
+      expect.arrayContaining(['/rendered-image.png', '/rendered-lazy-image.png', '/rendered-font.woff2']),
     );
   });
 
@@ -445,10 +448,14 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const closedServer = createServer();
     await new Promise<void>((resolve) => closedServer.listen(0, '127.0.0.1', resolve));
     const { port } = closedServer.address() as AddressInfo;
-    await new Promise<void>((resolve) => closedServer.close(() => resolve()));
+    await new Promise<void>((resolve) => {
+      closedServer.close(() => {
+        resolve();
+      });
+    });
 
     // when
-    const outcome = await pageFetcher.fetchPage(`http://127.0.0.1:${port}/`, wholePage);
+    const outcome = await pageFetcher.fetchPage(`http://127.0.0.1:${String(port)}/`, wholePage);
 
     // then
     expect(outcome).toEqual(new PageFetchFailure('NAVIGATION_FAILED'));

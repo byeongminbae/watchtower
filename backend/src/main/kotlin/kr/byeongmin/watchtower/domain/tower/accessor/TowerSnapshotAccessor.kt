@@ -13,7 +13,7 @@ import java.time.LocalDateTime
 @Component
 class TowerSnapshotAccessor(
     private val towerSnapshotRepository: TowerSnapshotRepository,
-    private val towerSnapshotQuerydslRepository: TowerSnapshotQuerydslRepository
+    private val towerSnapshotQuerydslRepository: TowerSnapshotQuerydslRepository,
 ) {
     fun save(towerSnapshot: TowerSnapshot): TowerSnapshot {
         return towerSnapshotRepository.save(towerSnapshot)

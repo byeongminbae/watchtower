@@ -37,13 +37,13 @@ class OpenApiConfig {
         return OpenAPI().components(
             Components().addSecuritySchemes(
                 "Session Cookie",
-                sessionCookie
+                sessionCookie,
             ).addSecuritySchemes(
                 "CSRF Token",
-                csrfToken
-            )
+                csrfToken,
+            ),
         ).addSecurityItem(
-            SecurityRequirement().addList("Session Cookie").addList("CSRF Token")
+            SecurityRequirement().addList("Session Cookie").addList("CSRF Token"),
         ).path(
             "/api/v1/auth/logout",
             PathItem().delete(
@@ -55,10 +55,10 @@ class OpenApiConfig {
                     .responses(
                         ApiResponses().addApiResponse(
                             "200",
-                            ApiResponse().description("로그아웃 성공")
-                        )
-                    )
-            )
+                            ApiResponse().description("로그아웃 성공"),
+                        ),
+                    ),
+            ),
         )
     }
 }

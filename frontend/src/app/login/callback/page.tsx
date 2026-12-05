@@ -8,13 +8,10 @@ import { Spinner } from "@/components/ui/spinner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React from "react";
-import LighthouseMark from "@/components/common/LighthouseMark";
-import { useAuth } from "@/lib/AuthContext";
+import { LighthouseMark } from "@/components/common/lighthouse-mark";
+import { useAuth } from "@/lib/auth-context";
 import { authApi } from "@/lib/api";
-import {
-  clearOAuthTransaction,
-  consumeOAuthTransaction,
-} from "@/lib/oauthTransaction";
+import { clearOAuthTransaction, consumeOAuthTransaction } from "@/lib/oauth-transaction";
 
 type CallbackStatus =
   | { readonly kind: "loading" }
@@ -23,32 +20,19 @@ type CallbackStatus =
 
 function captureAndCleanErrorCode(): string | null {
   const errorCode = new URLSearchParams(globalThis.location.search).get("error");
-  globalThis.history.replaceState(
-    globalThis.history.state,
-    "",
-    "/login/callback",
-  );
+  globalThis.history.replaceState(globalThis.history.state, "", "/login/callback");
   return errorCode;
 }
 
-function failureMessageFor(errorCode: string | null): string {
-  switch (errorCode) {
-    case "access_denied":
-      return "Discord 로그인을 취소했거나 거부했어요.";
-    case "authorization_request_not_found":
-      return "로그인 요청이 유효하지 않거나 만료됐어요.";
-    case "ALREADY_DELETED_ACCOUNT":
-      return "탈퇴한 계정이에요.";
-    case "BANNED_ACCOUNT":
-      return "이용이 정지된 계정이에요.";
-    case "LINKED_TO_OTHER_MEMBER":
-      return "다른 회원에 연결된 Discord 계정이에요.";
-    case "PROVIDER_ALREADY_LINKED":
-      return "이미 Discord 계정이 연결되어 있어요.";
-    default:
-      return "로그인을 완료할 수 없어요. 다시\u00a0시도해 주세요.";
-  }
-}
+const FAILURE_MESSAGES = new Map<string | null, string>([
+  ["access_denied", "Discord 로그인을 취소했거나 거부했어요."],
+  ["authorization_request_not_found", "로그인 요청이 유효하지 않거나 만료됐어요."],
+  ["ALREADY_DELETED_ACCOUNT", "탈퇴한 계정이에요."],
+  ["BANNED_ACCOUNT", "이용이 정지된 계정이에요."],
+  ["LINKED_TO_OTHER_MEMBER", "다른 회원에 연결된 Discord 계정이에요."],
+  ["PROVIDER_ALREADY_LINKED", "이미 Discord 계정이 연결되어 있어요."],
+]);
+const DEFAULT_FAILURE_MESSAGE = "로그인을 완료할 수 없어요. 다시\u00a0시도해 주세요.";
 
 function messageFor(status: CallbackStatus): string {
   switch (status.kind) {
@@ -57,7 +41,7 @@ function messageFor(status: CallbackStatus): string {
     case "success":
       return "로그인했어요. 이동하고 있어요.";
     case "failure":
-      return failureMessageFor(status.errorCode);
+      return FAILURE_MESSAGES.get(status.errorCode) ?? DEFAULT_FAILURE_MESSAGE;
     default: {
       const exhaustive: never = status;
       return exhaustive;
@@ -120,17 +104,30 @@ export default function OAuthCallbackPage(): React.JSX.Element {
       <Card className="w-full max-w-md">
         <CardHeader className="items-center gap-4 text-center">
           <LighthouseMark size={40} />
-          <CardTitle><h1>로그인 확인</h1></CardTitle>
+          <CardTitle>
+            <h1>로그인 확인</h1>
+          </CardTitle>
           <CardDescription>계정 연결 상태를 확인하고 있어요.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-6 pb-4">
-          {isProgress ? <>
-            <Spinner role="progressbar" aria-label={messageFor(status)} />
-            <p role="status" aria-live="polite" className="text-center text-sm text-muted-foreground">{messageFor(status)}</p>
-          </> : <>
-            <Alert variant="destructive"><AlertDescription>{messageFor(status)}</AlertDescription></Alert>
-            <Link href="/login" className={buttonVariants()}><LogIn data-icon="inline-start" />로그인 다시 시도하기</Link>
-          </>}
+          {isProgress ? (
+            <>
+              <Spinner role="progressbar" aria-label={messageFor(status)} />
+              <p role="status" aria-live="polite" className="text-center text-sm text-muted-foreground">
+                {messageFor(status)}
+              </p>
+            </>
+          ) : (
+            <>
+              <Alert variant="destructive">
+                <AlertDescription>{messageFor(status)}</AlertDescription>
+              </Alert>
+              <Link href="/login" className={buttonVariants()}>
+                <LogIn data-icon="inline-start" />
+                로그인 다시 시도하기
+              </Link>
+            </>
+          )}
         </CardContent>
       </Card>
     </main>

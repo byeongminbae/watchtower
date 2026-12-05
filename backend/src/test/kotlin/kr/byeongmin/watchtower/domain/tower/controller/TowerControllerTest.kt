@@ -1,6 +1,12 @@
 package kr.byeongmin.watchtower.domain.tower.controller
 
-import kr.byeongmin.watchtower.domain.tower.dto.*
+import kr.byeongmin.watchtower.domain.tower.dto.HotTowerResponseDto
+import kr.byeongmin.watchtower.domain.tower.dto.KeywordConditionCreateRequestDto
+import kr.byeongmin.watchtower.domain.tower.dto.KeywordConditionResponseDto
+import kr.byeongmin.watchtower.domain.tower.dto.TowerCreateRequestDto
+import kr.byeongmin.watchtower.domain.tower.dto.TowerResponseDto
+import kr.byeongmin.watchtower.domain.tower.dto.TowerSnapshotResponseDto
+import kr.byeongmin.watchtower.domain.tower.dto.TowerUpdateRequestDto
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
@@ -12,12 +18,20 @@ import kr.byeongmin.watchtower.global.security.MemberPrinciple
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.mockito.kotlin.*
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.whenever
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -51,7 +65,7 @@ class TowerControllerTest {
         lastFetchedAt = LocalDateTime.of(2026, 10, 20, 12, 34, 56),
         lastCrawlerResultCode = CrawlerResultCode.FETCHED,
         lastNotifiedAt = LocalDateTime.of(2026, 10, 20, 12, 35, 6),
-        latestAiSummary = "재입고됨"
+        latestAiSummary = "재입고됨",
     )
 
     @BeforeEach
@@ -59,7 +73,7 @@ class TowerControllerTest {
         SecurityContextHolder.getContext().authentication = UsernamePasswordAuthenticationToken.authenticated(
             MemberPrinciple(21L, "NORMAL"),
             null,
-            emptyList()
+            emptyList(),
         )
     }
 
@@ -70,7 +84,7 @@ class TowerControllerTest {
 
     @Test
     fun `로그인한 회원의 타워 등록 요청을 처리할 수 있음`() {
-        /** when */
+        // when
         val result = mvc.perform(
             post("/api/v1/towers")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -81,13 +95,13 @@ class TowerControllerTest {
                             url = TowerUrl.from("https://example.com"),
                             fetchInterval = Duration.ofMinutes(10),
                             includeInStat = true,
-                            conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR))
-                        )
-                    )
-                )
+                            conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR)),
+                        ),
+                    ),
+                ),
         )
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
 
@@ -98,21 +112,21 @@ class TowerControllerTest {
                 url = TowerUrl.from("https://example.com"),
                 fetchInterval = Duration.ofMinutes(10),
                 includeInStat = true,
-                conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR))
-            )
+                conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR)),
+            ),
         )
     }
 
     @Test
     fun `타워 상세에서 수집 주기와 운영 상태와 마지막 변경의 AI 요약을 확인할 수 있음`() {
-        /** given */
+        // given
         whenever(towerService.getTower(21L, 7L))
             .thenReturn(towerResponseDto)
 
-        /** when */
+        // when
         val result = mvc.perform(get("/api/v1/towers/7"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.id").value(7))
@@ -123,7 +137,7 @@ class TowerControllerTest {
 
     @Test
     fun `타워 이름과 수집 주기와 키워드 조건을 바꿀 수 있음`() {
-        /** given */
+        // given
         whenever(towerService.updateTower(eq(21L), eq(7L), any()))
             .thenReturn(
                 towerResponseDto.copy(
@@ -133,11 +147,11 @@ class TowerControllerTest {
                     detectTextChange = true,
                     detectImageChange = false,
                     ignoreDateTime = false,
-                    detectionAreaSelector = null
-                )
+                    detectionAreaSelector = null,
+                ),
             )
 
-        /** when */
+        // when
         val result = mvc.perform(
             put("/api/v1/towers/7")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -151,13 +165,13 @@ class TowerControllerTest {
                             detectImageChange = true,
                             ignoreDateTime = true,
                             detectionAreaSelector = null,
-                            conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR))
-                        )
-                    )
-                )
+                            conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR)),
+                        ),
+                    ),
+                ),
         )
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.name").value("배송 감시"))
@@ -174,17 +188,17 @@ class TowerControllerTest {
                 detectImageChange = true,
                 ignoreDateTime = true,
                 detectionAreaSelector = null,
-                conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR))
-            )
+                conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR)),
+            ),
         )
     }
 
     @Test
     fun `타워를 삭제할 수 있음`() {
-        /** when */
+        // when
         val result = mvc.perform(delete("/api/v1/towers/7"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
 
@@ -193,14 +207,14 @@ class TowerControllerTest {
 
     @Test
     fun `크롤링에 실패한 타워를 재시도하면 바뀐 타워 상태를 응답함`() {
-        /** given */
+        // given
         whenever(towerService.retryCrawl(21L, 7L))
             .thenReturn(towerResponseDto.copy(status = TowerStatus.RUNNING))
 
-        /** when */
+        // when
         val result = mvc.perform(post("/api/v1/towers/7/crawl-retry"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.status").value(TowerStatus.RUNNING.name))
@@ -210,14 +224,14 @@ class TowerControllerTest {
 
     @Test
     fun `타워를 일시정지하면 바뀐 타워 상태를 응답함`() {
-        /** given */
+        // given
         whenever(towerService.pauseTower(21L, 7L))
             .thenReturn(towerResponseDto.copy(status = TowerStatus.PAUSED))
 
-        /** when */
+        // when
         val result = mvc.perform(post("/api/v1/towers/7/pause"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.status").value(TowerStatus.PAUSED.name))
@@ -227,14 +241,14 @@ class TowerControllerTest {
 
     @Test
     fun `일시정지한 타워를 다시 시작하면 바뀐 타워 상태를 응답함`() {
-        /** given */
+        // given
         whenever(towerService.resumeTower(21L, 7L))
             .thenReturn(towerResponseDto.copy(status = TowerStatus.READY))
 
-        /** when */
+        // when
         val result = mvc.perform(post("/api/v1/towers/7/resume"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.status").value(TowerStatus.READY.name))
@@ -244,24 +258,23 @@ class TowerControllerTest {
 
     @Test
     fun `타워에 등록된 감지 조건 목록을 조회할 수 있음`() {
-        /** given */
+        // given
         whenever(towerService.getDetectionConditions(21L, 7L)).thenReturn(
-            listOf(KeywordConditionResponseDto(id = 2L, keyword = "품절", satisfiedWhen = PresenceChange.DISAPPEAR))
+            listOf(KeywordConditionResponseDto(id = 2L, keyword = "품절", satisfiedWhen = PresenceChange.DISAPPEAR)),
         )
 
-        /** when */
+        // when
         val result = mvc.perform(get("/api/v1/towers/7/conditions"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
             .andExpect(jsonPath("$[0].id").value(2))
-
     }
 
     @Test
     fun `타워의 변경 기록에서 감지 시각과 칠한 스크린샷 여부와 변경 요약 및 알림 시각을 확인할 수 있음`() {
-        /** given */
+        // given
         whenever(towerService.getTowerChangedSnapshots(21L, 7L)).thenReturn(
             listOf(
                 TowerSnapshotResponseDto(
@@ -271,15 +284,15 @@ class TowerControllerTest {
                     hasDifferentText = true,
                     hasDifferentImage = true,
                     aiDiffSummary = "상품이 재입고됨",
-                    notifiedAt = LocalDateTime.of(2026, 10, 20, 12, 35, 6)
-                )
-            )
+                    notifiedAt = LocalDateTime.of(2026, 10, 20, 12, 35, 6),
+                ),
+            ),
         )
 
-        /** when */
+        // when
         val result = mvc.perform(get("/api/v1/towers/7/snapshots"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
             .andExpect(jsonPath("$[0].id").value(41))
@@ -289,19 +302,18 @@ class TowerControllerTest {
             .andExpect(jsonPath("$[0].hasDifferentImage").value(true))
             .andExpect(jsonPath("$[0].aiDiffSummary").value("상품이 재입고됨"))
             .andExpect(jsonPath("$[0].notifiedAt").value("2026-10-20T12:35:06"))
-
     }
 
     @Test
     fun `칠한 스크린샷은 브라우저가 보관 기간 동안 다시 받지 않도록 PNG 로 내려줌`() {
-        /** given */
+        // given
         val png = byteArrayOf(1, 2, 3)
         whenever(towerService.getHighlightedScreenshotBytes(21L, 7L, 41L)).thenReturn(png)
 
-        /** when */
+        // when
         val result = mvc.perform(get("/api/v1/towers/7/snapshots/41/screenshot"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
             .andExpect(content().contentType(MediaType.IMAGE_PNG))
@@ -311,23 +323,23 @@ class TowerControllerTest {
 
     @Test
     fun `인기 타워 목록에서 사이트의 변경 횟수를 확인할 수 있음`() {
-        /** given */
+        // given
         whenever(hotService.getTrendingTowers())
             .thenReturn(
                 listOf(
                     HotTowerResponseDto(
                         domain = "example.com",
                         url = "https://example.com",
-                        detectionCount = 12
-                    )
-                )
+                        detectionCount = 12,
+                    ),
+                ),
             )
 
-        /** when */
+        // when
         val result = mvc
             .perform(get("/api/v1/towers/trending"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isOk)
             .andExpect(jsonPath("$[0].detectionCount").value(12))

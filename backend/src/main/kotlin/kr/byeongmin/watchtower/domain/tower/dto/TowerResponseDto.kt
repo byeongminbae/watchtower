@@ -1,12 +1,12 @@
 package kr.byeongmin.watchtower.domain.tower.dto
 
 import com.fasterxml.jackson.annotation.JsonFormat
-import kr.byeongmin.watchtower.global.entity.persistedId
-import java.time.Duration
-import java.time.LocalDateTime
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
+import kr.byeongmin.watchtower.global.entity.persistedId
+import java.time.Duration
+import java.time.LocalDateTime
 
 data class TowerResponseDto(
     val id: Long,
@@ -24,7 +24,7 @@ data class TowerResponseDto(
     val lastFetchedAt: LocalDateTime?,
     val lastCrawlerResultCode: CrawlerResultCode?,
     val lastNotifiedAt: LocalDateTime?,
-    val latestAiSummary: String?
+    val latestAiSummary: String?,
 ) {
     companion object {
         fun from(tower: Tower, latestAiSummary: String?): TowerResponseDto {
@@ -43,7 +43,7 @@ data class TowerResponseDto(
                 lastFetchedAt = tower.lastFetchedAt,
                 lastCrawlerResultCode = tower.lastCrawlerResultCode,
                 lastNotifiedAt = tower.lastNotifiedAt,
-                latestAiSummary = latestAiSummary
+                latestAiSummary = latestAiSummary,
             )
         }
     }

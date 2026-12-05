@@ -16,11 +16,11 @@ data class TowerUpdateRequestDto(
     val name: String,
     @field:DurationMin(
         minutes = TowerPolicy.MIN_FETCH_INTERVAL_MINUTES,
-        message = "확인 주기는 {minutes}분 이상이어야 합니다."
+        message = "확인 주기는 {minutes}분 이상이어야 합니다.",
     )
     @field:DurationMax(
         hours = TowerPolicy.MAX_FETCH_INTERVAL_HOURS,
-        message = "확인 주기는 {hours}시간 이하여야 합니다."
+        message = "확인 주기는 {hours}시간 이하여야 합니다.",
     )
     @field:DurationMultipleOf(seconds = TowerPolicy.FETCH_INTERVAL_STEP_SECONDS)
     @field:JsonFormat(shape = JsonFormat.Shape.STRING)
@@ -32,5 +32,5 @@ data class TowerUpdateRequestDto(
     @field:Size(max = TowerPolicy.MAX_DETECTION_AREA_SELECTOR_LENGTH)
     val detectionAreaSelector: String?,
     @field:Valid
-    val conditions: List<DetectionConditionCreateRequestDto>
+    val conditions: List<DetectionConditionCreateRequestDto>,
 )

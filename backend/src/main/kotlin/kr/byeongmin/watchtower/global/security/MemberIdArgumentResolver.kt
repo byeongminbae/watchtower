@@ -17,7 +17,7 @@ class MemberIdArgumentResolver : HandlerMethodArgumentResolver {
         parameter: MethodParameter,
         mavContainer: ModelAndViewContainer?,
         webRequest: NativeWebRequest,
-        binderFactory: WebDataBinderFactory?
+        binderFactory: WebDataBinderFactory?,
     ): Long {
         val memberPrinciple = SecurityContextHolder.getContext().authentication?.principal as? MemberPrinciple
             ?: throw AuthenticationCredentialsNotFoundException("로그인이 필요해요.")

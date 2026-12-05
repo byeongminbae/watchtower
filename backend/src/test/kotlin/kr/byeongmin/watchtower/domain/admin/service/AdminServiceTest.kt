@@ -47,22 +47,24 @@ class AdminServiceTest {
         towerSnapshotAccessor = towerSnapshotAccessor,
         memberAccessor = memberAccessor,
         memberSessionAccessor = memberSessionAccessor,
-        timeProvider = timeProvider
+        timeProvider = timeProvider,
     )
 
     private val memberId = 21L
     private val towerId = 7L
     private val now = LocalDateTime.of(2026, 10, 2, 12, 0)
 
-    private val member = spy(Member.of(
-        nickname = "회원",
-        profileImageUrl = "https://example.com/profile.png",
-        lastSignInAt = now,
-        plan = mock()
-    ).apply {
-        role = MemberRole.NORMAL
-        unban()
-    }) {
+    private val member = spy(
+        Member.of(
+            nickname = "회원",
+            profileImageUrl = "https://example.com/profile.png",
+            lastSignInAt = now,
+            plan = mock(),
+        ).apply {
+            role = MemberRole.NORMAL
+            unban()
+        },
+    ) {
         on { id } doReturn memberId
     }
     private val tower = spy(
@@ -70,54 +72,54 @@ class AdminServiceTest {
             name = "타워",
             url = TowerUrl.from("https://example.com"),
             fetchInterval = Duration.ofMinutes(10),
-            includeInStat = true
-        ).to(member)
+            includeInStat = true,
+        ).to(member),
     ) {
         on { id } doReturn towerId
     }
 
     @Test
     fun `관리자는 정책을 위반한 타워를 정지할 수 있음`() {
-        /** given */
+        // given
         whenever(towerAccessor.getTower(towerId)).thenReturn(tower)
 
-        /** when */
+        // when
         val response = adminService.updateTowerStatus(
             towerId,
-            towerStatusUpdateRequestDto = TowerStatusUpdateRequestDto(TowerStatus.SUSPENDED)
+            towerStatusUpdateRequestDto = TowerStatusUpdateRequestDto(TowerStatus.SUSPENDED),
         )
 
-        /** then */
+        // then
         assertEquals(TowerStatus.SUSPENDED, response.status)
         assertEquals(TowerStatus.SUSPENDED, tower.status)
     }
 
     @Test
     fun `관리자도 존재하지 않는 타워의 상태는 변경할 수 없음`() {
-        /** given */
+        // given
         whenever(towerAccessor.getTower(towerId))
             .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
 
-        /** when */
+        // when
         val exception = assertFailsWith<ResponseStatusException> {
             adminService.updateTowerStatus(
                 towerId,
-                towerStatusUpdateRequestDto = TowerStatusUpdateRequestDto(TowerStatus.SUSPENDED)
+                towerStatusUpdateRequestDto = TowerStatusUpdateRequestDto(TowerStatus.SUSPENDED),
             )
         }
 
-        /** then */
+        // then
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 
     @Test
     fun `관리자는 타워 검색 결과에서 이름과 URL과 마지막 변경의 AI 요약을 확인할 수 있음`() {
-        /** given */
+        // given
         val request = OffsetPaginationRequestDto(
             query = "타워",
             page = 2,
             size = 10,
-            sortDirection = Sort.Direction.DESC
+            sortDirection = Sort.Direction.DESC,
         )
         val pageable = PageRequest.of(2, 10, Sort.by(Sort.Direction.DESC, "createdAt"))
         whenever(towerAccessor.findTowers(request, BaseSortField.CREATED_AT))
@@ -125,13 +127,13 @@ class AdminServiceTest {
         whenever(towerSnapshotAccessor.findLatestChangeAiSummaries(listOf(towerId)))
             .thenReturn(listOf(LatestChangeAiSummary(towerId = towerId, aiSummary = "재입고됨")))
 
-        /** when */
+        // when
         val response = adminService.getTowers(
             request,
-            BaseSortField.CREATED_AT
+            BaseSortField.CREATED_AT,
         )
 
-        /** then */
+        // then
         assertEquals(1, response.data.size)
         assertEquals(tower.id, response.data.first().id)
         assertEquals(tower.name, response.data.first().name)
@@ -141,47 +143,47 @@ class AdminServiceTest {
 
     @Test
     fun `검색 조건에 맞는 타워가 없으면 검색 결과는 비어 있음`() {
-        /** given */
+        // given
         val request = OffsetPaginationRequestDto(
             query = "없는이름",
             page = 0,
             size = 20,
-            sortDirection = Sort.Direction.DESC
+            sortDirection = Sort.Direction.DESC,
         )
         val pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "id"))
         whenever(towerAccessor.findTowers(request, BaseSortField.ID))
             .thenReturn(PageImpl(emptyList(), pageable, 0L))
 
-        /** when */
+        // when
         val response = adminService.getTowers(
             request,
-            BaseSortField.ID
+            BaseSortField.ID,
         )
 
-        /** then */
+        // then
         assertTrue(response.data.isEmpty())
     }
 
     @Test
     fun `관리자는 회원 목록에서 각 회원의 권한과 정지 여부를 확인할 수 있음`() {
-        /** given */
+        // given
         val request = OffsetPaginationRequestDto(
             query = "",
             page = 0,
             size = 20,
-            sortDirection = Sort.Direction.DESC
+            sortDirection = Sort.Direction.DESC,
         )
         val pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "updatedAt"))
         whenever(memberAccessor.findMembers(request, BaseSortField.UPDATED_AT))
             .thenReturn(PageImpl(listOf(member), pageable, 1L))
 
-        /** when */
+        // when
         val response = adminService.getMembers(
             request,
-            BaseSortField.UPDATED_AT
+            BaseSortField.UPDATED_AT,
         )
 
-        /** then */
+        // then
         assertEquals(1, response.data.size)
         assertEquals(memberId, response.data.first().id)
         assertEquals(MemberRole.NORMAL, response.data.first().role)
@@ -190,13 +192,13 @@ class AdminServiceTest {
 
     @Test
     fun `관리자가 회원의 권한을 바꾸면 그 회원의 세션을 무효화함`() {
-        /** given */
+        // given
         whenever(memberAccessor.getMember(memberId)).thenReturn(member)
 
-        /** when */
+        // when
         val response = adminService.updateMemberRole(memberId, MemberRoleUpdateRequestDto(MemberRole.ADMIN))
 
-        /** then */
+        // then
         assertEquals(MemberRole.ADMIN, response.role)
         assertEquals(MemberRole.ADMIN, member.role)
         verify(memberSessionAccessor).invalidateSessions(memberId)
@@ -204,33 +206,33 @@ class AdminServiceTest {
 
     @Test
     fun `관리자도 존재하지 않는 회원의 권한은 변경할 수 없음`() {
-        /** given */
+        // given
         whenever(memberAccessor.getMember(memberId))
             .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
 
-        /** when */
+        // when
         val exception = assertFailsWith<ResponseStatusException> {
             adminService.updateMemberRole(memberId, MemberRoleUpdateRequestDto(MemberRole.ADMIN))
         }
 
-        /** then */
+        // then
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 
     @Test
     fun `관리자가 회원을 정지하면 정지한 시각과 사유를 기록하고 그 회원의 세션을 무효화함`() {
-        /** given */
+        // given
         val banReason = "반복적인 정책 위반"
         whenever(memberAccessor.getMember(memberId)).thenReturn(member)
         whenever(timeProvider.now()).thenReturn(now)
 
-        /** when */
+        // when
         val response = adminService.updateMemberStatus(
             memberId,
-            MemberStatusUpdateRequestDto(banned = true, banReason = banReason)
+            MemberStatusUpdateRequestDto(banned = true, banReason = banReason),
         )
 
-        /** then */
+        // then
         assertEquals(now, response.bannedAt)
         assertEquals(banReason, response.banReason)
         assertEquals(now, member.bannedAt)
@@ -240,18 +242,18 @@ class AdminServiceTest {
 
     @Test
     fun `관리자가 회원의 정지를 해제하면 정지 시각과 사유가 지워지고 세션은 무효화하지 않음`() {
-        /** given */
+        // given
         member.ban(now.minusDays(1), "반복적인 정책 위반")
         whenever(memberAccessor.getMember(memberId)).thenReturn(member)
         whenever(timeProvider.now()).thenReturn(now)
 
-        /** when */
+        // when
         val response = adminService.updateMemberStatus(
             memberId,
-            MemberStatusUpdateRequestDto(banned = false, banReason = "")
+            MemberStatusUpdateRequestDto(banned = false, banReason = ""),
         )
 
-        /** then */
+        // then
         assertNull(response.bannedAt)
         assertNull(response.banReason)
         assertNull(member.bannedAt)
@@ -261,19 +263,19 @@ class AdminServiceTest {
 
     @Test
     fun `관리자도 존재하지 않는 회원을 정지할 수 없음`() {
-        /** given */
+        // given
         whenever(memberAccessor.getMember(memberId))
             .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
 
-        /** when */
+        // when
         val exception = assertFailsWith<ResponseStatusException> {
             adminService.updateMemberStatus(
                 memberId,
-                MemberStatusUpdateRequestDto(banned = true, banReason = "반복적인 정책 위반")
+                MemberStatusUpdateRequestDto(banned = true, banReason = "반복적인 정책 위반"),
             )
         }
 
-        /** then */
+        // then
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
     }
 }

@@ -10,19 +10,19 @@ import kotlin.test.assertIs
 class DetectionConditionResponseDtoTest {
     @Test
     fun `지원하지 않는 감지 조건의 응답을 만들면 잘못된 상태 예외가 발생함`() {
-        /** given */
+        // given
         val unsupportedCondition = object : DetectionCondition(mock<Tower>()) {
             override fun isConditionSatisfied(previous: DetectionContent, current: DetectionContent): Boolean {
                 return false
             }
         }
 
-        /** when */
+        // when
         val result = runCatching {
             DetectionConditionResponseDto.from(unsupportedCondition)
         }
 
-        /** then */
+        // then
         assertIs<IllegalStateException>(result.exceptionOrNull())
     }
 }

@@ -14,5 +14,5 @@ enum class CrawlerResultCode {
     INVALID_SELECTOR,
 
     @JsonEnumDefaultValue
-    UNKNOWN
+    UNKNOWN,
 }

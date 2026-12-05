@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { forwardBackendRedirect, selectedSearchParams } from "@/lib/server/backendGateway";
+import { forwardBackendRedirect, selectedSearchParams } from "@/lib/server/backend-gateway";
 
 export function GET(request: NextRequest): Promise<Response> {
   return forwardBackendRedirect(

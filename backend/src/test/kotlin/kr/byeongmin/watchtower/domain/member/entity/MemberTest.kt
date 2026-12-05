@@ -21,18 +21,18 @@ class MemberTest {
 
     @Test
     fun `새로 가입한 회원은 받은 정보로 만들어지고 일반 회원 권한을 가짐`() {
-        /** given */
+        // given
         val signUpAt = LocalDateTime.of(2026, 10, 20, 12, 0)
 
-        /** when */
+        // when
         val member = Member.of(
             nickname = "회원",
             profileImageUrl = "https://example.com/profile.png",
             lastSignInAt = signUpAt,
-            plan = plan
+            plan = plan,
         )
 
-        /** then */
+        // then
         assertEquals("회원", member.nickname)
         assertEquals("https://example.com/profile.png", member.profileImageUrl)
         assertEquals(MemberRole.NORMAL, member.role)
@@ -41,81 +41,81 @@ class MemberTest {
 
     @Test
     fun `정지된 회원은 로그인할 수 없음`() {
-        /** given */
+        // given
         val member = Member.of(
             nickname = "회원",
             profileImageUrl = "https://example.com/profile.png",
             lastSignInAt = now,
-            plan = plan
+            plan = plan,
         )
         member.ban(now, "반복적인 정책 위반")
 
-        /** when */
+        // when
         val result = runCatching {
             member.ensureSignInAllowed()
         }
 
-        /** then */
+        // then
         assertIs<LockedException>(result.exceptionOrNull())
     }
 
     @Test
     fun `탈퇴한 회원은 로그인할 수 없음`() {
-        /** given */
+        // given
         val member = Member.of(
             nickname = "회원",
             profileImageUrl = "https://example.com/profile.png",
             lastSignInAt = now,
-            plan = plan
+            plan = plan,
         )
         member.delete()
 
-        /** when */
+        // when
         val result = runCatching {
             member.ensureSignInAllowed()
         }
 
-        /** then */
+        // then
         assertIs<DisabledException>(result.exceptionOrNull())
     }
 
     @ParameterizedTest
     @CsvSource("4,true", "5,false", "6,false")
     fun `이용 중인 플랜의 한도에 도달하면 타워를 더 등록할 수 없음`(count: Long, expected: Boolean) {
-        /** given */
+        // given
         whenever(plan.maxTowerQuantity).thenReturn(5)
         val member = Member.of(
             nickname = "회원",
             profileImageUrl = "https://example.com/profile.png",
             lastSignInAt = now,
-            plan = plan
+            plan = plan,
         )
 
-        /** when */
+        // when
         val result = member.isTowerAddable(count)
 
-        /** then */
+        // then
         assertEquals(expected, result)
     }
 
     @Test
     fun `회원을 삭제하면 연결된 계정도 함께 삭제됨`() {
-        /** given */
+        // given
         val member = Member.of(
             nickname = "회원",
             profileImageUrl = "https://example.com/profile.png",
             lastSignInAt = now,
-            plan = plan
+            plan = plan,
         )
         val discordAccount = DiscordAccount.of(
             member = member,
-            providerId = "80351110224678912"
+            providerId = "80351110224678912",
         )
 
-        /** when */
+        // when
         member.delete()
 
-        /** then */
+        // then
         assertNotNull(member.deletedAt)
         assertNotNull(discordAccount.deletedAt)
     }

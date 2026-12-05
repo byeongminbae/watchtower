@@ -14,15 +14,13 @@ import org.springframework.stereotype.Repository
 import java.time.LocalDateTime
 
 @Repository
-class TowerSnapshotQuerydslRepository(
-    private val queryFactory: JPAQueryFactory
-) {
+class TowerSnapshotQuerydslRepository(private val queryFactory: JPAQueryFactory) {
     fun findByNotificationId(notificationId: Long): TowerSnapshot? {
         return queryFactory
             .selectFrom(towerSnapshot)
             .where(
                 towerSnapshot.notification.id.eq(notificationId),
-                towerSnapshot.deletedAt.isNull
+                towerSnapshot.deletedAt.isNull,
             )
             .fetchOne()
     }
@@ -33,7 +31,7 @@ class TowerSnapshotQuerydslRepository(
             .where(
                 towerSnapshot.tower.eq(tower),
                 towerSnapshot.isChangeDetected.isTrue,
-                towerSnapshot.deletedAt.isNull
+                towerSnapshot.deletedAt.isNull,
             )
             .orderBy(towerSnapshot.createdAt.desc())
             .fetch()
@@ -51,16 +49,16 @@ class TowerSnapshotQuerydslRepository(
                         .where(
                             towerSnapshot.tower.id.`in`(towerIds),
                             towerSnapshot.isChangeDetected.isTrue,
-                            towerSnapshot.deletedAt.isNull
+                            towerSnapshot.deletedAt.isNull,
                         )
-                        .groupBy(towerSnapshot.tower.id)
-                )
+                        .groupBy(towerSnapshot.tower.id),
+                ),
             )
             .fetch()
             .map {
                 LatestChangeAiSummary(
                     towerId = it.get(towerSnapshot.tower.id).forceNotNull(),
-                    aiSummary = it.get(towerSnapshot.aiDiffSummary)
+                    aiSummary = it.get(towerSnapshot.aiDiffSummary),
                 )
             }
     }
@@ -70,7 +68,7 @@ class TowerSnapshotQuerydslRepository(
             .selectFrom(towerSnapshot)
             .where(
                 towerSnapshot.tower.id.eq(towerId),
-                towerSnapshot.deletedAt.isNull
+                towerSnapshot.deletedAt.isNull,
             )
             .orderBy(towerSnapshot.createdAt.desc())
             .fetchFirst()
@@ -82,7 +80,7 @@ class TowerSnapshotQuerydslRepository(
             .where(
                 towerSnapshot.tower.id.`in`(towerIds),
                 towerSnapshot.deletedAt.isNull,
-                towerSnapshot.createdAt.eq(latestCreatedAtOfSameTower())
+                towerSnapshot.createdAt.eq(latestCreatedAtOfSameTower()),
             )
             .fetch()
     }
@@ -93,7 +91,7 @@ class TowerSnapshotQuerydslRepository(
             .where(
                 towerSnapshot.createdAt.before(createdAt),
                 towerSnapshot.deletedAt.isNull,
-                towerSnapshot.createdAt.before(latestCreatedAtOfSameTower())
+                towerSnapshot.createdAt.before(latestCreatedAtOfSameTower()),
             )
             .orderBy(towerSnapshot.id.asc())
             .limit(limit)
@@ -107,7 +105,7 @@ class TowerSnapshotQuerydslRepository(
             .from(sameTowerSnapshot)
             .where(
                 sameTowerSnapshot.tower.id.eq(towerSnapshot.tower.id),
-                sameTowerSnapshot.deletedAt.isNull
+                sameTowerSnapshot.deletedAt.isNull,
             )
     }
 
@@ -118,7 +116,7 @@ class TowerSnapshotQuerydslRepository(
             .set(towerSnapshot.updatedAt, deletedAt)
             .where(
                 towerSnapshot.id.`in`(towerSnapshotIds),
-                towerSnapshot.deletedAt.isNull
+                towerSnapshot.deletedAt.isNull,
             )
             .execute()
     }
@@ -133,11 +131,10 @@ class TowerSnapshotQuerydslRepository(
                     JPAExpressions
                         .select(tower.id)
                         .from(tower)
-                        .where(tower.createdBy.id.eq(memberId))
+                        .where(tower.createdBy.id.eq(memberId)),
                 ),
-                towerSnapshot.deletedAt.isNull
+                towerSnapshot.deletedAt.isNull,
             )
             .execute()
     }
-
 }

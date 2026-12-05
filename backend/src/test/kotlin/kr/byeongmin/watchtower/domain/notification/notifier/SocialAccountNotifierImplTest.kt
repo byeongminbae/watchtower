@@ -19,22 +19,22 @@ class SocialAccountNotifierImplTest {
 
     @Test
     fun `Discord 계정에는 DM 채널로 내용을 그대로 보냄`() {
-        /** when */
+        // when
         socialAccountNotifier.send(discordAccount, content, null)
 
-        /** then */
+        // then
         verify(discordClient).sendMessage(discordUserId, content)
     }
 
     @Test
     fun `스크린샷이 있으면 Discord 계정에 DM 채널로 내용과 스크린샷을 함께 보냄`() {
-        /** given */
+        // given
         val screenshot = byteArrayOf(1, 2, 3)
 
-        /** when */
+        // when
         socialAccountNotifier.send(discordAccount, content, screenshot)
 
-        /** then */
+        // then
         verify(discordClient).sendMessageWithImageOrTextOnly(discordUserId, content, screenshot)
         verify(discordClient, never()).sendMessage(any(), any())
     }

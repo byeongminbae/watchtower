@@ -8,6 +8,6 @@ import { CrawlService } from './crawl.service.js';
 
 @Module({
   imports: [OciModule, PlaywrightModule],
-  providers: [InternalNetworkIsolationCheck, TimeProvider, CrawlService, CrawlRequestConsumer]
+  providers: [InternalNetworkIsolationCheck, TimeProvider, CrawlService, CrawlRequestConsumer],
 })
 export class CrawlModule {}

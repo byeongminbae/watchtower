@@ -6,5 +6,5 @@ data class TowerStatsResponseDto(
     val errorCount: Long,
     val runningCount: Long,
     val pausedCount: Long,
-    val suspendedCount: Long
+    val suspendedCount: Long,
 )

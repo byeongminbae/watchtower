@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component
 @Component
 class SlackClient(
     environment: Environment,
-    @Value("\${backend-slack-webhook-url}") private val webhookUrl: String
+    @Value("\${backend-slack-webhook-url}") private val webhookUrl: String,
 ) : AdminNotifier {
     private val logger = KotlinLogging.logger {}
     private val slack = Slack.getInstance()

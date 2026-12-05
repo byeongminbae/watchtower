@@ -9,7 +9,7 @@ import java.time.LocalDateTime
 @Component
 class NotificationDeliveryAccessor(
     private val notificationDeliveryRepository: NotificationDeliveryRepository,
-    private val notificationDeliveryQuerydslRepository: NotificationDeliveryQuerydslRepository
+    private val notificationDeliveryQuerydslRepository: NotificationDeliveryQuerydslRepository,
 ) {
     fun findFirstSendableDeliveryForUpdate(now: LocalDateTime): NotificationDelivery? {
         return notificationDeliveryQuerydslRepository.findFirstSendableForUpdate(now)

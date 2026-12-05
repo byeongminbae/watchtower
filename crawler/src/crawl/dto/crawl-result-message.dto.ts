@@ -3,19 +3,19 @@ import type { FetchedPage } from '../interfaces/page-fetcher.js';
 import type { ContentHashes } from '../vo/content-hashes.js';
 import type { CrawlRequestMessage } from './crawl-request-message.dto.js';
 
-type PageContent = {
+interface PageContent {
   readonly textHash: string;
   readonly dateTimeIgnoredTextHash: string;
   readonly detectionAreaSelector: string | null;
   readonly textObjectName: string | null;
   readonly screenshotObjectName: string | null;
   readonly imageHash: string | null;
-};
+}
 
-export type PageContentObjectNames = {
+export interface PageContentObjectNames {
   readonly textObjectName: string;
   readonly screenshotObjectName: string | null;
-};
+}
 
 /**
  * 크롤러가 결과 큐에 넣는 크롤링 결과. 필드가 그대로 JSON 으로 직렬화됨
@@ -35,7 +35,7 @@ export class CrawlResultMessage {
     readonly crawlerResultCode: CrawlerResultCode,
     readonly finalUrl: string | null,
     readonly pageHttpStatusCode: number | null,
-    readonly pageContent: PageContent | null
+    readonly pageContent: PageContent | null,
   ) {
     this.towerId = request.towerId;
     this.requestedUrl = request.url;
@@ -49,7 +49,7 @@ export class CrawlResultMessage {
     crawlingEndedAt: Date,
     page: FetchedPage,
     contentHashes: ContentHashes,
-    pageContentObjectNames: PageContentObjectNames | null
+    pageContentObjectNames: PageContentObjectNames | null,
   ): CrawlResultMessage {
     return new CrawlResultMessage(
       request,
@@ -64,8 +64,8 @@ export class CrawlResultMessage {
         detectionAreaSelector: request.extraction.detectionAreaSelector,
         textObjectName: pageContentObjectNames?.textObjectName ?? null,
         screenshotObjectName: pageContentObjectNames?.screenshotObjectName ?? null,
-        imageHash: contentHashes.imageHash
-      }
+        imageHash: contentHashes.imageHash,
+      },
     );
   }
 
@@ -73,7 +73,7 @@ export class CrawlResultMessage {
     request: CrawlRequestMessage,
     crawlingStartedAt: Date,
     crawlingEndedAt: Date,
-    failureCode: CrawlFailureCode
+    failureCode: CrawlFailureCode,
   ): CrawlResultMessage {
     return new CrawlResultMessage(request, crawlingStartedAt, crawlingEndedAt, failureCode, null, null, null);
   }

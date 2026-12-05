@@ -3,5 +3,5 @@ export * from "./errors";
 export * from "./types";
 export * from "./auth";
 export * from "./member";
-export * from "./watch";
+export * from "./tower";
 export * from "./admin";

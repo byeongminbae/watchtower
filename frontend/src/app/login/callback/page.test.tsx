@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/errors";
-import { consumeOAuthTransaction, createOAuthTransaction } from "@/lib/oauthTransaction";
+import { consumeOAuthTransaction, createOAuthTransaction } from "@/lib/oauth-transaction";
 import OAuthCallbackPage from "./page";
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ vi.mock("@/lib/api", () => ({
   authApi: { getSession: mocks.getSession },
 }));
 
-vi.mock("@/lib/AuthContext", () => ({
+vi.mock("@/lib/auth-context", () => ({
   useAuth: () => ({ acceptSession: mocks.acceptSession }),
 }));
 
@@ -45,7 +45,7 @@ describe("OAuthCallbackPage", () => {
 
   it("Given a stored return target and a valid session, when mounted in StrictMode, then loads the session once, accepts it, and returns", async () => {
     // Given
-    createOAuthTransaction("/watches?tab=mine");
+    createOAuthTransaction("/towers?tab=mine");
     mocks.getSession.mockResolvedValue(validSession);
     mocks.acceptSession.mockReturnValue(true);
 
@@ -57,7 +57,9 @@ describe("OAuthCallbackPage", () => {
     );
 
     // Then
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/watches?tab=mine"));
+    await waitFor(() => {
+      expect(mocks.replace).toHaveBeenCalledWith("/towers?tab=mine");
+    });
     expect(mocks.getSession).toHaveBeenCalledOnce();
     expect(mocks.acceptSession).toHaveBeenCalledWith(validSession);
     expect(consumeOAuthTransaction()).toBeNull();
@@ -72,7 +74,9 @@ describe("OAuthCallbackPage", () => {
     render(<OAuthCallbackPage />);
 
     // Then
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => {
+      expect(mocks.replace).toHaveBeenCalledWith("/");
+    });
   });
 
   it("Given a tampered unsafe return target, when the session is valid, then returns to the safe fallback page", async () => {
@@ -88,7 +92,9 @@ describe("OAuthCallbackPage", () => {
     render(<OAuthCallbackPage />);
 
     // Then
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/watches"));
+    await waitFor(() => {
+      expect(mocks.replace).toHaveBeenCalledWith("/towers");
+    });
   });
 
   it.each([
@@ -103,7 +109,7 @@ describe("OAuthCallbackPage", () => {
     "Given login error %s, when mounted, then shows its message without loading the session",
     async (errorCode, message) => {
       // Given
-      createOAuthTransaction("/watches");
+      createOAuthTransaction("/towers");
       visit(`?error=${errorCode}&error_description=%3Cscript%3Eprovider-secret%3C%2Fscript%3E`);
 
       // When

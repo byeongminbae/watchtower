@@ -7,10 +7,7 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 
 @Repository
-class HotTowerRepository(
-    private val queryFactory: JPAQueryFactory,
-    private val jdbcClient: JdbcClient
-) {
+class HotTowerRepository(private val queryFactory: JPAQueryFactory, private val jdbcClient: JdbcClient) {
     fun findAll(): List<HotTower> {
         return queryFactory
             .selectFrom(hotTower)

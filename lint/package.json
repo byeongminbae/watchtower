@@ -1,0 +1,17 @@
+{
+  "name": "eslint-plugin-watchtower",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./index.js",
+  "scripts": {
+    "lint": "prettier --check .",
+    "format": "prettier --write .",
+    "test": "node --test 'test/*.test.js'"
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "8.73.0",
+    "eslint": "9.39.5",
+    "prettier": "3.9.10"
+  }
+}

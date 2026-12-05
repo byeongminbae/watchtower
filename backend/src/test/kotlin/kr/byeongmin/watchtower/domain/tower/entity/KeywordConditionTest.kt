@@ -13,165 +13,165 @@ class KeywordConditionTest {
 
     @Test
     fun `키워드가 겹쳐서 등장해도 등장 횟수의 증가를 감지함`() {
-        /** given */
+        // given
         val condition = KeywordCondition.from(tower, Keyword("aa"), PresenceChange.APPEAR)
 
-        /** when */
+        // when
         val result = condition.isConditionSatisfied(previous = textContent("aa"), current = textContent("aaa"))
 
-        /** then */
+        // then
         assertTrue(result)
     }
 
     @Test
     fun `키워드 등장 조건은 없던 키워드가 나타나면 충족됨`() {
-        /** given */
+        // given
         val condition = KeywordCondition.from(
             tower = tower,
             keyword = Keyword("재고 있음"),
-            satisfiedWhen = PresenceChange.APPEAR
+            satisfiedWhen = PresenceChange.APPEAR,
         )
 
-        /** when */
+        // when
         val result = condition.isConditionSatisfied(
             previous = textContent("품절"),
-            current = textContent("재고 있음")
+            current = textContent("재고 있음"),
         )
 
-        /** then */
+        // then
         assertTrue(result)
     }
 
     @Test
     fun `키워드 등장 조건은 이미 있던 키워드가 더 많아져도 충족됨`() {
-        /** given */
+        // given
         val condition = KeywordCondition.from(
             tower = tower,
             keyword = Keyword("재고 있음"),
-            satisfiedWhen = PresenceChange.APPEAR
+            satisfiedWhen = PresenceChange.APPEAR,
         )
 
-        /** when */
+        // when
         val result = condition.isConditionSatisfied(
             previous = textContent("재고 있음"),
-            current = textContent("재고 있음\n재고 있음")
+            current = textContent("재고 있음\n재고 있음"),
         )
 
-        /** then */
+        // then
         assertTrue(result)
     }
 
     @Test
     fun `키워드 사라짐 조건은 기존 키워드가 없어지면 충족됨`() {
-        /** given */
+        // given
         val condition = KeywordCondition.from(
             tower = tower,
             keyword = Keyword("재고 있음"),
-            satisfiedWhen = PresenceChange.DISAPPEAR
+            satisfiedWhen = PresenceChange.DISAPPEAR,
         )
 
-        /** when */
+        // when
         val result = condition.isConditionSatisfied(
             previous = textContent("재고 있음"),
-            current = textContent("품절")
+            current = textContent("품절"),
         )
 
-        /** then */
+        // then
         assertTrue(result)
     }
 
     @Test
     fun `키워드 사라짐 조건은 기존 키워드가 일부만 없어져도 충족됨`() {
-        /** given */
+        // given
         val condition = KeywordCondition.from(
             tower = tower,
             keyword = Keyword("재고 있음"),
-            satisfiedWhen = PresenceChange.DISAPPEAR
+            satisfiedWhen = PresenceChange.DISAPPEAR,
         )
 
-        /** when */
+        // when
         val result = condition.isConditionSatisfied(
             previous = textContent("재고 있음\n재고 있음"),
-            current = textContent("재고 있음")
+            current = textContent("재고 있음"),
         )
 
-        /** then */
+        // then
         assertTrue(result)
     }
 
     @Test
     fun `키워드 등장 조건은 키워드가 사라져도 충족되지 않음`() {
-        /** given */
+        // given
         val condition = KeywordCondition.from(
             tower = tower,
             keyword = Keyword("재고 있음"),
-            satisfiedWhen = PresenceChange.APPEAR
+            satisfiedWhen = PresenceChange.APPEAR,
         )
 
-        /** when */
+        // when
         val result = condition.isConditionSatisfied(
             previous = textContent("재고 있음"),
-            current = textContent("품절")
+            current = textContent("품절"),
         )
 
-        /** then */
+        // then
         assertFalse(result)
     }
 
     @Test
     fun `키워드 사라짐 조건은 키워드가 나타나도 충족되지 않음`() {
-        /** given */
+        // given
         val condition = KeywordCondition.from(
             tower = tower,
             keyword = Keyword("재고 있음"),
-            satisfiedWhen = PresenceChange.DISAPPEAR
+            satisfiedWhen = PresenceChange.DISAPPEAR,
         )
 
-        /** when */
+        // when
         val result = condition.isConditionSatisfied(
             previous = textContent("품절"),
-            current = textContent("재고 있음")
+            current = textContent("재고 있음"),
         )
 
-        /** then */
+        // then
         assertFalse(result)
     }
 
     @Test
     fun `키워드가 등장한 횟수가 같으면 주변 내용이 바뀌어도 조건을 충족하지 않음`() {
-        /** given */
+        // given
         val condition = KeywordCondition.from(
             tower = tower,
             keyword = Keyword("재고 있음"),
-            satisfiedWhen = PresenceChange.APPEAR
+            satisfiedWhen = PresenceChange.APPEAR,
         )
 
-        /** when */
+        // when
         val result = condition.isConditionSatisfied(
             previous = textContent("재고 있음 1개"),
-            current = textContent("재고 있음 5개")
+            current = textContent("재고 있음 5개"),
         )
 
-        /** then */
+        // then
         assertFalse(result)
     }
 
     @Test
     fun `키워드가 이전 본문과 현재 본문에 모두 없으면 조건을 충족하지 않음`() {
-        /** given */
+        // given
         val condition = KeywordCondition.from(
             tower = tower,
             keyword = Keyword("재고 있음"),
-            satisfiedWhen = PresenceChange.APPEAR
+            satisfiedWhen = PresenceChange.APPEAR,
         )
 
-        /** when */
+        // when
         val result = condition.isConditionSatisfied(
             previous = textContent("품절"),
-            current = textContent("일시 품절")
+            current = textContent("일시 품절"),
         )
 
-        /** then */
+        // then
         assertFalse(result)
     }
 
@@ -181,7 +181,7 @@ class KeywordConditionTest {
             textHash = "hash-of-$text",
             detectionAreaSelector = null,
             imageHash = null,
-            textLoader = { text }
+            textLoader = { text },
         )
     }
 }

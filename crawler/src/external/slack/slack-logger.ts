@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { IncomingWebhook } from '@slack/webhook';
 import { TimeProvider } from '../../common/time-provider.js';
 import type { RuntimeConfig } from '../../config/profile.js';
-import { Policy } from '../../config/policy.js';
+import * as Policy from '../../config/policy.js';
 
 /** Nest 가 시작할 때 남기는 log 레벨 로그는 배포마다 여러 건이 쌓이기만 해서 보내지 않음 */
 @Injectable()
@@ -20,11 +20,11 @@ export class SlackLogger extends ConsoleLogger implements OnApplicationShutdown 
 
   constructor(
     configService: ConfigService<RuntimeConfig, true>,
-    private readonly timeProvider: TimeProvider
+    private readonly timeProvider: TimeProvider,
   ) {
     super();
     this.incomingWebhook = new IncomingWebhook(configService.get('slackWebhookUrl', { infer: true }), {
-      timeout: SlackLogger.SEND_TIMEOUT_MILLIS
+      timeout: SlackLogger.SEND_TIMEOUT_MILLIS,
     });
     this.runModeName = configService.get('runModeName', { infer: true });
   }
@@ -73,7 +73,7 @@ export class SlackLogger extends ConsoleLogger implements OnApplicationShutdown 
     await Promise.allSettled(this.pendingSends);
   }
 
-  private sendToSlack(logLevel: LogLevel, message: unknown, optionalParams: unknown[]): void {
+  sendToSlack(logLevel: LogLevel, message: unknown, optionalParams: unknown[]): void {
     const [context, details] = SlackLogger.splitContext(optionalParams);
     const messageText = typeof message === 'string' ? message : inspect(message);
     if (this.isDuplicate(`${logLevel}:${context}:${messageText}`)) {

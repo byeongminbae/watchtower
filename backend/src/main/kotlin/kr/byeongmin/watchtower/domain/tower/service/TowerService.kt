@@ -7,7 +7,11 @@ import kr.byeongmin.watchtower.domain.tower.accessor.TowerAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
 import kr.byeongmin.watchtower.domain.tower.client.CrawlQueueClient
 import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
-import kr.byeongmin.watchtower.domain.tower.dto.*
+import kr.byeongmin.watchtower.domain.tower.dto.DetectionConditionResponseDto
+import kr.byeongmin.watchtower.domain.tower.dto.TowerCreateRequestDto
+import kr.byeongmin.watchtower.domain.tower.dto.TowerResponseDto
+import kr.byeongmin.watchtower.domain.tower.dto.TowerSnapshotResponseDto
+import kr.byeongmin.watchtower.domain.tower.dto.TowerUpdateRequestDto
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
@@ -34,18 +38,14 @@ class TowerService(
     /** 큐 기능을 끈 환경([CrawlQueueClient.ENABLED_PROPERTY])에서는 null 이고, 크롤링을 요청하는 기능은 거부함 */
     private val crawlRequestProducerService: CrawlRequestProducerService?,
     /** 스토리지 기능을 끈 환경([SnapshotStorageClient.ENABLED_PROPERTY])에서는 null 이고, 스크린샷 조회를 거부함 */
-    private val snapshotStorageClient: SnapshotStorageClient?
+    private val snapshotStorageClient: SnapshotStorageClient?,
 ) {
-    /**
-     * TODO: 등록하자마자 크롤링 요청을 보내서 등록하고 삭제하고 반복하면 임의 사이트 공격이 가능함
-     *  정책을 세워야함
-     */
     @Transactional
     fun createTower(memberId: Long, towerCreateRequestDto: TowerCreateRequestDto) {
-        /** 외부 크롤러는 이 검사에 절대 의지하지 말고 매번 요청마다 검사->요청 단계를 밟아야함 */
+        // 외부 크롤러는 이 검사에 절대 의지하지 말고 매번 요청마다 검사->요청 단계를 밟아야함
         validateIsExternalIp(towerCreateRequestDto.url)
 
-        /** 동시성 이슈로 한도가 초과될수도 있어서 락을 검 */
+        // 동시성 이슈로 한도가 초과될수도 있어서 락을 검
         val member = memberAccessor.getMemberForUpdate(memberId)
 
         val newTower = towerCreateRequestDto.to(member)
@@ -62,7 +62,7 @@ class TowerService(
 
         val savedTower = towerAccessor.saveTower(
             tower = newTower,
-            conditions = detectionConditions
+            conditions = detectionConditions,
         )
 
         // 첫 크롤링 요청을 큐에 넣지 못하면 예외로 트랜잭션을 롤백해 타워 등록도 취소함
@@ -93,11 +93,7 @@ class TowerService(
     }
 
     @Transactional
-    fun updateTower(
-        memberId: Long,
-        towerId: Long,
-        towerUpdateRequestDto: TowerUpdateRequestDto
-    ): TowerResponseDto {
+    fun updateTower(memberId: Long, towerId: Long, towerUpdateRequestDto: TowerUpdateRequestDto): TowerResponseDto {
         val existTower = towerAccessor.getOwnedTowerForUpdate(towerId = towerId, memberId = memberId)
 
         existTower.throwIfNotMemberChangeable()
@@ -128,7 +124,6 @@ class TowerService(
     fun deleteTower(memberId: Long, towerId: Long) {
         val existTower = towerAccessor.getOwnedTower(towerId = towerId, memberId = memberId)
         existTower.delete()
-        // TODO: S3 객체 삭제 필요
     }
 
     /** 같은 타워를 동시에 재시도해 크롤링 요청이 두 번 들어가지 않도록 락을 검. 큐에 넣지 못하면 롤백되어 실패 상태로 남음 */
@@ -161,13 +156,10 @@ class TowerService(
     }
 
     @Transactional(readOnly = true)
-    fun getDetectionConditions(
-        memberId: Long,
-        towerId: Long
-    ): List<DetectionConditionResponseDto> {
+    fun getDetectionConditions(memberId: Long, towerId: Long): List<DetectionConditionResponseDto> {
         val existCondition = detectionConditionAccessor.getOwnedDetectionConditions(
             towerId = towerId,
-            memberId = memberId
+            memberId = memberId,
         )
 
         return existCondition.map { DetectionConditionResponseDto.from(it) }

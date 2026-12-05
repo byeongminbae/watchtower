@@ -9,15 +9,14 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.Lock
 
 interface TowerRepository : BaseRepository<Tower, Long> {
-    fun findByIdAndCreatedBy_IdAndDeletedAtIsNull(id: Long, memberId: Long): Tower?
+    fun findByIdAndCreatedByIdAndDeletedAtIsNull(id: Long, memberId: Long): Tower?
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    fun findTowerForUpdateByIdAndCreatedBy_IdAndDeletedAtIsNull(id: Long, memberId: Long): Tower?
+    fun findTowerForUpdateByIdAndCreatedByIdAndDeletedAtIsNull(id: Long, memberId: Long): Tower?
 
-    fun countByCreatedBy_IdAndDeletedAtIsNull(memberId: Long): Long
+    fun countByCreatedByIdAndDeletedAtIsNull(memberId: Long): Long
 
     fun countByStatusAndDeletedAtIsNull(status: TowerStatus): Long
 
     fun findByNameStartingWith(name: String, pageable: Pageable): Page<Tower>
-
 }

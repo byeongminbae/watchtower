@@ -23,36 +23,36 @@ class OciSnapshotStorageClientTest {
     private val ociSnapshotStorageClient = OciSnapshotStorageClient(
         objectStorageClient = objectStorageClient,
         namespaceName = "namespace",
-        bucketName = "bucket"
+        bucketName = "bucket",
     )
 
     @Test
     fun `크롤러가 UTF-8 평문으로 저장한 텍스트를 그대로 읽음`() {
-        /** given */
+        // given
         val text = "재입고 알림"
         whenever(objectStorageClient.getObject(any())).thenReturn(
-            GetObjectResponse.builder().inputStream(text.toByteArray().inputStream()).build()
+            GetObjectResponse.builder().inputStream(text.toByteArray().inputStream()).build(),
         )
 
-        /** when */
+        // when
         val result = ociSnapshotStorageClient.getText("towers/7/2026-11-04T01:00:00.000Z.txt")
 
-        /** then */
+        // then
         assertEquals(text, result)
     }
 
     @Test
     fun `스크린샷은 PNG 형식으로 저장함`() {
-        /** given */
+        // given
         val png = byteArrayOf(1, 2, 3)
         val screenshot = mock<Screenshot> {
             on { toPng() } doReturn png
         }
 
-        /** when */
+        // when
         ociSnapshotStorageClient.saveScreenshot("towers/7/2026-11-04T01:00:00.000Z-highlighted.png", screenshot)
 
-        /** then */
+        // then
         val putObjectRequest = argumentCaptor<PutObjectRequest>()
         verify(objectStorageClient).putObject(putObjectRequest.capture())
         assertEquals("towers/7/2026-11-04T01:00:00.000Z-highlighted.png", putObjectRequest.firstValue.objectName)
@@ -62,41 +62,41 @@ class OciSnapshotStorageClientTest {
 
     @Test
     fun `스크린샷은 저장된 바이트를 그대로 돌려줌`() {
-        /** given */
+        // given
         val png = byteArrayOf(1, 2, 3)
         whenever(objectStorageClient.getObject(any())).thenReturn(
-            GetObjectResponse.builder().inputStream(png.inputStream()).build()
+            GetObjectResponse.builder().inputStream(png.inputStream()).build(),
         )
 
-        /** when */
+        // when
         val result = ociSnapshotStorageClient.getScreenshotBytes("towers/7/2026-11-04T01:00:00.000Z-highlighted.png")
 
-        /** then */
+        // then
         assertContentEquals(png, result)
     }
 
     @Test
     fun `이미 없는 객체를 지우면 지운 것으로 보고 넘어감`() {
-        /** given */
+        // given
         whenever(objectStorageClient.deleteObject(any()))
             .thenThrow(BmcException(404, "ObjectNotFound", "없음", "request-id"))
 
-        /** when, then */
+        // when, then
         assertDoesNotThrow { ociSnapshotStorageClient.deleteObject("towers/7/2026-11-04T01:00:00.000Z.txt") }
     }
 
     @Test
     fun `객체를 지우다 404 외의 오류가 나면 실패함`() {
-        /** given */
+        // given
         val storageFailure = BmcException(500, "InternalServerError", "오류", "request-id")
         whenever(objectStorageClient.deleteObject(any())).thenThrow(storageFailure)
 
-        /** when */
+        // when
         val exception = assertThrows<BmcException> {
             ociSnapshotStorageClient.deleteObject("towers/7/2026-11-04T01:00:00.000Z.txt")
         }
 
-        /** then */
+        // then
         assertSame(storageFailure, exception)
     }
 }

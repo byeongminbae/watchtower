@@ -1,5 +1,5 @@
 import type { Browser, Page, Request, Response, Route, WebSocketRoute } from 'playwright';
-import { Policy } from '../../config/policy.js';
+import * as Policy from '../../config/policy.js';
 import type { CrawlHostValidator } from '../../network/crawl-host-validator.js';
 
 /**
@@ -48,7 +48,7 @@ export class RequestFilter {
     const browserContext = await browser.newContext({
       // 서비스 워커 등록을 막음. 서비스 워커가 보내는 요청은 아래 route 핸들러를 거치지 않아 주소 검사를 피할 수 있기 때문
       serviceWorkers: 'block',
-      acceptDownloads: false
+      acceptDownloads: false,
     });
     // WebSocket 은 route 핸들러를 거치지 않아서 따로 거름. CSR 페이지가 WebSocket 으로 내용을 받을 수 있어서 공인 주소면 연결함
     await browserContext.routeWebSocket(/.*/, (webSocketRoute) => this.connectOrCloseWebSocket(webSocketRoute));

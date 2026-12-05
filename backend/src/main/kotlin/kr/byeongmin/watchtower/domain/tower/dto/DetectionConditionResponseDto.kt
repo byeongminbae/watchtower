@@ -10,10 +10,10 @@ import kr.byeongmin.watchtower.global.entity.persistedId
 @JsonTypeInfo(
     use = JsonTypeInfo.Id.NAME,
     include = JsonTypeInfo.As.EXISTING_PROPERTY,
-    property = "type"
+    property = "type",
 )
 @JsonSubTypes(
-    JsonSubTypes.Type(value = KeywordConditionResponseDto::class, name = "KEYWORD")
+    JsonSubTypes.Type(value = KeywordConditionResponseDto::class, name = "KEYWORD"),
 )
 sealed interface DetectionConditionResponseDto {
     val id: Long
@@ -21,11 +21,10 @@ sealed interface DetectionConditionResponseDto {
 
     companion object {
         fun from(condition: DetectionCondition): DetectionConditionResponseDto {
-            return when (condition) {
-                // TODO: OCP 를 위반하는데 다른 방법은 없을까?
-                is KeywordCondition -> KeywordConditionResponseDto.from(condition)
-                else -> throw IllegalStateException("응답으로 바꿀 수 없는 감지 조건 id=${condition.id}")
+            if (condition is KeywordCondition) {
+                return KeywordConditionResponseDto.from(condition)
             }
+            throw IllegalStateException("응답으로 바꿀 수 없는 감지 조건 id=${condition.id}")
         }
     }
 }
@@ -33,7 +32,7 @@ sealed interface DetectionConditionResponseDto {
 data class KeywordConditionResponseDto(
     override val id: Long,
     val keyword: String,
-    val satisfiedWhen: PresenceChange
+    val satisfiedWhen: PresenceChange,
 ) : DetectionConditionResponseDto {
     override val type: String = "KEYWORD"
 
@@ -42,7 +41,7 @@ data class KeywordConditionResponseDto(
             return KeywordConditionResponseDto(
                 id = condition.persistedId,
                 keyword = condition.keyword,
-                satisfiedWhen = condition.satisfiedWhen
+                satisfiedWhen = condition.satisfiedWhen,
             )
         }
     }

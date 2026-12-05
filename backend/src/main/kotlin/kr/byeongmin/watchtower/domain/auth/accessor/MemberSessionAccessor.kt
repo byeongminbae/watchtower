@@ -5,9 +5,7 @@ import org.springframework.session.Session
 import org.springframework.stereotype.Component
 
 @Component
-class MemberSessionAccessor(
-    private val sessionRepository: FindByIndexNameSessionRepository<out Session>
-) {
+class MemberSessionAccessor(private val sessionRepository: FindByIndexNameSessionRepository<out Session>) {
     fun invalidateSessions(memberId: Long) {
         sessionRepository.findByPrincipalName(memberId.toString()).keys.forEach { sessionRepository.deleteById(it) }
     }

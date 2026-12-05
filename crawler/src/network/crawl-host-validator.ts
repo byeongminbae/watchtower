@@ -26,18 +26,16 @@ export class CrawlHostValidator {
   private isAllowedHost(host: string): Promise<boolean> {
     let hostCheck = this.hostCheckCache.get(host);
     if (hostCheck === undefined) {
-      hostCheck = this.resolvesOnlyToPublicIpAddresses(host);
+      hostCheck = this.dnsResolver
+        .resolveAll(CrawlHostValidator.stripIpv6Brackets(host))
+        .then(
+          (resolvedIpAddresses) =>
+            resolvedIpAddresses.length > 0 &&
+            resolvedIpAddresses.every((ipAddress) => CrawlHostValidator.isPublicIpAddress(ipAddress)),
+        );
       this.hostCheckCache.set(host, hostCheck);
     }
     return hostCheck;
-  }
-
-  private async resolvesOnlyToPublicIpAddresses(host: string): Promise<boolean> {
-    const resolvedIpAddresses = await this.dnsResolver.resolveAll(CrawlHostValidator.stripIpv6Brackets(host));
-    return (
-      resolvedIpAddresses.length > 0 &&
-      resolvedIpAddresses.every((ipAddress) => CrawlHostValidator.isPublicIpAddress(ipAddress))
-    );
   }
 
   private static isPublicIpAddress(ipAddress: string): boolean {

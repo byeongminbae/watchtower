@@ -10,9 +10,7 @@ import org.springframework.stereotype.Component
 import java.time.LocalDateTime
 
 @Component
-class MemberAccessor(
-    private val memberRepository: MemberRepository
-) {
+class MemberAccessor(private val memberRepository: MemberRepository) {
     fun findMember(memberId: Long): Member? {
         return memberRepository.findByIdAndDeletedAtIsNull(memberId)
     }
@@ -34,7 +32,7 @@ class MemberAccessor(
     fun findMembers(offsetPaginationRequestDto: OffsetPaginationRequestDto, sortField: BaseSortField): Page<Member> {
         return memberRepository.findAllByNicknameStartingWith(
             offsetPaginationRequestDto.query,
-            offsetPaginationRequestDto.to(sortField)
+            offsetPaginationRequestDto.to(sortField),
         )
     }
 

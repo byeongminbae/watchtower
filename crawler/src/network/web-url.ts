@@ -5,7 +5,7 @@ export class WebUrl {
 
   private constructor(
     private readonly protocol: string,
-    readonly host: string
+    readonly host: string,
   ) {}
 
   static from(url: string): WebUrl | null {

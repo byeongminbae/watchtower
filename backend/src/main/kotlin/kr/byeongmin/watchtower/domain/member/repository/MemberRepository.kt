@@ -9,13 +9,10 @@ import org.springframework.data.jpa.repository.Lock
 import java.time.LocalDateTime
 
 interface MemberRepository : BaseRepository<Member, Long> {
-    fun findByIdAndDeletedAtIsNull(memberId: Long): Member?
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     fun findMemberForUpdateByIdAndDeletedAtIsNull(memberId: Long): Member?
 
     fun findAllByNicknameStartingWith(nickname: String, pageable: Pageable): Page<Member>
-
 
     fun countByDeletedAtIsNull(): Long
 

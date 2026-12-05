@@ -14,7 +14,7 @@ import org.springframework.web.client.RestClient
 class AccessTokenResponseClientConfig {
     @Bean
     fun accessTokenResponseClient(
-        restClientBuilder: RestClient.Builder
+        restClientBuilder: RestClient.Builder,
     ): OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> {
         val restClient = restClientBuilder
             .configureMessageConverters {

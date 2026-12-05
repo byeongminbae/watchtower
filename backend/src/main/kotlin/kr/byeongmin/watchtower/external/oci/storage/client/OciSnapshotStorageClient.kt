@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component
 class OciSnapshotStorageClient(
     private val objectStorageClient: ObjectStorageClient,
     @Value("\${watchtower.snapshot-storage.namespace}") private val namespaceName: String,
-    @Value("\${watchtower.snapshot-storage.bucket-name}") private val bucketName: String
+    @Value("\${watchtower.snapshot-storage.bucket-name}") private val bucketName: String,
 ) : SnapshotStorageClient {
     override fun getText(objectName: String): String {
         return getObjectBytes(objectName).toString(Charsets.UTF_8)

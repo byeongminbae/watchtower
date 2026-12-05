@@ -18,9 +18,9 @@ data class OffsetPaginationRequestDto(
     @field:Max(50)
     val size: Int = 20,
     @field:Schema(
-        description = "정렬 방향"
+        description = "정렬 방향",
     )
-    val sortDirection: Sort.Direction = Sort.Direction.DESC
+    val sortDirection: Sort.Direction = Sort.Direction.DESC,
 ) {
     fun to(sortField: SortField): Pageable {
         return PageRequest.of(page, size, sortField.to(sortDirection))

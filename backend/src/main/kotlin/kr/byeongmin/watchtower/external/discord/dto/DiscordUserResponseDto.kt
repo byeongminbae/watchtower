@@ -7,7 +7,7 @@ data class DiscordUserResponseDto(
     val username: String,
     @JsonProperty("global_name")
     val globalName: String?,
-    val avatar: String?
+    val avatar: String?,
 ) {
     fun getDisplayName(): String {
         return globalName ?: username
@@ -16,7 +16,8 @@ data class DiscordUserResponseDto(
     fun getAvatarUrl(): String {
         if (avatar == null) {
             // https://docs.discord.com/developers/reference#:~:text=index%20will%20be-,(user_id%20%3E%3E%2022)%20%25%206,-.%20For%20users%20on
-            return "$CDN_BASE_URL/embed/avatars/${(id.toULong() shr 22) % DEFAULT_AVATAR_COUNT}.png"
+            val defaultAvatarIndex = (id.toULong() shr USER_ID_TIMESTAMP_SHIFT) % DEFAULT_AVATAR_COUNT
+            return "$CDN_BASE_URL/embed/avatars/$defaultAvatarIndex.png"
         }
         return "$CDN_BASE_URL/avatars/$id/$avatar.png"
     }
@@ -24,5 +25,6 @@ data class DiscordUserResponseDto(
     companion object {
         const val CDN_BASE_URL = "https://cdn.discordapp.com"
         const val DEFAULT_AVATAR_COUNT = 6UL
+        const val USER_ID_TIMESTAMP_SHIFT = 22
     }
 }

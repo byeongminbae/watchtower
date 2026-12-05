@@ -1,6 +1,15 @@
 package kr.byeongmin.watchtower.domain.tower.entity
 
-import jakarta.persistence.*
+import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
+import jakarta.persistence.FetchType
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.ManyToOne
+import jakarta.persistence.OneToMany
+import jakarta.persistence.SequenceGenerator
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
@@ -34,17 +43,17 @@ class Tower private constructor(
     var ignoreDateTime: Boolean,
     detectionAreaSelector: CssSelector?,
     var faviconUrl: String? = null,
-    var lastNotifiedAt: LocalDateTime? = null
+    var lastNotifiedAt: LocalDateTime? = null,
 ) : Base() {
     @Id
     @GeneratedValue(
         strategy = GenerationType.SEQUENCE,
-        generator = "tower_seq"
+        generator = "tower_seq",
     )
     @SequenceGenerator(
         name = "tower_seq",
         sequenceName = "tower_id_seq",
-        allocationSize = 30
+        allocationSize = 30,
     )
     override val id: Long? = null
 
@@ -71,6 +80,11 @@ class Tower private constructor(
     @OneToMany(mappedBy = "tower", fetch = FetchType.LAZY)
     val conditions: MutableList<DetectionCondition> = mutableListOf()
 
+    private val activeConditions: List<DetectionCondition>
+        get() {
+            return conditions.filter { !it.isDeleted() }
+        }
+
     override fun delete() {
         super.delete()
         snapshots.forEach {
@@ -82,11 +96,7 @@ class Tower private constructor(
     }
 
     fun deleteConditions() {
-        findActiveConditions().forEach { it.delete() }
-    }
-
-    private fun findActiveConditions(): List<DetectionCondition> {
-        return conditions.filter { !it.isDeleted() }
+        activeConditions.forEach { it.delete() }
     }
 
     /** 엔티티 연관관계 편의 메서드에서만 사용해야함 */
@@ -100,7 +110,7 @@ class Tower private constructor(
     }
 
     fun throwIfNothingToDetect() {
-        if (!detectTextChange && !detectImageChange && findActiveConditions().isEmpty()) {
+        if (!detectTextChange && !detectImageChange && activeConditions.isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "텍스트 변화, 이미지 변화, 감지 조건 중 하나 이상은 켜야 해요.")
         }
     }
@@ -127,14 +137,12 @@ class Tower private constructor(
     }
 
     private fun findKeywords(): List<String> {
-        return findActiveConditions().filterIsInstance<KeywordCondition>().map { it.keyword }
+        return activeConditions.filterIsInstance<KeywordCondition>().map { it.keyword }
     }
 
     fun detectsChange(previous: DetectionContent, current: DetectionContent): Boolean {
         if (!previous.hasSameDetectionArea(current)) {
-            /** 선택한 감시 영역을 바꾼 뒤의 첫 비교는 서로 다른 범위를 잰 내용이라 판정하지 않음
-             * TODO: 이건 기준점 자체가 바뀐거라 이 짧은 순간에 바뀐 내용 변화는 감지못함
-             *  감시 영역을 바꾸면 초기에 기존 영역과 겹치는 부분만 감지를 한다던지? 대책이 필요할듯 */
+            // 선택한 감시 영역을 바꾼 뒤의 첫 비교는 서로 다른 범위를 잰 내용이라 판정하지 않음
             return false
         }
         if (detectTextChange && previous.hasDifferentText(current)) {
@@ -143,10 +151,14 @@ class Tower private constructor(
         if (detectImageChange && previous.hasDifferentImage(current)) {
             return true
         }
-        return findActiveConditions().any { it.isConditionSatisfied(previous = previous, current = current) }
+        return activeConditions.any { it.isConditionSatisfied(previous = previous, current = current) }
     }
 
-    fun recordCrawlResult(crawlingEndedAt: LocalDateTime, crawlerResultCode: CrawlerResultCode, isCrawlingSucceed: Boolean) {
+    fun recordCrawlResult(
+        crawlingEndedAt: LocalDateTime,
+        crawlerResultCode: CrawlerResultCode,
+        isCrawlingSucceed: Boolean,
+    ) {
         this.lastFetchedAt = crawlingEndedAt
         this.lastCrawlerResultCode = crawlerResultCode
         if (!status.isCrawlResultApplicable()) {
@@ -206,10 +218,10 @@ class Tower private constructor(
     }
 
     fun throwIfConditionQuotaExceeded() {
-        if (findActiveConditions().size > createdBy.plan.maxConditionQuantity) {
+        if (activeConditions.size > createdBy.plan.maxConditionQuantity) {
             throw ResponseStatusException(
                 HttpStatus.CONFLICT,
-                "타워 하나에 조건을 ${createdBy.plan.maxConditionQuantity}개까지 등록할 수 있어요."
+                "타워 하나에 조건을 ${createdBy.plan.maxConditionQuantity}개까지 등록할 수 있어요.",
             )
         }
     }
@@ -229,7 +241,7 @@ class Tower private constructor(
             detectTextChange: Boolean,
             detectImageChange: Boolean,
             ignoreDateTime: Boolean,
-            detectionAreaSelector: CssSelector?
+            detectionAreaSelector: CssSelector?,
         ): Tower {
             return Tower(
                 createdBy = createdBy,
@@ -241,7 +253,7 @@ class Tower private constructor(
                 detectImageChange = detectImageChange,
                 ignoreDateTime = ignoreDateTime,
                 detectionAreaSelector = detectionAreaSelector,
-                status = TowerStatus.RUNNING
+                status = TowerStatus.RUNNING,
             )
         }
     }

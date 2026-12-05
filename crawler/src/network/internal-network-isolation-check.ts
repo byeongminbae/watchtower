@@ -15,7 +15,7 @@ export class InternalNetworkIsolationCheck implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     if (await InternalNetworkIsolationCheck.isInstanceMetadataReachable()) {
       throw new Error(
-        '크롤러 컨테이너가 인스턴스 메타데이터에 접근할 수 있어 기동을 멈춤. 크롤러 호스트에 infra/crawler-firewall.sh 를 적용해야 함'
+        '크롤러 컨테이너가 인스턴스 메타데이터에 접근할 수 있어 기동을 멈춤. 크롤러 호스트에 infra/crawler-firewall.sh 를 적용해야 함',
       );
     }
   }
@@ -24,10 +24,10 @@ export class InternalNetworkIsolationCheck implements OnModuleInit {
   private static isInstanceMetadataReachable(): Promise<boolean> {
     return fetch(InternalNetworkIsolationCheck.INSTANCE_METADATA_URL, {
       headers: { Authorization: 'Bearer Oracle' },
-      signal: AbortSignal.timeout(InternalNetworkIsolationCheck.TIMEOUT_MILLIS)
+      signal: AbortSignal.timeout(InternalNetworkIsolationCheck.TIMEOUT_MILLIS),
     }).then(
       () => true,
-      () => false
+      () => false,
     );
   }
 }

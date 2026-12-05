@@ -26,11 +26,11 @@ data class CrawlResultMessageDto(
     @JsonFormat(with = [JsonFormat.Feature.READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE])
     val crawlerResultCode: CrawlerResultCode,
     val pageHttpStatusCode: Int?,
-    val pageContent: PageContent?
+    val pageContent: PageContent?,
 ) {
     fun isCrawlingSucceed(): Boolean {
         return crawlerResultCode == CrawlerResultCode.FETCHED &&
-                pageHttpStatusCode?.let { HttpStatus.Series.resolve(it) } == HttpStatus.Series.SUCCESSFUL
+            pageHttpStatusCode?.let { HttpStatus.Series.resolve(it) } == HttpStatus.Series.SUCCESSFUL
     }
 
     fun hasUnknownResultCode(): Boolean {
@@ -56,7 +56,7 @@ data class CrawlResultMessageDto(
         val detectionAreaSelector: String?,
         val textObjectName: String?,
         val screenshotObjectName: String?,
-        val imageHash: String?
+        val imageHash: String?,
     ) {
         /** @param [textLoader] 텍스트가 필요한 조건이 읽을 때만 이번 버전의 텍스트 객체를 읽는 함수 */
         fun to(ignoreDateTime: Boolean, textLoader: () -> String): DetectionContent {
@@ -64,7 +64,7 @@ data class CrawlResultMessageDto(
                 textHash = selectTextHash(ignoreDateTime),
                 detectionAreaSelector = detectionAreaSelector,
                 imageHash = imageHash,
-                textLoader = textLoader
+                textLoader = textLoader,
             )
         }
 

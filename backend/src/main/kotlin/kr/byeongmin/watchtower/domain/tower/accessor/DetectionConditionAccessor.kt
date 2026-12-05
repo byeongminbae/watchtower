@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component
 @Component
 class DetectionConditionAccessor(
     private val detectionConditionRepository: DetectionConditionRepository,
-    private val detectionConditionQuerydslRepository: DetectionConditionQuerydslRepository
+    private val detectionConditionQuerydslRepository: DetectionConditionQuerydslRepository,
 ) {
     fun getOwnedDetectionConditions(towerId: Long, memberId: Long): List<DetectionCondition> {
         return detectionConditionQuerydslRepository.findByTowerIdAndMemberId(towerId, memberId)

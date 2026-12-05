@@ -3,7 +3,7 @@ import { DnsResolver } from '../../src/network/dns-resolver.js';
 
 function createDnsResolver(records: Record<string, string[]>): DnsResolver {
   const dnsResolver = new DnsResolver();
-  vi.spyOn(dnsResolver, 'resolveAll').mockImplementation(async (host) => records[host] ?? []);
+  vi.spyOn(dnsResolver, 'resolveAll').mockImplementation((host) => Promise.resolve(records[host] ?? []));
   return dnsResolver;
 }
 
@@ -37,7 +37,7 @@ describe('CrawlHostValidator', () => {
       'fd12:3456::1',
       'fe80::1',
       'fec0::1',
-      'ff02::1'
+      'ff02::1',
     ]) {
       // given
       const hostValidator = new CrawlHostValidator(createDnsResolver({ 'target.example': [address] }));
@@ -69,7 +69,7 @@ describe('CrawlHostValidator', () => {
       '198.18.0.1',
       '240.0.0.1',
       '192.0.0.1',
-      '2001:db8::1'
+      '2001:db8::1',
     ]) {
       // given
       const hostValidator = new CrawlHostValidator(createDnsResolver({ 'target.example': [address] }));
@@ -109,14 +109,14 @@ describe('CrawlHostValidator', () => {
     const hostValidator = new CrawlHostValidator(
       createDnsResolver({
         'example.com': ['93.184.216.34', '2606:2800:220:1::1'],
-        'mixed.example': ['8.8.8.8', '10.0.0.1']
-      })
+        'mixed.example': ['8.8.8.8', '10.0.0.1'],
+      }),
     );
 
     // when
     const results = await Promise.all([
       hostValidator.isAllowedUrl('https://example.com/'),
-      hostValidator.isAllowedUrl('https://mixed.example/')
+      hostValidator.isAllowedUrl('https://mixed.example/'),
     ]);
 
     // then
@@ -142,7 +142,7 @@ describe('CrawlHostValidator', () => {
     // when
     await Promise.all([
       hostValidator.isAllowedUrl('https://example.com/'),
-      hostValidator.isAllowedUrl('https://example.com/')
+      hostValidator.isAllowedUrl('https://example.com/'),
     ]);
 
     // then
@@ -177,7 +177,7 @@ describe('CrawlHostValidator', () => {
   it('WebSocket 주소도 http(s) 와 같은 기준으로 공인 주소일 때만 허용함', async () => {
     // given
     const hostValidator = new CrawlHostValidator(
-      createDnsResolver({ 'public.example': ['93.184.216.34'], 'internal.example': ['10.0.0.1'] })
+      createDnsResolver({ 'public.example': ['93.184.216.34'], 'internal.example': ['10.0.0.1'] }),
     );
 
     // when

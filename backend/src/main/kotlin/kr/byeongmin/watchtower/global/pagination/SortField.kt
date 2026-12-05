@@ -12,5 +12,5 @@ interface SortField {
     /**
      * 커서 페이지네이션 hasNext 가 true 일떄 반환된 마지막 엔티티를 기준으로 [CursorPaginationRequestDto.cursorValue] 를 [String] 으로 변환하여 반환
      */
-    fun getCursorValue(entity: Base): String?
+    fun toCursorValue(entity: Base): String?
 }

@@ -37,14 +37,16 @@ describe("서버 세션 상태", () => {
     expect(listener).not.toHaveBeenCalled();
   });
   it.each([{ memberId: 0, role: "ADMIN" }, { memberId: 1, role: "ROOT" }, { role: "NORMAL" }, null, "fixture"])(
-    "잘못된 세션 응답 %j는 로그인 정보로 사용할 수 없을 것이다", value => {
+    "잘못된 세션 응답 %j는 로그인 정보로 사용할 수 없을 것이다",
+    (value) => {
       // given
       const session = value;
       // when
       const valid = isSessionPrincipal(session);
       // then
       expect(valid).toBe(false);
-    });
+    },
+  );
   it("브라우저에 JWT 쿠키를 위조해도 로그인 상태가 되지 않을 것이다", () => {
     // given
     document.cookie = "watchtower_jwt=forged; Path=/";

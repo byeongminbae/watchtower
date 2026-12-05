@@ -19,7 +19,7 @@ data class MemberResponseDto(
     val bannedAt: LocalDateTime?,
     val banReason: String?,
     val lastSignInAt: LocalDateTime,
-    val deletedAt: LocalDateTime?
+    val deletedAt: LocalDateTime?,
 ) {
     companion object {
         fun from(member: Member): MemberResponseDto {
@@ -31,7 +31,7 @@ data class MemberResponseDto(
                 bannedAt = member.bannedAt,
                 banReason = member.banReason,
                 lastSignInAt = member.lastSignInAt,
-                deletedAt = member.deletedAt
+                deletedAt = member.deletedAt,
             )
         }
     }

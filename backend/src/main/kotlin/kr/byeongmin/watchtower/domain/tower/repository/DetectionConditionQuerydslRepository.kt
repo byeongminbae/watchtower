@@ -9,9 +9,7 @@ import org.springframework.stereotype.Repository
 import java.time.LocalDateTime
 
 @Repository
-class DetectionConditionQuerydslRepository(
-    private val queryFactory: JPAQueryFactory
-) {
+class DetectionConditionQuerydslRepository(private val queryFactory: JPAQueryFactory) {
     fun deleteByMemberId(memberId: Long, deletedAt: LocalDateTime): Long {
         return queryFactory
             .update(detectionCondition)
@@ -21,9 +19,9 @@ class DetectionConditionQuerydslRepository(
                 detectionCondition.tower.id.`in`(
                     JPAExpressions.select(tower.id)
                         .from(tower)
-                        .where(tower.createdBy.id.eq(memberId))
+                        .where(tower.createdBy.id.eq(memberId)),
                 ),
-                detectionCondition.deletedAt.isNull
+                detectionCondition.deletedAt.isNull,
             )
             .execute()
     }
@@ -37,7 +35,7 @@ class DetectionConditionQuerydslRepository(
             .where(
                 tower.id.eq(towerId),
                 tower.createdBy.id.eq(memberId),
-                tower.deletedAt.isNull
+                tower.deletedAt.isNull,
             )
             .fetch()
 

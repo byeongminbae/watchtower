@@ -11,12 +11,12 @@ class DetectionConditionCreateRequestDtoTest {
 
     @Test
     fun `키워드 조건은 키워드와 감지 방향을 받음`() {
-        /** when */
+        // when
         val dto = objectMapper.readValue<DetectionConditionCreateRequestDto>(
-            """{"type":"KEYWORD","keyword":"재입고","satisfiedWhen":"APPEAR"}"""
+            """{"type":"KEYWORD","keyword":"재입고","satisfiedWhen":"APPEAR"}""",
         )
 
-        /** then */
+        // then
         assertEquals(KeywordConditionCreateRequestDto(keyword = "재입고", satisfiedWhen = PresenceChange.APPEAR), dto)
     }
 }

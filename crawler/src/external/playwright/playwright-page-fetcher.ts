@@ -21,7 +21,7 @@ export class PlaywrightPageFetcher implements PageFetcher, OnModuleInit {
      * Chromium 에 넘기는 환경변수. 지정하지 않으면 크롤러의 환경변수 전체가 넘어감
      * 샌드박스 안의 렌더러는 파일을 읽지 못해도 자기 프로세스의 환경변수는 읽을 수 있어서, 실행에 필요한 값만 넘김
      */
-    env: { HOME: '/tmp', PATH: '/usr/local/bin:/usr/bin:/bin' }
+    env: { HOME: '/tmp', PATH: '/usr/local/bin:/usr/bin:/bin' },
   };
 
   constructor(private readonly dnsResolver: DnsResolver) {}

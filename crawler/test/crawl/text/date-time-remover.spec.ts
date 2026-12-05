@@ -1,6 +1,6 @@
-import { DateTimeRemover } from '../../../src/crawl/text/date-time-remover.js';
+import { removeDateTimes } from '../../../src/crawl/text/date-time-remover.js';
 
-describe('DateTimeRemover', () => {
+describe('removeDateTimes', () => {
   it('연도가 붙은 날짜와 시각 표기를 지움', () => {
     for (const dateTime of [
       '2026-11-06',
@@ -18,13 +18,13 @@ describe('DateTimeRemover', () => {
       '3분 전',
       '2시간 전',
       '5 minutes ago',
-      '방금 전'
+      '방금 전',
     ]) {
       // given
       const text = `공지[${dateTime}]`;
 
       // when
-      const result = DateTimeRemover.remove(text);
+      const result = removeDateTimes(text);
 
       // then
       expect(result, dateTime).toBe('공지[]');
@@ -39,13 +39,13 @@ describe('DateTimeRemover', () => {
       '오후　2:30',
       '3분 전',
       '5 minutes ago',
-      '방금 전'
+      '방금 전',
     ]) {
       // given
       const text = `공지[${dateTime}]`;
 
       // when
-      const result = DateTimeRemover.remove(text);
+      const result = removeDateTimes(text);
 
       // then
       expect(result, dateTime).toBe('공지[]');
@@ -58,7 +58,7 @@ describe('DateTimeRemover', () => {
       const startedAt = performance.now();
 
       // when
-      const result = DateTimeRemover.remove(text);
+      const result = removeDateTimes(text);
 
       // then
       expect(result).toBe(text);
@@ -71,7 +71,7 @@ describe('DateTimeRemover', () => {
     const text = '가격 11.06달러, 버전 1.2.3, 재고 12개';
 
     // when
-    const result = DateTimeRemover.remove(text);
+    const result = removeDateTimes(text);
 
     // then
     expect(result).toBe(text);

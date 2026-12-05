@@ -13,24 +13,24 @@ class CssSelectorTest {
     @ParameterizedTest
     @ValueSource(strings = ["", " "])
     fun `공백뿐인 선택자는 만들 수 없음`(value: String) {
-        /** when */
+        // when
         val error = assertFailsWith<ResponseStatusException> {
             CssSelector(value)
         }
 
-        /** then */
+        // then
         assertEquals(HttpStatus.BAD_REQUEST, error.statusCode)
     }
 
     @Test
     fun `최대 길이까지는 만들 수 있고 넘으면 만들 수 없음`() {
-        /** when */
+        // when
         val maxLengthSelector = CssSelector("a".repeat(TowerPolicy.MAX_DETECTION_AREA_SELECTOR_LENGTH))
         val error = assertFailsWith<ResponseStatusException> {
             CssSelector("a".repeat(TowerPolicy.MAX_DETECTION_AREA_SELECTOR_LENGTH + 1))
         }
 
-        /** then */
+        // then
         assertEquals(TowerPolicy.MAX_DETECTION_AREA_SELECTOR_LENGTH, maxLengthSelector.value.length)
         assertEquals(HttpStatus.BAD_REQUEST, error.statusCode)
     }

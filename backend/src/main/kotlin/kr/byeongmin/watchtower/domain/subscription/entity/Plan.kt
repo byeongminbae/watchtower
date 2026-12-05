@@ -1,11 +1,16 @@
 package kr.byeongmin.watchtower.domain.subscription.entity
 
-import jakarta.persistence.*
+import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.SequenceGenerator
 import kr.byeongmin.watchtower.domain.subscription.enums.PlanType
 import kr.byeongmin.watchtower.global.entity.Base
 import java.time.LocalDateTime
 
-// TODO: 어드민 콘솔 고도화 하면서 플랜 crud 도 만들어야할듯. 크게 중요한거 아니니 나중에 할 예정
 /**
  * [kr.byeongmin.watchtower.domain.member.entity.Member]가 이용하는 플랜
  *
@@ -25,17 +30,17 @@ class Plan private constructor(
     var maxTowerQuantity: Int,
     var maxConditionQuantity: Int,
     var saleStartedAt: LocalDateTime,
-    var saleEndedAt: LocalDateTime? = null
+    var saleEndedAt: LocalDateTime? = null,
 ) : Base() {
     @Id
     @GeneratedValue(
         strategy = GenerationType.SEQUENCE,
-        generator = "plan_seq"
+        generator = "plan_seq",
     )
     @SequenceGenerator(
         name = "plan_seq",
         sequenceName = "plan_id_seq",
-        allocationSize = 30
+        allocationSize = 30,
     )
     override val id: Long? = null
 }

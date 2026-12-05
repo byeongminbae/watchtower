@@ -49,11 +49,13 @@ class GlobalExceptionHandlerTest {
         }
 
         @PostMapping("/test/body")
-        fun receive(@Valid @RequestBody body: NameRequest) {
+        fun receive(@Valid @RequestBody body: NameRequest): NameRequest {
+            return body
         }
 
         @GetMapping("/test/param")
-        fun find(@RequestParam("id") id: Long) {
+        fun find(@RequestParam("id") id: Long): Long {
+            return id
         }
     }
 
@@ -63,7 +65,7 @@ class GlobalExceptionHandlerTest {
             ResourceBundleMessageSource().apply {
                 setBasename("messages")
                 setDefaultEncoding("UTF-8")
-            }
+            },
         )
         return MockMvcBuilders.standaloneSetup(FailingController(exception))
             .setControllerAdvice(globalExceptionHandler)
@@ -72,13 +74,13 @@ class GlobalExceptionHandlerTest {
 
     @Test
     fun `요청을 거부하는 예외는 HTTP 상태와 이유를 담은 ProblemDetail 로 응답하고 운영자에게 알리지 않음`() {
-        /** given */
+        // given
         val mvc = mockMvcThrowing(ResponseStatusException(HttpStatus.NOT_FOUND, "타워를 찾을 수 없어요."))
 
-        /** when */
+        // when
         val result = mvc.perform(get("/test/error"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isNotFound)
             .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
@@ -90,27 +92,27 @@ class GlobalExceptionHandlerTest {
 
     @Test
     fun `HTTP 상태를 정해 던진 예외라도 서버 쪽 문제면 운영자에게 알림을 보냄`() {
-        /** given */
+        // given
         val exception = ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE)
         val mvc = mockMvcThrowing(exception)
 
-        /** when */
+        // when
         mvc.perform(get("/test/error"))
 
-        /** then */
+        // then
         verify(adminNotifier).sendErrorAlert(argThat { contains("/test/error") }, eq(exception))
     }
 
     @Test
     fun `처리하지 못한 예외는 내부 메시지를 숨긴 서버 오류 ProblemDetail 로 응답하고 운영자에게 알림을 보냄`() {
-        /** given */
+        // given
         val exception = IllegalStateException("DB 연결 끊김")
         val mvc = mockMvcThrowing(exception)
 
-        /** when */
+        // when
         val result = mvc.perform(get("/test/error"))
 
-        /** then */
+        // then
         result
             .andExpect(status().isInternalServerError)
             .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
@@ -120,16 +122,14 @@ class GlobalExceptionHandlerTest {
 
     @ParameterizedTest
     @MethodSource("invalidRequests")
-    fun `Spring MVC 가 거부한 잘못된 입력은 한국어 안내를 담은 ProblemDetail 로 응답하고 운영자에게 알리지 않음`(
-        request: RequestBuilder
-    ) {
-        /** given */
+    fun `Spring MVC 가 거부한 잘못된 입력은 한국어 안내를 담은 ProblemDetail 로 응답하고 운영자에게 알리지 않음`(request: RequestBuilder) {
+        // given
         val mvc = mockMvcThrowing(IllegalStateException("호출되지 않음"))
 
-        /** when */
+        // when
         val result = mvc.perform(request)
 
-        /** then */
+        // then
         result
             .andExpect(status().isBadRequest)
             .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
@@ -139,14 +139,14 @@ class GlobalExceptionHandlerTest {
 
     @Test
     fun `지원하지 않는 HTTP 방식이나 본문 형식으로 요청하면 한국어 안내를 담은 ProblemDetail 로 응답함`() {
-        /** given */
+        // given
         val mvc = mockMvcThrowing(IllegalStateException("호출되지 않음"))
 
-        /** when */
+        // when
         val methodResult = mvc.perform(delete("/test/error"))
         val mediaTypeResult = mvc.perform(post("/test/body").contentType(MediaType.TEXT_PLAIN).content("본문"))
 
-        /** then */
+        // then
         methodResult
             .andExpect(status().isMethodNotAllowed)
             .andExpect(jsonPath("$.detail").value("지원하지 않는 요청이에요."))
@@ -157,27 +157,27 @@ class GlobalExceptionHandlerTest {
 
     @Test
     fun `메시지 파일의 problemDetail 키는 실제로 있는 예외 클래스를 가리킴`() {
-        /** given */
+        // given
         val exceptionClassNames = ResourceBundle.getBundle("messages").keySet()
             .filter { it.startsWith("problemDetail.") }
             .map { it.removePrefix("problemDetail.") }
 
-        /** when, then */
+        // when, then
         assertAll(exceptionClassNames.map { { assertIs<Class<*>>(Class.forName(it)) } })
     }
 
     @Test
     fun `권한 거부 예외는 Spring Security 가 처리하도록 그대로 전파하고 운영자에게 알리지 않음`() {
-        /** given */
+        // given
         val exception = AccessDeniedException("접근 거부")
         val mvc = mockMvcThrowing(exception)
 
-        /** when */
+        // when
         val thrown = assertFailsWith<ServletException> {
             mvc.perform(get("/test/error"))
         }
 
-        /** then */
+        // then
         assertIs<AccessDeniedException>(thrown.cause)
         verifyNoInteractions(adminNotifier)
     }
@@ -189,7 +189,7 @@ class GlobalExceptionHandlerTest {
                 post("/test/body").contentType(MediaType.APPLICATION_JSON).content("{깨진 JSON"),
                 post("/test/body").contentType(MediaType.APPLICATION_JSON).content("""{"name":" "}"""),
                 get("/test/param"),
-                get("/test/param").param("id", "숫자가 아님")
+                get("/test/param").param("id", "숫자가 아님"),
             )
         }
     }

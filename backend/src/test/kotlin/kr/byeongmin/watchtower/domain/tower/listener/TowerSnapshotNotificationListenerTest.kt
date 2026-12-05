@@ -17,14 +17,16 @@ class TowerSnapshotNotificationListenerTest {
 
     @Test
     fun `변경 알림을 보내는 데 성공하면 그 알림을 요청한 스냅샷에 알림 시각을 남김`() {
-        /** given */
+        // given
         val towerSnapshot = mock<TowerSnapshot>()
         whenever(towerSnapshotAccessor.findTowerSnapshotOfNotification(notificationId)).thenReturn(towerSnapshot)
 
-        /** when */
-        towerSnapshotNotificationListener.markTowerSnapshotNotified(NotificationDeliverySucceededEvent(notificationId, succeededAt))
+        // when
+        towerSnapshotNotificationListener.markTowerSnapshotNotified(
+            NotificationDeliverySucceededEvent(notificationId, succeededAt),
+        )
 
-        /** then */
+        // then
         verify(towerSnapshot).markNotified(succeededAt)
     }
 }

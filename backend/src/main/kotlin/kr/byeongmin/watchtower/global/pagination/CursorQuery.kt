@@ -27,7 +27,7 @@ object CursorQuery {
      */
     fun createIdCursorCondition(
         idPath: NumberPath<Long>,
-        cursorPaginationRequestDto: CursorPaginationRequestDto
+        cursorPaginationRequestDto: CursorPaginationRequestDto,
     ): BooleanExpression? {
         if (cursorPaginationRequestDto.isFirstPage()) {
             return null
@@ -36,7 +36,7 @@ object CursorQuery {
         return createComparisonBySortDirection(
             idPath,
             cursorPaginationRequestDto.cursorId.forceNotNull(),
-            cursorPaginationRequestDto
+            cursorPaginationRequestDto,
         )
     }
 
@@ -52,22 +52,23 @@ object CursorQuery {
         path: ComparableExpressionBase<T>,
         idPath: NumberPath<Long>,
         cursorPaginationRequestDto: CursorPaginationRequestDto,
-        parseCursor: (String) -> T?
+        parseCursor: (String) -> T?,
     ): BooleanExpression? {
         val idCondition = createIdCursorCondition(idPath, cursorPaginationRequestDto) ?: return null
         // 이전 페이지의 마지막 항목도 정렬값이 null 이면 null 인 항목 안에서 ID 로 이어서 조회함
         val cursorValue = cursorPaginationRequestDto.cursorValue ?: return path.isNull.and(idCondition)
-        val value = parseCursor(cursorValue) ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "목록을 이어서 불러올 수 없어요. 새로고침해 주세요.")
+        val value = parseCursor(
+            cursorValue,
+        ) ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "목록을 이어서 불러올 수 없어요. 새로고침해 주세요.")
 
-        /**
-         * CREATED_AT + ASC 인 경우 SQL 예시
-         *
-         * created_at > cursorValue OR ( created_at = cursorValue AND id > cursorId ) OR created_at IS NULL
-         *
-         * nullsLast 정렬을 하면 .or(path.isNull) 를 넣어야만 해당 필드가 null 이더라도 가져옴.
-         *
-         * created_at은 not null 조건이 붙어있어서 필수는 아니지만 예를들어 description 같은게 nullable 이면 이 조건이 꼭 있어야 다음페이지에 description 이 null 로 시작하더라도 포함됨.
-         */
+        // CREATED_AT + ASC 인 경우 SQL 예시
+        //
+        // created_at > cursorValue OR ( created_at = cursorValue AND id > cursorId ) OR created_at IS NULL
+        //
+        // nullsLast 정렬을 하면 .or(path.isNull) 를 넣어야만 해당 필드가 null 이더라도 가져옴.
+        //
+        // created_at은 not null 조건이 붙어있어서 필수는 아니지만 예를들어 description 같은게 nullable 이면
+        // 이 조건이 꼭 있어야 다음페이지에 description 이 null 로 시작하더라도 포함됨.
         return createComparisonBySortDirection(path, value, cursorPaginationRequestDto)
             .or(path.eq(value).and(idCondition))
             .or(path.isNull)
@@ -83,7 +84,7 @@ object CursorQuery {
     fun createOrderSpecifiers(
         path: ComparableExpressionBase<*>,
         idPath: NumberPath<Long>,
-        cursorPaginationRequestDto: CursorPaginationRequestDto
+        cursorPaginationRequestDto: CursorPaginationRequestDto,
     ): Array<OrderSpecifier<*>> {
         val order = if (cursorPaginationRequestDto.isSortDirectionAsc()) {
             Order.ASC
@@ -109,9 +110,13 @@ object CursorQuery {
     private fun <T : Comparable<*>> createComparisonBySortDirection(
         path: ComparableExpressionBase<T>,
         value: T,
-        cursorPaginationRequestDto: CursorPaginationRequestDto
+        cursorPaginationRequestDto: CursorPaginationRequestDto,
     ): BooleanExpression {
-        val operator = if (cursorPaginationRequestDto.isSortDirectionAsc()) Ops.GT else Ops.LT
+        val operator = if (cursorPaginationRequestDto.isSortDirectionAsc()) {
+            Ops.GT
+        } else {
+            Ops.LT
+        }
         return Expressions.booleanOperation(operator, path, Expressions.constant(value))
     }
 }

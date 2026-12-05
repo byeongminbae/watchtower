@@ -8,7 +8,7 @@ data class MemberResponseDto(
     val id: Long,
     val nickname: String,
     val profileImageUrl: String,
-    val lastSignInAt: LocalDateTime
+    val lastSignInAt: LocalDateTime,
 ) {
     companion object {
         fun from(member: Member): MemberResponseDto {
@@ -16,7 +16,7 @@ data class MemberResponseDto(
                 id = member.persistedId,
                 nickname = member.nickname,
                 profileImageUrl = member.profileImageUrl,
-                lastSignInAt = member.lastSignInAt
+                lastSignInAt = member.lastSignInAt,
             )
         }
     }

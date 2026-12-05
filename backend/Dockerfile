@@ -9,6 +9,7 @@ WORKDIR /app
 COPY build.gradle.kts settings.gradle.kts gradle.properties* ./
 COPY gradle ./gradle
 COPY gradlew ./
+COPY detekt-rules/build.gradle.kts ./detekt-rules/
 RUN chmod +x ./gradlew
 RUN ./gradlew dependencies --no-daemon
 

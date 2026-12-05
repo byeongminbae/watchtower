@@ -5,9 +5,7 @@ import kr.byeongmin.watchtower.domain.auth.repository.SocialAccountRepository
 import org.springframework.stereotype.Component
 
 @Component
-class SocialAccountAccessor(
-    private val socialAccountRepository: SocialAccountRepository
-) {
+class SocialAccountAccessor(private val socialAccountRepository: SocialAccountRepository) {
     fun findSocialAccountsOfMember(memberId: Long): List<SocialAccount> {
         return socialAccountRepository.findAllByMemberIdAndDeletedAtIsNull(memberId)
     }

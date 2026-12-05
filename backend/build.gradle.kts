@@ -5,6 +5,7 @@ plugins {
     id("org.springframework.boot") version "4.1.0"
     id("io.spring.dependency-management") version "1.1.7"
     kotlin("plugin.jpa") version "2.4.10"
+    id("dev.detekt") version "2.0.0-alpha.3"
 }
 
 group = "kr.byeongmin"
@@ -74,6 +75,9 @@ dependencies {
     kapt("com.querydsl:querydsl-apt:5.1.0:jakarta")
     kapt("jakarta.persistence:jakarta.persistence-api")
     kapt("jakarta.annotation:jakarta.annotation-api")
+
+    detektPlugins("dev.detekt:detekt-rules-ktlint-wrapper:2.0.0-alpha.3")
+    detektPlugins(project(":detekt-rules"))
 }
 
 kapt {
@@ -90,6 +94,21 @@ allOpen {
     annotation("jakarta.persistence.Entity")
     annotation("jakarta.persistence.MappedSuperclass")
     annotation("jakarta.persistence.Embeddable")
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(file("config/detekt/detekt.yml"))
+    source.from("detekt-rules/src/main/kotlin", "detekt-rules/src/test/kotlin")
+    parallel = true
+}
+
+configurations.matching { it.name == "detekt" }.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin") {
+            useVersion("2.3.21")
+        }
+    }
 }
 
 tasks.withType<Test> {

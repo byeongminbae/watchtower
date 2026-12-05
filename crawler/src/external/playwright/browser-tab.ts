@@ -1,12 +1,22 @@
 import { type Browser, errors, type Page, type Response } from 'playwright';
-import { Policy } from '../../config/policy.js';
+import * as Policy from '../../config/policy.js';
 import type { Extraction } from '../../crawl/dto/crawl-request-message.dto.js';
 import { FetchedPage, PageFetchFailure, type PageFetchResult } from '../../crawl/interfaces/page-fetcher.js';
 import { ImageHashRecorder } from './image-hash-recorder.js';
 import type { RequestFilter } from './request-filter.js';
 
-type ScreenshotArea = { x: number; y: number; width: number; height: number };
-type ExtractedArea = { text: string; imageUrls: string[]; screenshotArea: ScreenshotArea | null };
+interface ScreenshotArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface ExtractedArea {
+  text: string;
+  imageUrls: string[];
+  screenshotArea: ScreenshotArea | null;
+}
 
 export class BrowserTab {
   private constructor(
@@ -14,7 +24,7 @@ export class BrowserTab {
     private readonly page: Page,
     private readonly requestFilter: RequestFilter,
     private readonly detectionAreaSelector: string | null,
-    private readonly imageHashRecorder: ImageHashRecorder | null
+    private readonly imageHashRecorder: ImageHashRecorder | null,
   ) {}
 
   static async open(browser: Browser, requestFilter: RequestFilter, extraction: Extraction): Promise<BrowserTab> {
@@ -46,43 +56,13 @@ export class BrowserTab {
       return new PageFetchFailure('URL_NOT_ALLOWED');
     }
 
-    await this.waitForClientRendering();
     return this.extractFetchedPage(mainResponse);
   }
 
-  private async waitForClientRendering(): Promise<void> {
-    try {
-      await this.page.waitForLoadState('networkidle', { timeout: Policy.CLIENT_RENDERING_WAIT_MILLIS });
-    } catch (error) {
-      if (!(error instanceof errors.TimeoutError)) {
-        throw error;
-      }
-    }
-  }
-
-  private async loadLazyImages(): Promise<void> {
-    await this.page.locator('img[loading="lazy"]').evaluateAll((lazyImages: HTMLImageElement[]) => {
-      for (const image of lazyImages) {
-        image.loading = 'eager';
-      }
-    });
-    await this.waitForEveryImageComplete();
-  }
-
-  private async waitForEveryImageComplete(): Promise<void> {
-    try {
-      await this.page.waitForFunction(() => [...document.images].every((image) => image.complete), undefined, {
-        timeout: Policy.CLIENT_RENDERING_WAIT_MILLIS
-      });
-    } catch (error) {
-      if (!(error instanceof errors.TimeoutError)) {
-        throw error;
-      }
-    }
-  }
-
-  private async extractFetchedPage(mainResponse: Response): Promise<PageFetchResult> {
+  async extractFetchedPage(mainResponse: Response): Promise<PageFetchResult> {
+    await this.waitForClientRendering();
     await this.loadLazyImages();
+    await this.waitForEveryImageComplete();
     const area = await this.extractArea();
     if (area === null) {
       return new PageFetchFailure('INVALID_SELECTOR');
@@ -103,6 +83,36 @@ export class BrowserTab {
     }
   }
 
+  private async waitForClientRendering(): Promise<void> {
+    try {
+      await this.page.waitForLoadState('networkidle', { timeout: Policy.CLIENT_RENDERING_WAIT_MILLIS });
+    } catch (error) {
+      if (!(error instanceof errors.TimeoutError)) {
+        throw error;
+      }
+    }
+  }
+
+  private async loadLazyImages(): Promise<void> {
+    await this.page.locator('img[loading="lazy"]').evaluateAll((lazyImages: HTMLImageElement[]) => {
+      for (const image of lazyImages) {
+        image.loading = 'eager';
+      }
+    });
+  }
+
+  private async waitForEveryImageComplete(): Promise<void> {
+    try {
+      await this.page.waitForFunction(() => [...document.images].every((image) => image.complete), undefined, {
+        timeout: Policy.CLIENT_RENDERING_WAIT_MILLIS,
+      });
+    } catch (error) {
+      if (!(error instanceof errors.TimeoutError)) {
+        throw error;
+      }
+    }
+  }
+
   private async takeScreenshot(area: ScreenshotArea | null): Promise<Buffer | null> {
     if (area === null) {
       return null;
@@ -110,7 +120,7 @@ export class BrowserTab {
     const areaWithinMaxSize = {
       ...area,
       width: Math.min(area.width, Policy.MAX_SCREENSHOT_WIDTH_PIXELS),
-      height: Math.min(area.height, Policy.MAX_SCREENSHOT_HEIGHT_PIXELS)
+      height: Math.min(area.height, Policy.MAX_SCREENSHOT_HEIGHT_PIXELS),
     };
     return this.page.screenshot({ fullPage: true, clip: areaWithinMaxSize, animations: 'disabled', caret: 'hide' });
   }
@@ -127,7 +137,7 @@ export class BrowserTab {
         text: joinVisibleTexts(outermostAreas),
         imageUrls: collectImageUrls(outermostAreas),
         screenshotArea:
-          selector === null ? measureWholePageScreenshotArea() : measureScreenshotAreaOfVisibleAreas(outermostAreas)
+          selector === null ? measureWholePageScreenshotArea() : measureScreenshotAreaOfVisibleAreas(outermostAreas),
       };
 
       /** 다른 매칭 영역 안에 들어 있지 않은 영역만 고름. 텍스트와 이미지가 중복되지 않게 함 */

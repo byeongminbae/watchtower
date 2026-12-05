@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { ConfigLoader } from './config/profile.js';
+import { loadRuntimeConfig } from './config/profile.js';
 import { CrawlModule } from './crawl/crawl.module.js';
 import { SlackModule } from './external/slack/slack.module.js';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, load: [() => ConfigLoader.load(process.env)] }),
+    ConfigModule.forRoot({ isGlobal: true, load: [() => loadRuntimeConfig(process.env)] }),
     SlackModule,
-    CrawlModule
-  ]
+    CrawlModule,
+  ],
 })
 export class AppModule {}

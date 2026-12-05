@@ -14,7 +14,7 @@ class OpenAiClientConfig {
         @Value("\${watchtower.llm.base-url}") baseUrl: String,
         @Value("\${watchtower.llm.api-key}") apiKey: String,
         @Value("\${watchtower.llm.timeout}") timeout: Duration,
-        @Value("\${watchtower.llm.max-retries}") maxRetries: Int
+        @Value("\${watchtower.llm.max-retries}") maxRetries: Int,
     ): OpenAIClient {
         return OpenAIOkHttpClient.builder()
             .baseUrl(baseUrl)

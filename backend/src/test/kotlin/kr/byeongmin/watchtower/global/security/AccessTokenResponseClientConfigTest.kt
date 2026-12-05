@@ -30,7 +30,9 @@ class AccessTokenResponseClientConfigTest {
 
     private val restClientBuilder = RestClient.builder()
     private val mockServer = MockRestServiceServer.bindTo(restClientBuilder).build()
-    private val accessTokenResponseClient = AccessTokenResponseClientConfig().accessTokenResponseClient(restClientBuilder)
+    private val accessTokenResponseClient = AccessTokenResponseClientConfig().accessTokenResponseClient(
+        restClientBuilder,
+    )
 
     private val grantRequest = OAuth2AuthorizationCodeGrantRequest(
         ClientRegistration.withRegistrationId("discord")
@@ -48,50 +50,50 @@ class AccessTokenResponseClientConfigTest {
                 .redirectUri(redirectUri)
                 .state("state")
                 .build(),
-            OAuth2AuthorizationResponse.success("인가 코드").redirectUri(redirectUri).state("state").build()
-        )
+            OAuth2AuthorizationResponse.success("인가 코드").redirectUri(redirectUri).state("state").build(),
+        ),
     )
 
     @Test
     fun `인가 코드를 폼으로 보내 액세스 토큰을 발급받음`() {
-        /** given */
+        // given
         mockServer.expect(requestTo(tokenUri))
             .andExpect(method(POST))
             .andExpect(
-                content().formDataContains(mapOf("grant_type" to "authorization_code", "code" to "인가 코드"))
+                content().formDataContains(mapOf("grant_type" to "authorization_code", "code" to "인가 코드")),
             )
             .andRespond(
                 withSuccess(
                     objectMapper.writeValueAsBytes(
-                        mapOf("access_token" to "access", "token_type" to "Bearer", "expires_in" to 604800)
+                        mapOf("access_token" to "access", "token_type" to "Bearer", "expires_in" to 604800),
                     ),
-                    APPLICATION_JSON
-                )
+                    APPLICATION_JSON,
+                ),
             )
 
-        /** when */
+        // when
         val tokenResponse = accessTokenResponseClient.getTokenResponse(grantRequest)
 
-        /** then */
+        // then
         assertEquals("access", tokenResponse.accessToken.tokenValue)
         mockServer.verify()
     }
 
     @Test
     fun `토큰 발급이 거부되면 응답에 담긴 OAuth2 오류 코드로 실패함`() {
-        /** given */
+        // given
         mockServer.expect(requestTo(tokenUri)).andRespond(
             withBadRequest()
                 .contentType(APPLICATION_JSON)
-                .body(objectMapper.writeValueAsBytes(mapOf("error" to OAuth2ErrorCodes.INVALID_GRANT)))
+                .body(objectMapper.writeValueAsBytes(mapOf("error" to OAuth2ErrorCodes.INVALID_GRANT))),
         )
 
-        /** when */
+        // when
         val exception = assertFailsWith<OAuth2AuthorizationException> {
             accessTokenResponseClient.getTokenResponse(grantRequest)
         }
 
-        /** then */
+        // then
         assertEquals(OAuth2ErrorCodes.INVALID_GRANT, exception.error.errorCode)
     }
 }

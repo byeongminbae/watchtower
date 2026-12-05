@@ -17,7 +17,7 @@ class KeywordCondition private constructor(
     tower: Tower,
     keyword: Keyword,
     @Enumerated(EnumType.STRING)
-    val satisfiedWhen: PresenceChange
+    val satisfiedWhen: PresenceChange,
 ) : DetectionCondition(tower) {
     val keyword: String = keyword.value
 
@@ -44,15 +44,11 @@ class KeywordCondition private constructor(
     }
 
     companion object {
-        fun from(
-            tower: Tower,
-            keyword: Keyword,
-            satisfiedWhen: PresenceChange
-        ): KeywordCondition {
+        fun from(tower: Tower, keyword: Keyword, satisfiedWhen: PresenceChange): KeywordCondition {
             val condition = KeywordCondition(
                 tower = tower,
                 keyword = keyword,
-                satisfiedWhen = satisfiedWhen
+                satisfiedWhen = satisfiedWhen,
             )
             tower.addCondition(condition)
             return condition

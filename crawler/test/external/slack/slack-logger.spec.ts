@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { IncomingWebhook } from '@slack/webhook';
 import { TimeProvider } from '../../../src/common/time-provider.js';
 import type { RuntimeConfig } from '../../../src/config/profile.js';
-import { Policy } from '../../../src/config/policy.js';
+import * as Policy from '../../../src/config/policy.js';
 import { SlackLogger } from '../../../src/external/slack/slack-logger.js';
 
 const slackWebhookUrl = 'https://hooks.slack.com/services/test';
@@ -11,7 +11,7 @@ const slackWebhookUrl = 'https://hooks.slack.com/services/test';
 function createSlackLogger(timeProvider = new TimeProvider()): SlackLogger {
   return new SlackLogger(
     new ConfigService<RuntimeConfig, true>({ slackWebhookUrl, runModeName: 'server' }),
-    timeProvider
+    timeProvider,
   );
 }
 

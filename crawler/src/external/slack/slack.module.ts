@@ -4,6 +4,6 @@ import { SlackLogger } from './slack-logger.js';
 
 @Module({
   providers: [SlackLogger, TimeProvider],
-  exports: [SlackLogger]
+  exports: [SlackLogger],
 })
 export class SlackModule {}

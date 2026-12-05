@@ -6,7 +6,7 @@ test("로그인한 회원이 로그인 주소를 열면 타워 화면으로 이�
   // when
   await page.goto("/login");
   // then
-  await expect(page).toHaveURL(/\/watches$/);
+  await expect(page).toHaveURL(/\/towers$/);
 });
 test("관리자가 로그인 주소를 열면 관리자 대시보드로 이동할 것이다", async ({ page, login }) => {
   // given

@@ -3,7 +3,7 @@ import { type BeforeApplicationShutdown, Injectable, Logger, type OnApplicationB
 import { ConfigService } from '@nestjs/config';
 import { Semaphore } from 'async-mutex';
 import type { RuntimeConfig } from '../config/profile.js';
-import { Policy } from '../config/policy.js';
+import * as Policy from '../config/policy.js';
 import { type CrawlEnvironment, CrawlEnvironments } from './crawl-environment.js';
 import { CrawlService } from './crawl.service.js';
 import { CrawlRequestMessage } from './dto/crawl-request-message.dto.js';
@@ -21,13 +21,13 @@ export class CrawlRequestConsumer implements OnApplicationBootstrap, BeforeAppli
   private readonly logger = new Logger(CrawlRequestConsumer.name);
   private readonly crawlConcurrency: number;
   private readonly crawlConcurrencyLimit: Semaphore;
-  private receiveLoops: Promise<void[]> = Promise.resolve([]);
+  private receiveLoops: Promise<unknown> = Promise.resolve();
   private isShuttingDown = false;
 
   constructor(
     private readonly environments: CrawlEnvironments,
     configService: ConfigService<RuntimeConfig, true>,
-    private readonly crawlService: CrawlService
+    private readonly crawlService: CrawlService,
   ) {
     this.crawlConcurrency = configService.get('concurrency', { infer: true });
     this.crawlConcurrencyLimit = new Semaphore(this.crawlConcurrency);
@@ -35,7 +35,7 @@ export class CrawlRequestConsumer implements OnApplicationBootstrap, BeforeAppli
 
   onApplicationBootstrap(): void {
     this.receiveLoops = Promise.all(
-      this.environments.all.map((environment) => this.runMessageReceiveLoop(environment))
+      this.environments.all.map((environment) => this.runMessageReceiveLoop(environment)),
     );
   }
 
@@ -46,7 +46,7 @@ export class CrawlRequestConsumer implements OnApplicationBootstrap, BeforeAppli
     await this.environments.publishRemainingResults();
   }
 
-  private async runMessageReceiveLoop(environment: CrawlEnvironment): Promise<void> {
+  async runMessageReceiveLoop(environment: CrawlEnvironment): Promise<void> {
     while (!this.isShuttingDown) {
       await this.crawlConcurrencyLimit.waitForUnlock();
       const receivableMessageCount = this.countReceivableMessages();
@@ -56,15 +56,17 @@ export class CrawlRequestConsumer implements OnApplicationBootstrap, BeforeAppli
       }
 
       // 최대 수신량이 5일때 dev prod 둘다 동시에 여길 때리면 총 메시지를 10개 받긴 하는데
-      // startCrawlWhenSlotFree 에서 크롤링 자체는 세마포어를 얻어야만 진행되니까 최대 수행 수량은 넘지 않음
+      // 아래에서 크롤링 자체는 세마포어를 얻어야만 진행되니까 최대 수행 수량은 넘지 않음
       const receivedMessages = await this.receiveMessages(environment, receivableMessageCount);
       // 중지 중에 받은 메시지는 처리하지 않음. 어차피 visibility 시간이 지나면 다시 전달됨
-      if (this.isShuttingDown) {
+      if (this.isShuttingDown as boolean) {
         return;
       }
 
+      // 수신 루프가 다음 메시지로 넘어갈 수 있게 크롤링이 끝날 때까지는 기다리지 않음
       for (const receivedMessage of receivedMessages) {
-        await this.startCrawlWhenSlotFree(environment, receivedMessage);
+        const [, releaseSlot] = await this.crawlConcurrencyLimit.acquire();
+        void this.crawlAndPublishResult(environment, receivedMessage).finally(releaseSlot);
       }
     }
   }
@@ -87,18 +89,12 @@ export class CrawlRequestConsumer implements OnApplicationBootstrap, BeforeAppli
     }
   }
 
-  /** 수신 루프가 다음 메시지로 넘어갈 수 있게 크롤링이 끝날 때까지는 기다리지 않음 */
-  private async startCrawlWhenSlotFree(environment: CrawlEnvironment, receivedMessage: ReceivedMessage): Promise<void> {
-    const [, releaseSlot] = await this.crawlConcurrencyLimit.acquire();
-    void this.crawlAndPublishResult(environment, receivedMessage).finally(releaseSlot);
-  }
-
   private async crawlAndPublishResult(environment: CrawlEnvironment, receivedMessage: ReceivedMessage): Promise<void> {
     const request = CrawlRequestMessage.from(receivedMessage.content);
     if (request === null) {
       this.logger.error(
         `[${environment.deploymentEnvironment}] 형식이 잘못된 크롤링 요청. dead letter queue 로 이동할 때까지 완료 처리하지 않음`,
-        { content: receivedMessage.content, deliveryCount: receivedMessage.deliveryCount }
+        { content: receivedMessage.content, deliveryCount: receivedMessage.deliveryCount },
       );
       return;
     }
@@ -111,7 +107,7 @@ export class CrawlRequestConsumer implements OnApplicationBootstrap, BeforeAppli
         towerId: request.towerId,
         url: request.url,
         deliveryCount: receivedMessage.deliveryCount,
-        error
+        error,
       });
     }
   }

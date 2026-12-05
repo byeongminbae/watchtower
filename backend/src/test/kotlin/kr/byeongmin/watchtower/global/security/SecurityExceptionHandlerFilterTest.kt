@@ -30,94 +30,98 @@ class SecurityExceptionHandlerFilterTest {
 
     @Test
     fun `후속 필터에서 발생한 예외는 전역 예외 처리기가 응답하도록 넘김`() {
-        /** given */
+        // given
         val exception = ResponseStatusException(HttpStatus.NOT_FOUND)
         val chain = mock<FilterChain> {
             on { doFilter(request, response) } doThrow exception
         }
-        whenever(handlerExceptionResolver.resolveException(request, response, null, exception)).thenReturn(ModelAndView())
+        whenever(
+            handlerExceptionResolver.resolveException(request, response, null, exception),
+        ).thenReturn(ModelAndView())
 
-        /** when */
+        // when
         filter.doFilter(request, response, chain)
 
-        /** then */
+        // then
         verify(handlerExceptionResolver).resolveException(eq(request), eq(response), isNull(), eq(exception))
     }
 
     @Test
     fun `후속 필터에서 인증 예외가 발생하면 예외의 이유를 담은 401 로 응답하게 넘김`() {
-        /** given */
+        // given
         val chain = mock<FilterChain> {
             on { doFilter(request, response) } doThrow LockedException("정지된 계정")
         }
 
-        /** when */
+        // when
         filter.doFilter(request, response, chain)
 
-        /** then */
+        // then
         verify(handlerExceptionResolver).resolveException(
             eq(request),
             eq(response),
             isNull(),
-            argThat { this is ResponseStatusException && statusCode == HttpStatus.UNAUTHORIZED && reason == "정지된 계정" }
+            argThat { this is ResponseStatusException && statusCode == HttpStatus.UNAUTHORIZED && reason == "정지된 계정" },
         )
     }
 
     @Test
     fun `전역 예외 처리기가 처리하지 못한 예외는 그대로 전파함`() {
-        /** given */
+        // given
         val exception = IllegalStateException("예상하지 못한 예외")
         val chain = mock<FilterChain> {
             on { doFilter(request, response) } doThrow exception
         }
 
-        /** when */
+        // when
         val thrown = assertFailsWith<IllegalStateException> {
             filter.doFilter(request, response, chain)
         }
 
-        /** then */
+        // then
         assertEquals(exception, thrown)
     }
 
     @Test
     fun `예외가 없는 요청은 그대로 처리를 이어감`() {
-        /** given */
+        // given
         val chain = mock<FilterChain>()
 
-        /** when */
+        // when
         filter.doFilter(request, response, chain)
 
-        /** then */
+        // then
         verify(chain).doFilter(request, response)
         verifyNoInteractions(handlerExceptionResolver)
     }
 
     @Test
     fun `인증 정보가 없으면 예외의 이유를 담은 401 로 응답하게 넘김`() {
-        /** when */
+        // when
         filter.commence(request, response, AuthenticationCredentialsNotFoundException("인증 정보 없음"))
 
-        /** then */
+        // then
         verify(handlerExceptionResolver).resolveException(
             eq(request),
             eq(response),
             isNull(),
-            argThat { this is ResponseStatusException && statusCode == HttpStatus.UNAUTHORIZED && reason == "인증 정보 없음" }
+            argThat {
+                this is ResponseStatusException && statusCode == HttpStatus.UNAUTHORIZED && reason == "인증 정보 없음"
+            },
         )
     }
 
     @Test
     fun `접근이 거부되면 403 으로 응답하게 넘김`() {
-        /** when */
+        // when
         filter.handle(request, response, AccessDeniedException("접근 거부"))
 
-        /** then */
+        // then
         verify(handlerExceptionResolver).resolveException(
             eq(request),
             eq(response),
             isNull(),
-            argThat { this is ResponseStatusException && statusCode == HttpStatus.FORBIDDEN }
+            argThat { this is ResponseStatusException && statusCode == HttpStatus.FORBIDDEN },
         )
     }
 }

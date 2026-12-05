@@ -13,7 +13,7 @@ export class CrawlService {
 
   constructor(
     private readonly pageFetcher: PageFetcher,
-    private readonly timeProvider: TimeProvider
+    private readonly timeProvider: TimeProvider,
   ) {}
 
   /**
@@ -30,7 +30,7 @@ export class CrawlService {
       this.logger.error(`[${environment.deploymentEnvironment}] 스크린샷 캡처 실패. 스크린샷 없이 크롤링 결과를 보냄`, {
         towerId: request.towerId,
         url: request.url,
-        error: fetchResult.screenshotCaptureError
+        error: fetchResult.screenshotCaptureError,
       });
     }
 
@@ -40,7 +40,7 @@ export class CrawlService {
       crawlingStartedAt,
       fetchResult,
       contentHashes,
-      environment.pageContentStorage
+      environment.pageContentStorage,
     );
 
     return CrawlResultMessage.fetched(
@@ -49,7 +49,7 @@ export class CrawlService {
       this.timeProvider.now(),
       fetchResult,
       contentHashes,
-      pageContentObjectNames
+      pageContentObjectNames,
     );
   }
 
@@ -58,28 +58,19 @@ export class CrawlService {
     crawlingStartedAt: Date,
     page: FetchedPage,
     contentHashes: ContentHashes,
-    pageContentStorage: PageContentStorage
+    pageContentStorage: PageContentStorage,
   ): Promise<PageContentObjectNames | null> {
     if (request.hasSameContentAsPrevious(contentHashes)) {
       return null;
     }
     const textObjectName = request.toTextObjectName(crawlingStartedAt);
     await pageContentStorage.saveText(textObjectName, page.text);
-    const screenshotObjectName = await this.saveScreenshotIfTaken(request, crawlingStartedAt, page, pageContentStorage);
-    return { textObjectName, screenshotObjectName };
-  }
-
-  private async saveScreenshotIfTaken(
-    request: CrawlRequestMessage,
-    crawlingStartedAt: Date,
-    page: FetchedPage,
-    pageContentStorage: PageContentStorage
-  ): Promise<string | null> {
     if (page.screenshot === null) {
-      return null;
+      return { textObjectName, screenshotObjectName: null };
     }
+
     const screenshotObjectName = request.toScreenshotObjectName(crawlingStartedAt);
     await pageContentStorage.saveScreenshot(screenshotObjectName, page.screenshot);
-    return screenshotObjectName;
+    return { textObjectName, screenshotObjectName };
   }
 }

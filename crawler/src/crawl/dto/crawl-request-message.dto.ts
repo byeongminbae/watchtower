@@ -10,12 +10,12 @@ const CRAWL_REQUEST_SCHEMA = z.object({
   extraction: z.object({
     detectionAreaSelector: z.string().min(1).nullable(),
     collectImageHashes: z.boolean(),
-    ignoreDateTime: z.boolean()
+    ignoreDateTime: z.boolean(),
   }),
   triggeredByMemberId: z.int().positive().nullable(),
   previousTextHash: SHA256_HEX.nullable(),
   previousImageHash: SHA256_HEX.nullable(),
-  jobStartedAt: z.iso.datetime({ local: true })
+  jobStartedAt: z.iso.datetime({ local: true }),
 });
 
 type CrawlRequest = z.infer<typeof CRAWL_REQUEST_SCHEMA>;
@@ -72,6 +72,6 @@ export class CrawlRequestMessage implements Readonly<CrawlRequest> {
   }
 
   private toObjectNamePrefix(crawlingStartedAt: Date): string {
-    return `towers/${this.towerId}/${crawlingStartedAt.toISOString()}`;
+    return `towers/${String(this.towerId)}/${crawlingStartedAt.toISOString()}`;
   }
 }

@@ -15,7 +15,7 @@ annotation class DurationMultipleOf(
     val seconds: Long,
     val message: String = "기간은 {seconds}초의 배수여야 합니다.",
     val groups: Array<KClass<*>> = [],
-    val payload: Array<KClass<out Payload>> = []
+    val payload: Array<KClass<out Payload>> = [],
 )
 
 class DurationMultipleOfValidator : ConstraintValidator<DurationMultipleOf, Duration> {

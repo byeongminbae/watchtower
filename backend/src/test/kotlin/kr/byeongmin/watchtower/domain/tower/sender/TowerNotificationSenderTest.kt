@@ -19,7 +19,7 @@ class TowerNotificationSenderTest {
     private val notificationService = mock<NotificationService>()
     private val towerNotificationSender = TowerNotificationSender(
         notificationService = notificationService,
-        frontendUrl = "https://watchtower.example"
+        frontendUrl = "https://watchtower.example",
     )
     private val owner = mock<Member> {
         on { nickname } doReturn "넬리"
@@ -29,8 +29,8 @@ class TowerNotificationSenderTest {
             name = "채용 공고",
             url = TowerUrl.from("https://example.com/jobs"),
             fetchInterval = Duration.ofMinutes(10),
-            includeInStat = true
-        ).to(owner)
+            includeInStat = true,
+        ).to(owner),
     ) {
         on { id } doReturn 9L
         on { lastFetchedAt } doReturn LocalDateTime.of(2026, 11, 22, 3, 0)
@@ -38,64 +38,64 @@ class TowerNotificationSenderTest {
 
     @Test
     fun `변경 알림은 타워 주인에게 Discord 마크다운으로 AI 요약과 감지 내용, 상세 화면 링크를 보내고 달라진 영역 스크린샷을 첨부한 뒤 저장한 알림을 돌려줌`() {
-        /** given */
+        // given
         val highlightedScreenshotObjectName = "towers/9/2026-11-22T03:00:00.000Z-highlighted.png"
         val notification = mock<Notification>()
         whenever(
             notificationService.enqueueNotification(
                 owner,
                 "### 넬리 님! [채용 공고] 에서 방금 전 변화가 감지됐어요!\n" +
-                        "> \u2728\uFE0F **AI 요약** 새 채용 공고가 올라왔어요\n" +
-                        "> \uD83D\uDD59 **감지된 시각** <t:1795316400:f>\n" +
-                        "> \uD83D\uDC40 **대상 페이지** <https://example.com/jobs>\n" +
-                        "https://watchtower.example/watches/9",
-                highlightedScreenshotObjectName
-            )
+                    "> \u2728\uFE0F **AI 요약** 새 채용 공고가 올라왔어요\n" +
+                    "> \uD83D\uDD59 **감지된 시각** <t:1795316400:f>\n" +
+                    "> \uD83D\uDC40 **대상 페이지** <https://example.com/jobs>\n" +
+                    "https://watchtower.example/towers/9",
+                highlightedScreenshotObjectName,
+            ),
         ).thenReturn(notification)
 
-        /** when */
+        // when
         val result = towerNotificationSender.sendChangeDetected(
             tower,
             "새 채용 공고가 올라왔어요",
             false,
-            highlightedScreenshotObjectName
+            highlightedScreenshotObjectName,
         )
 
-        /** then */
+        // then
         assertSame(notification, result)
     }
 
     @Test
     fun `AI 요약이 없으면 요약 줄을 빼고 변경 알림을 보냄`() {
-        /** when */
+        // when
         towerNotificationSender.sendChangeDetected(tower, null, false, null)
 
-        /** then */
+        // then
         verify(notificationService).enqueueNotification(
             owner,
             "### 넬리 님! [채용 공고] 에서 방금 전 변화가 감지됐어요!\n" +
-                    "> \uD83D\uDD59 **감지된 시각** <t:1795316400:f>\n" +
-                    "> \uD83D\uDC40 **대상 페이지** <https://example.com/jobs>\n" +
-                    "https://watchtower.example/watches/9",
-            null
+                "> \uD83D\uDD59 **감지된 시각** <t:1795316400:f>\n" +
+                "> \uD83D\uDC40 **대상 페이지** <https://example.com/jobs>\n" +
+                "https://watchtower.example/towers/9",
+            null,
         )
     }
 
     @Test
     fun `이미지가 바뀌었으면 AI 요약 줄과 별개로 이미지 변화 줄을 넣어 변경 알림을 보냄`() {
-        /** when */
+        // when
         towerNotificationSender.sendChangeDetected(tower, "새 채용 공고가 올라왔어요", true, null)
 
-        /** then */
+        // then
         verify(notificationService).enqueueNotification(
             owner,
             "### 넬리 님! [채용 공고] 에서 방금 전 변화가 감지됐어요!\n" +
-                    "> \u2728\uFE0F **AI 요약** 새 채용 공고가 올라왔어요\n" +
-                    "> \uD83D\uDDBC\uFE0F **이미지 변화** 페이지의 이미지가 바뀌었어요\n" +
-                    "> \uD83D\uDD59 **감지된 시각** <t:1795316400:f>\n" +
-                    "> \uD83D\uDC40 **대상 페이지** <https://example.com/jobs>\n" +
-                    "https://watchtower.example/watches/9",
-            null
+                "> \u2728\uFE0F **AI 요약** 새 채용 공고가 올라왔어요\n" +
+                "> \uD83D\uDDBC\uFE0F **이미지 변화** 페이지의 이미지가 바뀌었어요\n" +
+                "> \uD83D\uDD59 **감지된 시각** <t:1795316400:f>\n" +
+                "> \uD83D\uDC40 **대상 페이지** <https://example.com/jobs>\n" +
+                "https://watchtower.example/towers/9",
+            null,
         )
     }
 }
