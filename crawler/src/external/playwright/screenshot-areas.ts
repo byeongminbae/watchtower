@@ -1,8 +1,8 @@
 import * as Policy from '../../config/policy.js';
 import type { HighlightableAreas, Rectangle } from '../../crawl/interfaces/page-fetcher.js';
-import type { HighlightableRects, RectInPage } from './detection-area-extraction.js';
+import type { HighlightableRects } from './detection-area-extraction.js';
 
-export function findScreenshotRect(areaRects: RectInPage[]): Rectangle | null {
+export function findScreenshotRect(areaRects: Rectangle[]): Rectangle | null {
   const enclosingArea = encloseRectangles(alignVisibleRectsToPixels(areaRects));
   if (enclosingArea === null) {
     return null;
@@ -18,7 +18,7 @@ export function placeOnScreenshot(
   { textRects, imageRects, keywordRects }: HighlightableRects,
   screenshotRect: Rectangle,
 ): HighlightableAreas {
-  const placeRectsOnScreenshot = (rects: RectInPage[]): Rectangle[] =>
+  const placeRectsOnScreenshot = (rects: Rectangle[]): Rectangle[] =>
     alignVisibleRectsToPixels(rects)
       .filter((rectangle) => isOverlapping(screenshotRect, rectangle))
       .map((rectangle) => ({ ...rectangle, x: rectangle.x - screenshotRect.x, y: rectangle.y - screenshotRect.y }));
@@ -26,15 +26,12 @@ export function placeOnScreenshot(
     textAreas: placeRectsOnScreenshot(textRects),
     imageAreas: placeRectsOnScreenshot(imageRects),
     keywordAreas: Object.fromEntries(
-      Object.entries(keywordRects).map(([keyword, rectsOfKeyword]) => [
-        keyword,
-        placeRectsOnScreenshot(rectsOfKeyword),
-      ]),
+      keywordRects.entries().map(([keyword, rectsOfKeyword]) => [keyword, placeRectsOnScreenshot(rectsOfKeyword)]),
     ),
   };
 }
 
-function alignVisibleRectsToPixels(rects: RectInPage[]): Rectangle[] {
+function alignVisibleRectsToPixels(rects: Rectangle[]): Rectangle[] {
   return rects
     .filter((rect) => rect.width > 0 && rect.height > 0)
     .map((rect) => {

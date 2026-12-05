@@ -113,6 +113,11 @@ beforeAll(async () => {
           `<html><body style="margin:0; font-size:20px"><p style="margin:0; height:30px">품절 상품</p><img src="/image-a.png" style="display:block; width:120px; height:80px; margin-top:1000px"><p style="margin:0; height:30px">재입고 알림 재입고</p><p style="display:none">재입고 숨김</p><div class="stock" style="position:absolute; left:40px; top:300px"><img src="/image-c.png" style="display:block; width:50px; height:50px"><p style="margin:0; height:30px">재입고 3개</p></div></body></html>`,
         );
         return;
+      case '/split-keyword':
+        response.end(
+          `<html><body style="margin:0; font-size:20px"><p style="margin:0; height:30px">상품 <span>재</span><b>입고</b> 알림</p></body></html>`,
+        );
+        return;
       case '/scrolled-highlightable-areas':
         response.end(
           `<html><body style="margin:0; font-size:20px"><div style="height:2000px"></div><p style="margin:0; height:30px">재입고</p><script>window.scrollTo(0, 1500);</script></body></html>`,
@@ -422,7 +427,20 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
       { x: 40, y: 300, width: 50, height: 50 },
     ]);
     expect(highlightableAreas.keywordAreas['품절']).toEqual([expect.objectContaining({ x: 0 })]);
-    expect(highlightableAreas.keywordAreas['재입고']).toHaveLength(3);
+    expect(highlightableAreas.keywordAreas['재입고']).toHaveLength(2);
+  });
+
+  it('키워드가 태그로 쪼개져 있어도 키워드를 담은 요소의 위치를 잼', async () => {
+    // given
+    const url = `${allowedOrigin}/split-keyword`;
+
+    // when
+    const outcome = await pageFetcher.fetchPage(url, { ...wholePage, keywords: ['재입고'] });
+
+    // then
+    assert.instanceOf(outcome, FetchedPage);
+    assert.isNotNull(outcome.screenshot);
+    expectOneAreaInsideRow(outcome.screenshot.highlightableAreas.keywordAreas['재입고'], { x: 0, top: 0, height: 30 });
   });
 
   it('감시 영역을 고르면 그 영역 왼쪽 위를 기준으로 영역 안의 위치만 잼', async () => {
