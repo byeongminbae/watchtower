@@ -10,12 +10,14 @@ import { TowerStatusDot } from "./tower-status-dot";
 const URL_SCHEME_PATTERN = /^https?:\/\//;
 
 function AiSummary({ summary }: { readonly summary: string }) {
+  const [firstLine, ...restLines] = summary.split("\n");
   return (
     <p className="mt-1 flex gap-1.5 rounded-md bg-muted px-2 py-1.5 text-xs leading-relaxed">
       <Sparkles aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-muted-foreground" />
       <span className="line-clamp-2 min-w-0">
         <span className="sr-only">최근 AI 요약: </span>
-        {summary}
+        {firstLine}
+        {restLines.length > 0 && " …"}
       </span>
     </p>
   );

@@ -230,7 +230,7 @@ function SnapshotTimelineEntry({
             className="mt-1 size-4 shrink-0 text-muted-foreground"
           />
         )}
-        <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-6">
+        <span className="line-clamp-3 min-w-0 flex-1 text-sm leading-6 whitespace-pre-line">
           {snapshot.aiDiffSummary ? (
             <>
               <Sparkles aria-hidden="true" className="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" />
@@ -364,7 +364,7 @@ function SnapshotDetails({
       <Alert>
         <Sparkles />
         <AlertTitle>AI 요약</AlertTitle>
-        <AlertDescription className="wrap-anywhere">
+        <AlertDescription className="wrap-anywhere whitespace-pre-line">
           {snapshot.aiDiffSummary || missingAiSummaryReasonOf(snapshot, textDetection)}
         </AlertDescription>
       </Alert>

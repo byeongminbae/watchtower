@@ -19,7 +19,9 @@ class TowerNotificationSender(
         hasDifferentImage: Boolean,
         highlightedScreenshotObjectName: String?,
     ): Notification {
-        val aiDiffSummaryLine = aiDiffSummary?.let { "> \u2728\uFE0F **AI 요약** $it\n" }.orEmpty()
+        val aiDiffSummaryLine = aiDiffSummary
+            ?.let { "> \u2728\uFE0F **AI 요약** ${it.lines().joinToString("\n> ")}\n" }
+            .orEmpty()
         val differentImageLine = if (hasDifferentImage) {
             "> \uD83D\uDDBC\uFE0F **이미지 변화** 페이지의 이미지가 바뀌었어요\n"
         } else {

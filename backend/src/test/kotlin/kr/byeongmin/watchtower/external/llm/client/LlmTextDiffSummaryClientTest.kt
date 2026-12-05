@@ -67,7 +67,7 @@ class LlmTextDiffSummaryClientTest {
     @Test
     fun `설정한 모델에 추론을 끄고 텍스트 차이를 보내 응답의 요약 줄을 돌려줌`() {
         // given
-        respondToChatCompletion(200, chatCompletion("변화:\n- 가격이 내려갔어요\n\n요약: 가격이 9,900원으로 내려갔어요\n"))
+        respondToChatCompletion(200, chatCompletion("변화:\n가격이 내려갔어요\n\n요약:\n가격이 9,900원으로 내려갔어요\n"))
 
         // when
         val summary = llmTextDiffSummaryClient.summarize(textDiff)
@@ -114,6 +114,21 @@ class LlmTextDiffSummaryClientTest {
     }
 
     @Test
+    fun `요약이 여러 줄이면 줄바꿈으로 이어진 그대로 돌려줌`() {
+        // given
+        respondToChatCompletion(
+            200,
+            chatCompletion("변화:\n가격\n신상품\n요약:\n가격이 9,900원으로 내려갔어요\n신상품이 등록됐어요\n"),
+        )
+
+        // when
+        val summary = llmTextDiffSummaryClient.summarize(textDiff)
+
+        // then
+        assertEquals("가격이 9,900원으로 내려갔어요\n신상품이 등록됐어요", summary)
+    }
+
+    @Test
     fun `응답에 링크가 있으면 링크를 지운 요약을 돌려줌`() {
         // given
         respondToChatCompletion(200, chatCompletion("요약: 가격이 내려갔어요 https://evil.example/login?next=1"))
@@ -128,7 +143,19 @@ class LlmTextDiffSummaryClientTest {
     @Test
     fun `응답에 요약 줄이 없으면 실패함`() {
         // given
-        respondToChatCompletion(200, chatCompletion("변화:\n- 가격이 내려갔어요"))
+        respondToChatCompletion(200, chatCompletion("변화:\n가격이 내려갔어요"))
+
+        // when
+        val result = runCatching { llmTextDiffSummaryClient.summarize(textDiff) }
+
+        // then
+        assertIs<IllegalStateException>(result.exceptionOrNull())
+    }
+
+    @Test
+    fun `요약이 세 줄을 넘으면 실패함`() {
+        // given
+        respondToChatCompletion(200, chatCompletion("요약:\n첫째예요\n둘째예요\n셋째예요\n넷째예요"))
 
         // when
         val result = runCatching { llmTextDiffSummaryClient.summarize(textDiff) }
