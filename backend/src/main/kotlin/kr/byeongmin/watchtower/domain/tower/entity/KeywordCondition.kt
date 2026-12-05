@@ -6,7 +6,9 @@ import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
 import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
+import java.awt.Rectangle
 
 /**
  * @property [satisfiedWhen] 키워드가 새로 등장할 때와 사라질 때 중 조건을 충족하는 시점
@@ -26,6 +28,17 @@ class KeywordCondition private constructor(
         val currentOccurrenceCount = countKeywordAppearances(current.text)
 
         return satisfiedWhen.hasOccurred(previousCount = previousOccurrenceCount, currentCount = currentOccurrenceCount)
+    }
+
+    override fun findAreasToHighlight(
+        previous: DetectionContent,
+        current: DetectionContent,
+        highlightableAreas: HighlightableAreas,
+    ): List<Rectangle> {
+        if (!isConditionSatisfied(previous, current)) {
+            return emptyList()
+        }
+        return highlightableAreas.findKeywordAreas(keyword)
     }
 
     private fun countKeywordAppearances(text: String): Int {

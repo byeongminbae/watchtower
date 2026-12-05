@@ -332,7 +332,7 @@ export function TowerDetailView({
             <Sparkles aria-hidden="true" className="size-3.5" />
             최근 AI 요약
           </CardDescription>
-          <CardTitle className="text-base leading-relaxed font-normal">
+          <CardTitle className="text-base leading-relaxed font-normal whitespace-pre-line">
             {tower.latestAiSummary || (
               <span className="text-muted-foreground">
                 {textDetection === "NONE"

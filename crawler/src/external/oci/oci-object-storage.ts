@@ -1,5 +1,6 @@
 import type { ObjectStorageClient } from 'oci-objectstorage';
 import type { PageContentStorage } from '../../crawl/interfaces/page-content-storage.js';
+import type { HighlightableAreas } from '../../crawl/interfaces/page-fetcher.js';
 
 export class OciObjectStorage implements PageContentStorage {
   constructor(
@@ -14,6 +15,10 @@ export class OciObjectStorage implements PageContentStorage {
 
   async saveScreenshot(objectName: string, screenshot: Buffer): Promise<void> {
     await this.putObject(objectName, screenshot, 'image/png');
+  }
+
+  async saveHighlightableAreas(objectName: string, highlightableAreas: HighlightableAreas): Promise<void> {
+    await this.putObject(objectName, Buffer.from(JSON.stringify(highlightableAreas), 'utf-8'), 'application/json');
   }
 
   private async putObject(objectName: string, body: Buffer, contentType: string): Promise<void> {

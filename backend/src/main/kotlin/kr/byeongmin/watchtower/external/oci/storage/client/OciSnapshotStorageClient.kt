@@ -6,12 +6,15 @@ import com.oracle.bmc.objectstorage.requests.DeleteObjectRequest
 import com.oracle.bmc.objectstorage.requests.GetObjectRequest
 import com.oracle.bmc.objectstorage.requests.PutObjectRequest
 import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
 import kr.byeongmin.watchtower.domain.tower.vo.Screenshot
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.module.kotlin.readValue
 
 /**
  * 크롤러가 스냅샷을 저장하는 OCI Object Storage 버킷. 버킷은 실행 프로파일(local, dev, prod)마다 다름
@@ -22,6 +25,7 @@ import org.springframework.stereotype.Component
 @ConditionalOnProperty(name = [SnapshotStorageClient.ENABLED_PROPERTY], havingValue = "true", matchIfMissing = true)
 class OciSnapshotStorageClient(
     private val objectStorageClient: ObjectStorageClient,
+    private val objectMapper: ObjectMapper,
     @Value("\${watchtower.snapshot-storage.namespace}") private val namespaceName: String,
     @Value("\${watchtower.snapshot-storage.bucket-name}") private val bucketName: String,
 ) : SnapshotStorageClient {
@@ -35,6 +39,10 @@ class OciSnapshotStorageClient(
 
     override fun getScreenshotBytes(objectName: String): ByteArray {
         return getObjectBytes(objectName)
+    }
+
+    override fun getHighlightableAreas(objectName: String): HighlightableAreas {
+        return objectMapper.readValue<HighlightableAreas>(getObjectBytes(objectName))
     }
 
     override fun saveScreenshot(objectName: String, screenshot: Screenshot) {

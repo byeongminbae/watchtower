@@ -16,14 +16,17 @@ import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
 import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.entity.Base
+import org.hibernate.annotations.BatchSize
 import org.hibernate.annotations.DynamicUpdate
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
+import java.awt.Rectangle
 import java.time.Duration
 import java.time.LocalDateTime
 
@@ -78,6 +81,7 @@ class Tower private constructor(
     val snapshots: MutableList<TowerSnapshot> = mutableListOf()
 
     @OneToMany(mappedBy = "tower", fetch = FetchType.LAZY)
+    @BatchSize(size = 100)
     val conditions: MutableList<DetectionCondition> = mutableListOf()
 
     private val activeConditions: List<DetectionCondition>
@@ -136,7 +140,7 @@ class Tower private constructor(
         return TextDiff.of(previous.text, current.text).findChangesContaining(keywords)
     }
 
-    private fun findKeywords(): List<String> {
+    fun findKeywords(): List<String> {
         return activeConditions.filterIsInstance<KeywordCondition>().map { it.keyword }
     }
 
@@ -145,13 +149,37 @@ class Tower private constructor(
             // 선택한 감시 영역을 바꾼 뒤의 첫 비교는 서로 다른 범위를 잰 내용이라 판정하지 않음
             return false
         }
-        if (detectTextChange && previous.hasDifferentText(current)) {
+        if (isTextChangeDetected(previous, current)) {
             return true
         }
-        if (detectImageChange && previous.hasDifferentImage(current)) {
+        if (isImageChangeDetected(previous, current)) {
             return true
         }
         return activeConditions.any { it.isConditionSatisfied(previous = previous, current = current) }
+    }
+
+    fun findAreasToHighlight(
+        previous: DetectionContent,
+        current: DetectionContent,
+        highlightableAreas: HighlightableAreas,
+    ): List<Rectangle> {
+        return buildList {
+            if (isTextChangeDetected(previous, current)) {
+                addAll(highlightableAreas.textAreas)
+            }
+            if (isImageChangeDetected(previous, current)) {
+                addAll(highlightableAreas.imageAreas)
+            }
+            activeConditions.forEach { addAll(it.findAreasToHighlight(previous, current, highlightableAreas)) }
+        }
+    }
+
+    private fun isTextChangeDetected(previous: DetectionContent, current: DetectionContent): Boolean {
+        return detectTextChange && previous.hasDifferentText(current)
+    }
+
+    private fun isImageChangeDetected(previous: DetectionContent, current: DetectionContent): Boolean {
+        return detectImageChange && previous.hasDifferentImage(current)
     }
 
     fun recordCrawlResult(

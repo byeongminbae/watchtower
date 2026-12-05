@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SnapshotHeatmap } from "./snapshot-heatmap";
 import type { TowerSnapshot } from "@/types/tower";
@@ -103,4 +103,15 @@ it("키워드만 감지하는 타워는 AI 요약이 없으면 키워드가 포�
   render(<SnapshotHeatmap towerId={9} textDetection="KEYWORD" snapshots={snapshots} error={null} onRetry={vi.fn()} />);
   // then
   expect(screen.getByText("키워드가 포함된 변화가 없거나 AI 요약을 만들지 못했어요.")).toBeVisible();
+});
+it("스크린샷이 없는 변화를 열면 일정 영역을 넘어선 변화는 스크린샷에 담기지 않을 수 있으니 직접 확인하라고 보여줄 것이다", () => {
+  // given
+  const snapshots = [snapshotDetectedDaysAgo(1, 1, 0, { hasHighlightedScreenshot: false })];
+  render(<SnapshotHeatmap towerId={9} textDetection="ALL" snapshots={snapshots} error={null} onRetry={vi.fn()} />);
+  // when
+  fireEvent.click(screen.getByRole("button", { name: /변화 요약 1/ }));
+  // then
+  expect(screen.getByText("이 변화는 스크린샷이 없어요")).toBeVisible();
+  expect(screen.getByText(/일정 영역을 넘어선 곳에서 변화가 발생했을 경우/)).toBeVisible();
+  expect(screen.getByText(/직접 확인 부탁드려요/)).toBeVisible();
 });

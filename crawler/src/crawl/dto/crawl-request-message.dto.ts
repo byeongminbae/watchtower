@@ -11,6 +11,7 @@ const CRAWL_REQUEST_SCHEMA = z.object({
     detectionAreaSelector: z.string().min(1).nullable(),
     collectImageHashes: z.boolean(),
     ignoreDateTime: z.boolean(),
+    keywords: z.array(z.string().min(1)).default([]),
   }),
   triggeredByMemberId: z.int().positive().nullable(),
   previousTextHash: SHA256_HEX.nullable(),
@@ -69,6 +70,10 @@ export class CrawlRequestMessage implements Readonly<CrawlRequest> {
 
   toScreenshotObjectName(crawlingStartedAt: Date): string {
     return `${this.toObjectNamePrefix(crawlingStartedAt)}.png`;
+  }
+
+  toHighlightableAreasObjectName(crawlingStartedAt: Date): string {
+    return `${this.toObjectNamePrefix(crawlingStartedAt)}-highlightable-areas.json`;
   }
 
   private toObjectNamePrefix(crawlingStartedAt: Date): string {

@@ -8,6 +8,7 @@ import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
@@ -18,6 +19,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
+import java.awt.Rectangle
 import java.time.Duration
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
@@ -39,6 +41,15 @@ class TowerTest {
         includeInStat = true,
     )
     private val tower = request.to(owner)
+    private val textArea = Rectangle(0, 0, 300, 20)
+    private val imageArea = Rectangle(0, 40, 120, 80)
+    private val restockArea = Rectangle(40, 0, 30, 20)
+    private val soldOutArea = Rectangle(80, 0, 30, 20)
+    private val highlightableAreas = HighlightableAreas(
+        textAreas = listOf(textArea),
+        imageAreas = listOf(imageArea),
+        keywordAreas = mapOf("재입고" to listOf(restockArea), "품절" to listOf(soldOutArea)),
+    )
 
     @Test
     fun `새로 만든 타워는 첫 크롤링을 요청한 크롤링 중 상태로 시작함`() {
@@ -417,6 +428,56 @@ class TowerTest {
     }
 
     @Test
+    fun `텍스트 변화만 감지하는 타워는 이미지가 함께 바뀌어도 글자 위치만 칠할 수 있는 영역으로 삼음`() {
+        // given
+        val textOnlyTower = request.copy(detectTextChange = true, detectImageChange = false).to(owner)
+
+        // when
+        val areasToHighlight = textOnlyTower.findAreasToHighlight(
+            previous = textAndImageContent("품절", "a".repeat(64)),
+            current = textAndImageContent("재입고", "b".repeat(64)),
+            highlightableAreas = highlightableAreas,
+        )
+
+        // then
+        assertEquals(listOf(textArea), areasToHighlight)
+    }
+
+    @Test
+    fun `이미지 변화만 감지하는 타워는 텍스트가 함께 바뀌어도 이미지 위치만 칠할 수 있는 영역으로 삼음`() {
+        // given
+        val imageOnlyTower = request.copy(detectTextChange = false, detectImageChange = true).to(owner)
+
+        // when
+        val areasToHighlight = imageOnlyTower.findAreasToHighlight(
+            previous = textAndImageContent("품절", "a".repeat(64)),
+            current = textAndImageContent("재입고", "b".repeat(64)),
+            highlightableAreas = highlightableAreas,
+        )
+
+        // then
+        assertEquals(listOf(imageArea), areasToHighlight)
+    }
+
+    @Test
+    fun `키워드만 감지하는 타워는 충족한 키워드 조건의 키워드 위치만 칠할 수 있는 영역으로 삼음`() {
+        // given
+        val keywordTower = request.copy(detectTextChange = false).to(owner)
+        KeywordCondition.from(keywordTower, Keyword("재입고"), PresenceChange.APPEAR)
+        KeywordCondition.from(keywordTower, Keyword("품절"), PresenceChange.APPEAR)
+
+        // when
+        val areasToHighlight = keywordTower.findAreasToHighlight(
+            previous = textContent("품절"),
+            current = textContent("재입고"),
+            highlightableAreas = highlightableAreas,
+        )
+
+        // then
+        assertEquals(listOf(restockArea), areasToHighlight)
+    }
+
+    @Test
     fun `감시 영역을 바꾼 뒤의 첫 비교는 텍스트가 달라져도 변화를 감지하지 않음`() {
         // when
         val result = tower.detectsChange(
@@ -626,6 +687,15 @@ class TowerTest {
             detectionAreaSelector = null,
             imageHash = imageHash,
             textLoader = { "text" },
+        )
+    }
+
+    private fun textAndImageContent(text: String, imageHash: String): DetectionContent {
+        return DetectionContent(
+            textHash = "hash-of-$text",
+            detectionAreaSelector = null,
+            imageHash = imageHash,
+            textLoader = { text },
         )
     }
 

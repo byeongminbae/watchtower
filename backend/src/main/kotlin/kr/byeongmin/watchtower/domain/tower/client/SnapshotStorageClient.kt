@@ -1,5 +1,6 @@
 package kr.byeongmin.watchtower.domain.tower.client
 
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
 import kr.byeongmin.watchtower.domain.tower.vo.Screenshot
 
 interface SnapshotStorageClient {
@@ -8,6 +9,8 @@ interface SnapshotStorageClient {
     fun getScreenshot(objectName: String): Screenshot
 
     fun getScreenshotBytes(objectName: String): ByteArray
+
+    fun getHighlightableAreas(objectName: String): HighlightableAreas
 
     fun saveScreenshot(objectName: String, screenshot: Screenshot)
 

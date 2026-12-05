@@ -52,7 +52,13 @@ class TowerSnapshotService(
             }
 
             tower.detectsChange(previous = previousDetectionContent, current = currentDetectionContent) -> {
-                val highlightedScreenshotObjectName = trySaveHighlightedScreenshot(previousSnapshot, pageContent)
+                val highlightedScreenshotObjectName = trySaveHighlightedScreenshot(
+                    tower = tower,
+                    previousSnapshot = previousSnapshot,
+                    previousDetectionContent = previousDetectionContent,
+                    pageContent = pageContent,
+                    currentDetectionContent = currentDetectionContent,
+                )
                 val aiDiffSummary = summarizeTextChange(tower, previousDetectionContent, currentDetectionContent)
                 val changeNotification = towerNotificationSender.sendChangeDetected(
                     tower,
@@ -117,24 +123,41 @@ class TowerSnapshotService(
         towerSnapshotAccessor.save(towerSnapshot)
     }
 
-    private fun trySaveHighlightedScreenshot(previousSnapshot: TowerSnapshot, pageContent: PageContent): String? {
+    private fun trySaveHighlightedScreenshot(
+        tower: Tower,
+        previousSnapshot: TowerSnapshot,
+        previousDetectionContent: DetectionContent,
+        pageContent: PageContent,
+        currentDetectionContent: DetectionContent,
+    ): String? {
         val previousScreenshotObjectName = previousSnapshot.screenshotObjectName ?: return null
         val currentScreenshotObjectName = pageContent.screenshotObjectName ?: return null
-        try {
+        val highlightableAreasObjectName = pageContent.highlightableAreasObjectName ?: return null
+        return try {
+            val highlightableAreas = snapshotStorageClient.getHighlightableAreas(highlightableAreasObjectName)
+            val areasToHighlight = tower.findAreasToHighlight(
+                previous = previousDetectionContent,
+                current = currentDetectionContent,
+                highlightableAreas = highlightableAreas,
+            )
+            if (areasToHighlight.isEmpty()) {
+                return null
+            }
+
             val previousScreenshot = snapshotStorageClient.getScreenshot(previousScreenshotObjectName)
             val currentScreenshot = snapshotStorageClient.getScreenshot(currentScreenshotObjectName)
-
-            currentScreenshot.highlightChangesFrom(previousScreenshot)
-
-            val highlightedScreenshotObjectName = currentScreenshot.toHighlightedObjectName()
-            snapshotStorageClient.saveScreenshot(highlightedScreenshotObjectName, currentScreenshot)
-
-            return highlightedScreenshotObjectName
+            currentScreenshot
+                .toHighlightedChanges(previousScreenshot, areasToHighlight)
+                ?.let { highlightedScreenshot ->
+                    val highlightedScreenshotObjectName = highlightedScreenshot.toHighlightedObjectName()
+                    snapshotStorageClient.saveScreenshot(highlightedScreenshotObjectName, highlightedScreenshot)
+                    highlightedScreenshotObjectName
+                }
         } catch (exception: Exception) {
             val failureMessage = "변경 영역 스크린샷 저장 실패 screenshotObjectName=$currentScreenshotObjectName"
             logger.error(exception) { failureMessage }
             adminNotifier.sendErrorAlert(failureMessage, exception)
-            return null
+            null
         }
     }
 

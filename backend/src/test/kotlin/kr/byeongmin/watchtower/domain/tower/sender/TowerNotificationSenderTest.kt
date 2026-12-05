@@ -82,6 +82,24 @@ class TowerNotificationSenderTest {
     }
 
     @Test
+    fun `AI 요약이 여러 줄이면 줄마다 인용 표시를 붙여 변경 알림을 보냄`() {
+        // when
+        towerNotificationSender.sendChangeDetected(tower, "새 채용 공고가 올라왔어요\n마감된 공고가 내려갔어요", false, null)
+
+        // then
+        verify(notificationService).enqueueNotification(
+            owner,
+            "### 넬리 님! [채용 공고] 에서 방금 전 변화가 감지됐어요!\n" +
+                "> \u2728\uFE0F **AI 요약** 새 채용 공고가 올라왔어요\n" +
+                "> 마감된 공고가 내려갔어요\n" +
+                "> \uD83D\uDD59 **감지된 시각** <t:1795316400:f>\n" +
+                "> \uD83D\uDC40 **대상 페이지** <https://example.com/jobs>\n" +
+                "https://watchtower.example/towers/9",
+            null,
+        )
+    }
+
+    @Test
     fun `이미지가 바뀌었으면 AI 요약 줄과 별개로 이미지 변화 줄을 넣어 변경 알림을 보냄`() {
         // when
         towerNotificationSender.sendChangeDetected(tower, "새 채용 공고가 올라왔어요", true, null)

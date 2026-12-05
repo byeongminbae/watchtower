@@ -41,7 +41,8 @@ class CrawlResultMessageDtoTest {
             "crawlingStartedAt":"2026-11-03T01:00:01.000Z","crawlingEndedAt":"2026-11-03T01:00:05.123Z",
             "triggeredByMemberId":21,"crawlerResultCode":"FETCHED","finalUrl":"https://example.com/moved","pageHttpStatusCode":200,"addedLater":"value",
             "pageContent":{"textHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","dateTimeIgnoredTextHash":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","detectionAreaSelector":".stock","textObjectName":"towers/7/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt",
-            "screenshotObjectName":"towers/7/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png","imageHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}
+            "screenshotObjectName":"towers/7/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png",
+            "highlightableAreasObjectName":"towers/7/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-highlightable-areas.json","imageHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}
         """.trimIndent()
 
         // when
@@ -61,6 +62,7 @@ class CrawlResultMessageDtoTest {
                 detectionAreaSelector = ".stock",
                 textObjectName = "towers/7/${"a".repeat(64)}.txt",
                 screenshotObjectName = "towers/7/${"a".repeat(64)}.png",
+                highlightableAreasObjectName = "towers/7/${"a".repeat(64)}-highlightable-areas.json",
                 imageHash = "b".repeat(64),
             ),
             crawlResultMessageDto.pageContent,

@@ -36,11 +36,12 @@ class CrawlRequestMessageDtoTest {
             on { this.detectImageChange } doReturn detectImageChange
             on { this.ignoreDateTime } doReturn ignoreDateTime
             on { this.detectionAreaSelector } doReturn detectionAreaSelector
+            on { findKeywords() } doReturn listOf("재입고", "품절")
         }
     }
 
     @Test
-    fun `크롤러가 읽는 형식으로 타워와 추출 대상과 요청한 회원과 가장 최근 스냅샷의 날짜 무시 설정에 맞는 해시들과 작업 시작 시각을 보냄`() {
+    fun `크롤러가 읽는 형식으로 타워와 타워 키워드를 담은 추출 대상과 요청한 회원과 가장 최근 스냅샷의 날짜 무시 설정에 맞는 해시들과 작업 시작 시각을 보냄`() {
         // when
         val json = objectMapper.writeValueAsString(
             CrawlRequestMessageDto.from(
@@ -61,7 +62,8 @@ class CrawlRequestMessageDtoTest {
                   "extraction": {
                     "detectionAreaSelector": ".stock",
                     "collectImageHashes": true,
-                    "ignoreDateTime": true
+                    "ignoreDateTime": true,
+                    "keywords": ["재입고", "품절"]
                   },
                   "triggeredByMemberId": 21,
                   "previousTextHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",

@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState } from "react";
 import Image from "next/image";
-import { Bell, BellRing, History, ImageIcon, ScanSearch, Sparkles } from "lucide-react";
+import { Bell, BellRing, History, ImageIcon, ImageOff, ScanSearch, Sparkles } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -230,7 +230,7 @@ function SnapshotTimelineEntry({
             className="mt-1 size-4 shrink-0 text-muted-foreground"
           />
         )}
-        <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-6">
+        <span className="line-clamp-3 min-w-0 flex-1 text-sm leading-6 whitespace-pre-line">
           {snapshot.aiDiffSummary ? (
             <>
               <Sparkles aria-hidden="true" className="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" />
@@ -364,7 +364,7 @@ function SnapshotDetails({
       <Alert>
         <Sparkles />
         <AlertTitle>AI 요약</AlertTitle>
-        <AlertDescription className="wrap-anywhere">
+        <AlertDescription className="wrap-anywhere whitespace-pre-line">
           {snapshot.aiDiffSummary || missingAiSummaryReasonOf(snapshot, textDetection)}
         </AlertDescription>
       </Alert>
@@ -374,7 +374,16 @@ function SnapshotDetails({
 
 function SnapshotScreenshot({ towerId, snapshot }: { readonly towerId: number; readonly snapshot: TowerSnapshot }) {
   if (!snapshot.hasHighlightedScreenshot) {
-    return <p className="text-sm text-muted-foreground">이 변화는 스크린샷이 없어요.</p>;
+    return (
+      <Alert>
+        <ImageOff />
+        <AlertTitle>이 변화는 스크린샷이 없어요</AlertTitle>
+        <AlertDescription>
+          일정 영역을 넘어선 곳에서 변화가 발생했을 경우 서버 리소스 보호를 위해 스크린샷에 표시되지 않거나 찍히지 않을
+          수도 있어요. 직접 확인 부탁드려요.
+        </AlertDescription>
+      </Alert>
+    );
   }
   return (
     <figure className="flex flex-col gap-2">

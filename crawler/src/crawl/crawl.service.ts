@@ -66,11 +66,13 @@ export class CrawlService {
     const textObjectName = request.toTextObjectName(crawlingStartedAt);
     await pageContentStorage.saveText(textObjectName, page.text);
     if (page.screenshot === null) {
-      return { textObjectName, screenshotObjectName: null };
+      return { textObjectName, screenshotObjectName: null, highlightableAreasObjectName: null };
     }
 
     const screenshotObjectName = request.toScreenshotObjectName(crawlingStartedAt);
-    await pageContentStorage.saveScreenshot(screenshotObjectName, page.screenshot);
-    return { textObjectName, screenshotObjectName };
+    const highlightableAreasObjectName = request.toHighlightableAreasObjectName(crawlingStartedAt);
+    await pageContentStorage.saveScreenshot(screenshotObjectName, page.screenshot.png);
+    await pageContentStorage.saveHighlightableAreas(highlightableAreasObjectName, page.screenshot.highlightableAreas);
+    return { textObjectName, screenshotObjectName, highlightableAreasObjectName };
   }
 }

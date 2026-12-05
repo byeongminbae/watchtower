@@ -1,6 +1,7 @@
 package kr.byeongmin.watchtower.domain.tower.service
 
 import kr.byeongmin.watchtower.domain.tower.client.CrawlQueueClient
+import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.dto.CrawlResultMessageDto
 import kr.byeongmin.watchtower.domain.tower.dto.QueueResultMessageDto
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
@@ -25,29 +26,41 @@ import kotlin.test.assertEquals
 class CrawlResultConsumerServiceTest {
     private val crawlQueueClient = mock<CrawlQueueClient>()
     private val crawlResultService = mock<CrawlResultService>()
+    private val snapshotStorageClient = mock<SnapshotStorageClient>()
     private val adminNotifier = mock<AdminNotifier>()
     private val transactionManager = mock<PlatformTransactionManager> {
         on { getTransaction(any()) } doReturn mock<TransactionStatus>()
     }
+    private val objectMapper = jacksonObjectMapper()
     private val crawlResultConsumerService = CrawlResultConsumerService(
         crawlQueueClient = crawlQueueClient,
         crawlResultService = crawlResultService,
-        objectMapper = jacksonObjectMapper(),
+        snapshotStorageClient = snapshotStorageClient,
+        objectMapper = objectMapper,
         transactionTemplate = TransactionTemplate(transactionManager),
         adminNotifier = adminNotifier,
+    )
+
+    private val highlightableAreasObjectName = "towers/7/2026-11-03T01:00:01.000Z-highlightable-areas.json"
+    private val pageContentWithHighlightableAreas = mapOf(
+        "textHash" to "a".repeat(64),
+        "dateTimeIgnoredTextHash" to "d".repeat(64),
+        "highlightableAreasObjectName" to highlightableAreasObjectName,
     )
 
     private fun resultMessage(
         receipt: String,
         towerId: Long,
         crawlerResultCode: String = CrawlerResultCode.NAVIGATION_TIMEOUT.name,
+        pageContent: Map<String, String>? = null,
     ): QueueResultMessageDto {
+        val pageContentJson = objectMapper.writeValueAsString(pageContent)
         return QueueResultMessageDto(
             receipt = receipt,
             content = """
                 {"towerId":$towerId,"requestedUrl":"https://example.com","jobStartedAt":"2026-11-03T01:00:00.123456",
                 "crawlingStartedAt":"2026-11-03T01:00:01.000Z","crawlingEndedAt":"2026-11-03T01:00:31.000Z",
-                "triggeredByMemberId":null,"crawlerResultCode":"$crawlerResultCode","finalUrl":null,"pageHttpStatusCode":null,"pageContent":null}
+                "triggeredByMemberId":null,"crawlerResultCode":"$crawlerResultCode","finalUrl":null,"pageHttpStatusCode":null,"pageContent":$pageContentJson}
             """.trimIndent(),
         )
     }
@@ -121,6 +134,35 @@ class CrawlResultConsumerServiceTest {
         // then
         verify(adminNotifier).sendErrorAlert(argThat { contains("형식이 잘못된 결과") }, any())
         verifyNoMoreInteractions(adminNotifier)
+    }
+
+    @Test
+    fun `결과를 반영하면 표시에만 쓰는 칠할 수 있는 영역 객체를 지움`() {
+        // given
+        whenever(crawlQueueClient.fetchCrawlResults())
+            .thenReturn(listOf(resultMessage("receipt", towerId = 7L, pageContent = pageContentWithHighlightableAreas)))
+
+        // when
+        crawlResultConsumerService.applyCrawlResults()
+
+        // then
+        verify(snapshotStorageClient).deleteObject(highlightableAreasObjectName)
+        verify(crawlQueueClient).deleteCrawlResults(listOf("receipt"))
+    }
+
+    @Test
+    fun `반영하지 못한 결과는 칠할 수 있는 영역 객체를 지우지 않고 큐에 남겨 다시 전달받음`() {
+        // given
+        whenever(crawlQueueClient.fetchCrawlResults())
+            .thenReturn(listOf(resultMessage("receipt", towerId = 7L, pageContent = pageContentWithHighlightableAreas)))
+        doThrow(IllegalStateException("버킷 연결 끊김")).whenever(crawlResultService).applyCrawlResult(any())
+
+        // when
+        crawlResultConsumerService.applyCrawlResults()
+
+        // then
+        verify(snapshotStorageClient, never()).deleteObject(any())
+        verify(crawlQueueClient, never()).deleteCrawlResults(any())
     }
 
     @Test

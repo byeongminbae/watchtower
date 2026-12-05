@@ -9,12 +9,14 @@ interface PageContent {
   readonly detectionAreaSelector: string | null;
   readonly textObjectName: string | null;
   readonly screenshotObjectName: string | null;
+  readonly highlightableAreasObjectName: string | null;
   readonly imageHash: string | null;
 }
 
 export interface PageContentObjectNames {
   readonly textObjectName: string;
   readonly screenshotObjectName: string | null;
+  readonly highlightableAreasObjectName: string | null;
 }
 
 /**
@@ -64,6 +66,7 @@ export class CrawlResultMessage {
         detectionAreaSelector: request.extraction.detectionAreaSelector,
         textObjectName: pageContentObjectNames?.textObjectName ?? null,
         screenshotObjectName: pageContentObjectNames?.screenshotObjectName ?? null,
+        highlightableAreasObjectName: pageContentObjectNames?.highlightableAreasObjectName ?? null,
         imageHash: contentHashes.imageHash,
       },
     );

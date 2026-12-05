@@ -2,6 +2,7 @@ package kr.byeongmin.watchtower.domain.tower.service
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kr.byeongmin.watchtower.domain.tower.client.CrawlQueueClient
+import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.dto.CrawlResultMessageDto
 import kr.byeongmin.watchtower.domain.tower.dto.QueueResultMessageDto
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
@@ -19,6 +20,7 @@ import java.util.concurrent.TimeUnit
 class CrawlResultConsumerService(
     private val crawlQueueClient: CrawlQueueClient,
     private val crawlResultService: CrawlResultService,
+    private val snapshotStorageClient: SnapshotStorageClient,
     private val objectMapper: ObjectMapper,
     private val transactionTemplate: TransactionTemplate,
     private val adminNotifier: AdminNotifier,
@@ -37,6 +39,7 @@ class CrawlResultConsumerService(
         try {
             val crawlResult = objectMapper.readValue<CrawlResultMessageDto>(queueResultMessage.content)
             transactionTemplate.executeWithoutResult { crawlResultService.applyCrawlResult(crawlResult) }
+            crawlResult.pageContent?.highlightableAreasObjectName?.let { snapshotStorageClient.deleteObject(it) }
             if (crawlResult.hasUnknownResultCode()) {
                 adminNotifier.sendWarningAlert("크롤러와 백엔드간의 enum 불일치 발생 content=${queueResultMessage.content}")
             }

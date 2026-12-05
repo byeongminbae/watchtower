@@ -41,4 +41,32 @@ describe('OciObjectStorage', () => {
       contentType: 'image/png',
     });
   });
+
+  it('칠할 수 있는 영역을 JSON 으로 저장함', async () => {
+    // given
+    const putObject = vi.fn<ObjectStorageClient['putObject']>().mockResolvedValue({} as responses.PutObjectResponse);
+    const storage = new OciObjectStorage({ putObject } as unknown as ObjectStorageClient, 'namespace', 'bucket');
+    const highlightableAreas = {
+      textAreas: [{ x: 0, y: 0, width: 80, height: 20 }],
+      imageAreas: [{ x: 0, y: 40, width: 120, height: 80 }],
+      keywordAreas: { 재입고: [{ x: 0, y: 0, width: 30, height: 20 }] },
+    };
+
+    // when
+    await storage.saveHighlightableAreas(
+      'towers/7/2026-11-04T01:00:00.000Z-highlightable-areas.json',
+      highlightableAreas,
+    );
+
+    // then
+    const request = putObject.mock.calls[0]?.[0];
+    expect(request).toMatchObject({
+      namespaceName: 'namespace',
+      bucketName: 'bucket',
+      objectName: 'towers/7/2026-11-04T01:00:00.000Z-highlightable-areas.json',
+      contentType: 'application/json',
+    });
+    assert.instanceOf(request?.putObjectBody, Buffer);
+    expect(JSON.parse(request.putObjectBody.toString('utf8'))).toEqual(highlightableAreas);
+  });
 });
