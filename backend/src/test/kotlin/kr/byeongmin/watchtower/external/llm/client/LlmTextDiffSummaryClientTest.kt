@@ -98,19 +98,32 @@ class LlmTextDiffSummaryClientTest {
     }
 
     @Test
-    fun `텍스트 차이가 최대 길이를 넘으면 앞부분만 보내고 뒤에 생략 표식을 붙임`() {
+    fun `텍스트 차이가 최대 길이를 넘으면 앞부분만 보내고 요약 끝에 변화가 더 있다는 줄을 붙임`() {
         // given
         val longTextDiff = TextDiff.of("", "가\n".repeat(LlmTextDiffSummaryClient.MAX_DIFF_LENGTH))
-        respondToChatCompletion(200, chatCompletion("요약: 가 여러 줄이 생겼고, 그 외에도 많은 변화가 있었어요"))
+        respondToChatCompletion(200, chatCompletion("요약:\n가 여러 줄이 생겼어요"))
 
         // when
-        llmTextDiffSummaryClient.summarize(longTextDiff)
+        val summary = llmTextDiffSummaryClient.summarize(longTextDiff)
 
         // then
         val sentDiff = receivedBody?.get("messages")?.get(1)?.get("content")?.asString()
-        val abbreviationSuffix = "\n" + LlmTextDiffSummaryClient.ABBREVIATION_MARKER
-        val keptDiffLength = LlmTextDiffSummaryClient.MAX_DIFF_LENGTH - abbreviationSuffix.length
-        assertEquals(longTextDiff.gitStyleDiff.take(keptDiffLength) + abbreviationSuffix, sentDiff)
+        assertEquals(longTextDiff.gitStyleDiff.take(LlmTextDiffSummaryClient.MAX_DIFF_LENGTH), sentDiff)
+        assertEquals("가 여러 줄이 생겼어요\n${LlmTextDiffSummaryClient.CUT_CHANGES_NOTICE}", summary)
+    }
+
+    @Test
+    fun `변화가 더 있다는 줄을 붙여 저장할 수 있는 길이를 넘으면 실패함`() {
+        // given
+        val longTextDiff = TextDiff.of("", "가\n".repeat(LlmTextDiffSummaryClient.MAX_DIFF_LENGTH))
+        val longestSummary = "가".repeat(LlmTextDiffSummaryClient.MAX_SUMMARY_LENGTH)
+        respondToChatCompletion(200, chatCompletion("요약: $longestSummary"))
+
+        // when
+        val result = runCatching { llmTextDiffSummaryClient.summarize(longTextDiff) }
+
+        // then
+        assertIs<IllegalStateException>(result.exceptionOrNull())
     }
 
     @Test

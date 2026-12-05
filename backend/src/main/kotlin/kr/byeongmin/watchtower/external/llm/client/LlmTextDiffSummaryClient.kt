@@ -6,7 +6,6 @@ import com.openai.models.chat.completions.ChatCompletionCreateParams
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kr.byeongmin.watchtower.domain.tower.client.TextDiffSummaryClient
 import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
-import org.apache.commons.lang3.StringUtils
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 
@@ -27,22 +26,30 @@ class LlmTextDiffSummaryClient(
             .build()
 
         val answer = openAiClient.chat().completions().create(request).choices().first().message().content().orElse("")
-        return extractSummary(answer)
+        return extractSummary(answer, hasCutChanges = textDiff.gitStyleDiff.length > MAX_DIFF_LENGTH)
     }
 
     private fun toUserMessage(textDiff: TextDiff): String {
-        val abbreviatedDiff = StringUtils.abbreviate(textDiff.gitStyleDiff, "\n$ABBREVIATION_MARKER", MAX_DIFF_LENGTH)
+        val sentDiff = textDiff.gitStyleDiff.take(MAX_DIFF_LENGTH)
         if (textDiff.towerKeywords.isEmpty()) {
-            return abbreviatedDiff
+            return sentDiff
         }
-        return "$KEYWORD_LABEL ${textDiff.towerKeywords.joinToString()}\n$abbreviatedDiff"
+        return "$KEYWORD_LABEL ${textDiff.towerKeywords.joinToString()}\n$sentDiff"
     }
 
-    private fun extractSummary(answer: String): String {
-        val summary = answer.substringAfterLast(SUMMARY_LABEL, missingDelimiterValue = "")
+    private fun extractSummary(answer: String, hasCutChanges: Boolean): String {
+        val answeredSummary = answer.substringAfterLast(SUMMARY_LABEL, missingDelimiterValue = "")
             .replace(URL_PATTERN, "")
             .trim()
-        if (summary.isEmpty() || (summary.lines().size > MAX_SUMMARY_LINES) || (summary.length > MAX_SUMMARY_LENGTH)) {
+        val summary = if (hasCutChanges) {
+            "$answeredSummary\n$CUT_CHANGES_NOTICE"
+        } else {
+            answeredSummary
+        }
+        val isUsableSummary = answeredSummary.isNotEmpty() &&
+            (answeredSummary.lines().size <= MAX_SUMMARY_LINES) &&
+            (summary.length <= MAX_SUMMARY_LENGTH)
+        if (!isUsableSummary) {
             logger.warn { "요약으로 쓸 수 없는 응답 answer=$answer" }
             throw IllegalStateException("LLM 응답을 요약으로 쓸 수 없음")
         }
@@ -57,7 +64,7 @@ class LlmTextDiffSummaryClient(
         private val THINKING_DISABLED = mapOf("enable_thinking" to false)
         private const val SUMMARY_LABEL = "요약:"
         const val KEYWORD_LABEL = "감시 키워드:"
-        const val ABBREVIATION_MARKER = "[[[이하생략]]]"
+        const val CUT_CHANGES_NOTICE = "그 외에도 많은 변화가 있었어요"
         private val URL_PATTERN = Regex("""https?://\S+""")
         private val INSTRUCTION = """
             웹 페이지 변화 알림의 요약을 써. 입력은 페이지의 이전 텍스트와 현재 텍스트를 줄 단위로 비교한 unified diff 야.
@@ -73,7 +80,6 @@ class LlmTextDiffSummaryClient(
             - 변화가 하나면 한 줄로, 어느 항목이 무엇에서 무엇으로 바뀌었는지 값까지 구체적으로
             - 두세 개면 변화마다 한 줄
             - 더 많으면 같은 종류끼리 묶어 세 줄 안에 담고, 이름과 값 대신 '여러 개' 같은 표현으로 추상화
-            - diff 끝에 $ABBREVIATION_MARKER 가 있으면 뒤쪽 변화가 잘린 거라 마지막 줄 끝에 '그 외에도 많은 변화가 있었어요' 처럼 덧붙여. 이 말은 60자에 세지 않아
             - 줄마다 한국어 한 문장, 60자 이내, 마침표 없이 해요체(~어요, ~했어요)로
             - 제목이나 바뀌지 않은 내용을 옮겨 쓰지 말고, 링크와 마크다운도 쓰지 마
             요약 예:
