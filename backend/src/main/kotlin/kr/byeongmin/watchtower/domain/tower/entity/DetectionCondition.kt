@@ -11,7 +11,9 @@ import jakarta.persistence.InheritanceType
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.SequenceGenerator
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
 import kr.byeongmin.watchtower.global.entity.Base
+import java.awt.Rectangle
 
 @Entity
 @Inheritance(strategy = InheritanceType.JOINED)
@@ -33,4 +35,10 @@ abstract class DetectionCondition(
     override val id: Long? = null
 
     abstract fun isConditionSatisfied(previous: DetectionContent, current: DetectionContent): Boolean
+
+    abstract fun findAreasToHighlight(
+        previous: DetectionContent,
+        current: DetectionContent,
+        highlightableAreas: HighlightableAreas,
+    ): List<Rectangle>
 }

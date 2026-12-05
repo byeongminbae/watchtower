@@ -60,6 +60,7 @@ function createEnvironment(deploymentEnvironment: DeploymentEnvironment, request
   const pageContentStorage: PageContentStorage = {
     saveText: vi.fn<PageContentStorage['saveText']>().mockResolvedValue(undefined),
     saveScreenshot: vi.fn<PageContentStorage['saveScreenshot']>().mockResolvedValue(undefined),
+    saveHighlightableAreas: vi.fn<PageContentStorage['saveHighlightableAreas']>().mockResolvedValue(undefined),
   };
   return {
     environment: new CrawlEnvironment(deploymentEnvironment, requestQueue, resultQueue, pageContentStorage),

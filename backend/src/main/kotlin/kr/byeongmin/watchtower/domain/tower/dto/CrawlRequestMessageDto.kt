@@ -30,6 +30,7 @@ data class CrawlRequestMessageDto(
         val detectionAreaSelector: String?,
         val collectImageHashes: Boolean,
         val ignoreDateTime: Boolean,
+        val keywords: List<String>,
     )
 
     companion object {
@@ -52,6 +53,7 @@ data class CrawlRequestMessageDto(
                     detectionAreaSelector = tower.detectionAreaSelector,
                     collectImageHashes = tower.detectImageChange,
                     ignoreDateTime = tower.ignoreDateTime,
+                    keywords = tower.findKeywords(),
                 ),
                 triggeredByMemberId = triggeredBy?.id,
                 previousTextHash = comparableSnapshot?.selectTextHash(tower.ignoreDateTime),

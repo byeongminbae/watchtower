@@ -4,7 +4,12 @@ import { ContentHashes } from '../../../src/crawl/vo/content-hashes.js';
 const TEXT_HASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const IMAGE_HASH = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const JOB_STARTED_AT = '2026-10-30T00:00:00.123456Z';
-const extraction = { detectionAreaSelector: '.announcements', collectImageHashes: true, ignoreDateTime: true };
+const extraction = {
+  detectionAreaSelector: '.announcements',
+  collectImageHashes: true,
+  ignoreDateTime: true,
+  keywords: ['재입고', '품절'],
+};
 
 function requestContent(overrides: Record<string, unknown>): string {
   return JSON.stringify({
@@ -59,6 +64,19 @@ describe('CrawlRequestMessage.from', () => {
     });
   });
 
+  it('키워드를 보내지 않는 이전 버전 백엔드의 요청은 키워드가 없는 요청으로 인정함', () => {
+    // given
+    const content = requestContent({
+      extraction: { detectionAreaSelector: null, collectImageHashes: false, ignoreDateTime: false },
+    });
+
+    // when
+    const request = CrawlRequestMessage.from(content);
+
+    // then
+    expect(request?.extraction.keywords).toEqual([]);
+  });
+
   it('요청한 회원이 null 인 자동 요청도 요청으로 인정함', () => {
     // given
     const content = requestContent({ triggeredByMemberId: null });
@@ -108,6 +126,19 @@ describe('CrawlRequestMessage.from', () => {
 
     // then
     expect(objectName).toBe('towers/1/2026-10-30T00:00:01.000Z.png');
+  });
+
+  it('칠할 수 있는 영역은 같은 크롤링의 스크린샷과 같은 위치에 영역 표시와 JSON 확장자를 붙여 저장함', () => {
+    // given
+    const request = CrawlRequestMessage.from(requestContent({}));
+    assert.isNotNull(request);
+    const crawlingStartedAt = new Date('2026-10-30T00:00:01.000Z');
+
+    // when
+    const objectName = request.toHighlightableAreasObjectName(crawlingStartedAt);
+
+    // then
+    expect(objectName).toBe('towers/1/2026-10-30T00:00:01.000Z-highlightable-areas.json');
   });
 
   it('날짜와 시간을 무시하면 날짜와 시간을 뺀 해시로 텍스트와 이미지가 모두 같아야 같은 내용으로 판단함', () => {
@@ -165,6 +196,8 @@ describe('CrawlRequestMessage.from', () => {
       requestContent({ extraction: { detectionAreaSelector: '', collectImageHashes: true, ignoreDateTime: true } }),
       requestContent({ extraction: { collectImageHashes: true, ignoreDateTime: true } }),
       requestContent({ extraction: { detectionAreaSelector: null, collectImageHashes: 'true', ignoreDateTime: true } }),
+      requestContent({ extraction: { ...extraction, keywords: '재입고' } }),
+      requestContent({ extraction: { ...extraction, keywords: [''] } }),
       requestContent({ extraction: { detectionAreaSelector: null, collectImageHashes: true } }),
       requestContent({ triggeredByMemberId: undefined }),
       requestContent({ triggeredByMemberId: '21' }),

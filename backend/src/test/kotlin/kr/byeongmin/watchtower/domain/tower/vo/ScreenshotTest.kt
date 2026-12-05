@@ -3,12 +3,15 @@ package kr.byeongmin.watchtower.domain.tower.vo
 import org.junit.jupiter.api.Test
 import java.awt.Color
 import java.awt.Graphics2D
+import java.awt.Rectangle
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class ScreenshotTest {
     private fun screenshot(
@@ -29,15 +32,24 @@ class ScreenshotTest {
         return Screenshot.from(objectName, png.toByteArray())
     }
 
-    private fun Graphics2D.drawContent(top: Int, contentId: Int) {
+    private fun Graphics2D.drawContent(
+        top: Int,
+        contentId: Int,
+        left: Int = CONTENT_LEFT,
+        right: Int = CONTENT_RIGHT,
+    ) {
         repeat(CONTENT_HEIGHT) { rowInContent ->
             val y = top + rowInContent
             val grayUniqueToContentAndRow = (contentId * CONTENT_HEIGHT) + rowInContent
             color = Color(grayUniqueToContentAndRow, grayUniqueToContentAndRow, grayUniqueToContentAndRow)
-            drawLine(CONTENT_LEFT, y, CONTENT_RIGHT, y)
+            drawLine(left, y, right, y)
             color = Color.BLACK
-            (CONTENT_LEFT..CONTENT_RIGHT step 8).forEach { x -> drawLine(x, y, x, y) }
+            (left..right step 8).forEach { x -> drawLine(x, y, x, y) }
         }
+    }
+
+    private fun Screenshot.toImage(): BufferedImage {
+        return ImageIO.read(ByteArrayInputStream(toPng()))
     }
 
     private fun Screenshot.highlightedRows(): Set<Int> {
@@ -51,16 +63,16 @@ class ScreenshotTest {
     }
 
     @Test
-    fun `같은 스크린샷끼리 비교하면 아무 곳도 칠하지 않음`() {
+    fun `같은 스크린샷끼리 비교하면 칠할 곳이 없어 하이라이트 스크린샷을 만들지 않음`() {
         // given
         val previous = screenshot { drawContent(top = 100, contentId = 1) }
         val current = screenshot { drawContent(top = 100, contentId = 1) }
 
         // when
-        current.highlightChangesFrom(previous)
+        val highlighted = current.toHighlightedChanges(previous, WHOLE_AREA)
 
         // then
-        assertEquals(emptySet(), current.highlightedRows())
+        assertNull(highlighted)
     }
 
     @Test
@@ -73,10 +85,10 @@ class ScreenshotTest {
         }
 
         // when
-        current.highlightChangesFrom(previous)
+        val highlighted = current.toHighlightedChanges(previous, WHOLE_AREA)
 
         // then
-        assertEquals((0..63).toSet(), current.highlightedRows())
+        assertEquals((0..63).toSet(), highlighted?.highlightedRows())
     }
 
     @Test
@@ -94,14 +106,15 @@ class ScreenshotTest {
         }
 
         // when
-        current.highlightChangesFrom(previous)
+        val highlighted = current.toHighlightedChanges(previous, WHOLE_AREA)
 
         // then
-        assertEquals((96..159).toSet(), current.highlightedRows())
+        val changedCellsInCroppedImage = 50..113
+        assertEquals(changedCellsInCroppedImage.toSet(), highlighted?.highlightedRows())
     }
 
     @Test
-    fun `내용이 사라지기만 하면 현재 스크린샷에는 칠하지 않음`() {
+    fun `내용이 사라지기만 하면 현재 스크린샷에 칠할 곳이 없어 하이라이트 스크린샷을 만들지 않음`() {
         // given
         val previous = screenshot(height = 300) {
             drawContent(top = 40, contentId = 1)
@@ -110,10 +123,93 @@ class ScreenshotTest {
         val current = screenshot(height = 240) { drawContent(top = 80, contentId = 2) }
 
         // when
-        current.highlightChangesFrom(previous)
+        val highlighted = current.toHighlightedChanges(previous, WHOLE_AREA)
 
         // then
-        assertEquals(emptySet(), current.highlightedRows())
+        assertNull(highlighted)
+    }
+
+    @Test
+    fun `칠할 수 있는 영역 밖에서만 바뀌면 하이라이트 스크린샷을 만들지 않음`() {
+        // given
+        val previous = screenshot { drawContent(top = 200, contentId = 1) }
+        val current = screenshot { drawContent(top = 200, contentId = 2) }
+
+        // when
+        val highlighted = current.toHighlightedChanges(previous, listOf(Rectangle(0, 0, 200, 100)))
+
+        // then
+        assertNull(highlighted)
+    }
+
+    @Test
+    fun `칠할 수 있는 영역 안의 변화만 칠하고 그 영역 밖의 변화는 잘라냄`() {
+        // given
+        val previous = screenshot {
+            drawContent(top = 40, contentId = 1)
+            drawContent(top = 200, contentId = 2)
+        }
+        val current = screenshot {
+            drawContent(top = 40, contentId = 3)
+            drawContent(top = 200, contentId = 4)
+        }
+
+        // when
+        val highlighted = current.toHighlightedChanges(previous, listOf(Rectangle(0, 0, 200, 100)))
+
+        // then
+        assertEquals((32..95).toSet(), highlighted?.highlightedRows())
+        assertEquals(95 + 50 + 1, highlighted?.toImage()?.height)
+    }
+
+    @Test
+    fun `바뀐 칸 중 칠할 수 있는 영역과 겹치는 부분만 칠함`() {
+        // given
+        val previous = screenshot()
+        val current = screenshot { drawContent(top = 100, contentId = 1) }
+
+        // when
+        val highlighted = current.toHighlightedChanges(previous, listOf(Rectangle(0, 100, 200, 10)))
+
+        // then
+        assertEquals((50..59).toSet(), highlighted?.highlightedRows())
+    }
+
+    @Test
+    fun `칠한 곳의 상하좌우로 50px 만 남기고 나머지는 잘라냄`() {
+        // given
+        val previous = screenshot(width = 600, height = 600)
+        val current = screenshot(width = 600, height = 600) {
+            drawContent(top = 300, contentId = 1, left = 300, right = 339)
+        }
+
+        // when
+        val highlighted = current.toHighlightedChanges(previous, WHOLE_AREA)?.toImage()
+
+        // then
+        val changedCellsSize = 64
+        assertEquals(changedCellsSize + (50 * 2), highlighted?.width)
+        assertEquals(changedCellsSize + (50 * 2), highlighted?.height)
+    }
+
+    @Test
+    fun `멀리 떨어진 변화도 모두 감싸는 한 구역으로 잘라냄`() {
+        // given
+        val previous = screenshot(height = 1000)
+        val current = screenshot(height = 1000) {
+            drawContent(top = 100, contentId = 1)
+            drawContent(top = 800, contentId = 2)
+        }
+
+        // when
+        val highlighted = current.toHighlightedChanges(previous, WHOLE_AREA)
+
+        // then
+        val firstChangedCellTop = 96
+        val lastChangedCellBottom = 863
+        val cropTop = firstChangedCellTop - 50
+        assertEquals((lastChangedCellBottom + 50) - cropTop + 1, highlighted?.toImage()?.height)
+        assertEquals((50..113).toSet() + ((800 - cropTop)..(863 - cropTop)), highlighted?.highlightedRows())
     }
 
     @Test
@@ -123,14 +219,30 @@ class ScreenshotTest {
         val current = screenshot { drawContent(top = 100, contentId = 1) }
 
         // when
-        current.highlightChangesFrom(previous)
+        val highlighted = current.toHighlightedChanges(previous, WHOLE_AREA)
 
         // then
-        val highlighted = ImageIO.read(ByteArrayInputStream(current.toPng()))
-        val backgroundInChangedCell = Color(highlighted.getRGB(5, 100))
+        val highlightedImage = assertNotNull(highlighted).toImage()
+        val cropTop = 96 - 50
+        val backgroundInChangedCell = Color(highlightedImage.getRGB(5, 100 - cropTop))
         assertEquals(255, backgroundInChangedCell.red)
         assertEquals(true, backgroundInChangedCell.green in 150..180)
-        assertEquals(Color.WHITE.rgb, highlighted.getRGB(5, 50))
+        assertEquals(Color.WHITE.rgb, highlightedImage.getRGB(5, 50 - cropTop))
+    }
+
+    @Test
+    fun `하이라이트 스크린샷은 원래 스크린샷 이름에 강조 표시를 붙인 이름을 씀`() {
+        // given
+        val previous = screenshot()
+        val current = screenshot(objectName = "towers/7/2026-11-03T01:00:01.000Z.png") {
+            drawContent(top = 100, contentId = 1)
+        }
+
+        // when
+        val highlighted = current.toHighlightedChanges(previous, WHOLE_AREA)
+
+        // then
+        assertEquals("towers/7/2026-11-03T01:00:01.000Z-highlighted.png", highlighted?.toHighlightedObjectName())
     }
 
     @Test
@@ -169,6 +281,7 @@ class ScreenshotTest {
     }
 
     private companion object {
+        val WHOLE_AREA = listOf(Rectangle(0, 0, 10_000, 10_000))
         const val CONTENT_HEIGHT = 40
         const val CONTENT_LEFT = 20
         const val CONTENT_RIGHT = 179

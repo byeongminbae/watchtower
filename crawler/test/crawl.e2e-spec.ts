@@ -81,6 +81,7 @@ describe('크롤러 (e2e)', () => {
           return Promise.resolve();
         },
         saveScreenshot: () => Promise.resolve(),
+        saveHighlightableAreas: () => Promise.resolve(),
       };
     };
 

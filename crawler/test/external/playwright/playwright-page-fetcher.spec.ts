@@ -18,7 +18,12 @@ class TestDnsResolver extends DnsResolver {
 }
 
 const pageFetcher = new PlaywrightPageFetcher(new TestDnsResolver());
-const wholePage: Extraction = { detectionAreaSelector: null, collectImageHashes: false, ignoreDateTime: false };
+const wholePage: Extraction = {
+  detectionAreaSelector: null,
+  collectImageHashes: false,
+  ignoreDateTime: false,
+  keywords: [],
+};
 const IMAGE_A = Buffer.from('이미지 A');
 const IMAGE_B = Buffer.from('이미지 B');
 const IMAGE_C = Buffer.from('이미지 C');
@@ -101,6 +106,16 @@ beforeAll(async () => {
       case '/screenshot':
         response.end(
           `<html><body style="margin:0"><div style="height:2000px">긴 페이지</div><p class="price" style="width:120px; height:30px; margin:0">12,000원</p><p class="sold-out" style="display:none">품절</p></body></html>`,
+        );
+        return;
+      case '/highlightable-areas':
+        response.end(
+          `<html><body style="margin:0; font-size:20px"><p style="margin:0; height:30px">품절 상품</p><img src="/image-a.png" style="display:block; width:120px; height:80px; margin-top:1000px"><p style="margin:0; height:30px">재입고 알림 재입고</p><p style="display:none">재입고 숨김</p><div class="stock" style="position:absolute; left:40px; top:300px"><img src="/image-c.png" style="display:block; width:50px; height:50px">재입고 3개</div></body></html>`,
+        );
+        return;
+      case '/scrolled-highlightable-areas':
+        response.end(
+          `<html><body style="margin:0; font-size:20px"><div style="height:2000px"></div><p style="margin:0; height:30px">재입고</p><script>window.scrollTo(0, 1500);</script></body></html>`,
         );
         return;
       case '/rendered-resources':
@@ -346,7 +361,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     // then
     assert.instanceOf(outcome, FetchedPage);
     assert.isNotNull(outcome.screenshot);
-    expect(pngSize(outcome.screenshot)).toEqual({ width: 1280, height: 2030 });
+    expect(pngSize(outcome.screenshot.png)).toEqual({ width: 1280, height: 2030 });
   });
 
   it('감시 영역을 고르면 그 영역만 스크린샷으로 찍음', async () => {
@@ -359,7 +374,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     // then
     assert.instanceOf(outcome, FetchedPage);
     assert.isNotNull(outcome.screenshot);
-    expect(pngSize(outcome.screenshot)).toEqual({ width: 120, height: 30 });
+    expect(pngSize(outcome.screenshot.png)).toEqual({ width: 120, height: 30 });
   });
 
   it('감시 영역이 화면에 보이지 않으면 스크린샷을 찍지 않음', async () => {
@@ -373,6 +388,60 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     expect(outcome).toMatchObject({ screenshot: null });
   });
 
+  it('감시 영역이 없으면 페이지 왼쪽 위를 기준으로 보이는 글자와 이미지와 요청한 키워드의 위치를 잼', async () => {
+    // given
+    const url = `${allowedOrigin}/highlightable-areas`;
+
+    // when
+    const outcome = await pageFetcher.fetchPage(url, { ...wholePage, keywords: ['재입고', '품절'] });
+
+    // then
+    assert.instanceOf(outcome, FetchedPage);
+    assert.isNotNull(outcome.screenshot);
+    const highlightableAreas = outcome.screenshot.highlightableAreas;
+    expect(highlightableAreas.textAreas).toHaveLength(3);
+    expect(highlightableAreas.imageAreas).toEqual([
+      { x: 0, y: 1030, width: 120, height: 80 },
+      { x: 40, y: 300, width: 50, height: 50 },
+    ]);
+    expect(highlightableAreas.keywordAreas['품절']).toEqual([expect.objectContaining({ x: 0 })]);
+    expect(highlightableAreas.keywordAreas['재입고']).toHaveLength(3);
+  });
+
+  it('감시 영역을 고르면 그 영역 왼쪽 위를 기준으로 영역 안의 위치만 잼', async () => {
+    // given
+    const url = `${allowedOrigin}/highlightable-areas`;
+
+    // when
+    const outcome = await pageFetcher.fetchPage(url, {
+      ...wholePage,
+      detectionAreaSelector: '.stock',
+      keywords: ['재입고', '품절'],
+    });
+
+    // then
+    assert.instanceOf(outcome, FetchedPage);
+    assert.isNotNull(outcome.screenshot);
+    const highlightableAreas = outcome.screenshot.highlightableAreas;
+    expect(highlightableAreas.imageAreas).toEqual([{ x: 0, y: 0, width: 50, height: 50 }]);
+    expect(highlightableAreas.keywordAreas['재입고']).toEqual([expect.objectContaining({ x: 0, y: 50 })]);
+    expect(highlightableAreas.keywordAreas['품절']).toEqual([]);
+  });
+
+  it('페이지가 스스로 스크롤해도 스크롤 위치와 상관없이 페이지 왼쪽 위를 기준으로 위치를 잼', async () => {
+    // given
+    const url = `${allowedOrigin}/scrolled-highlightable-areas`;
+
+    // when
+    const outcome = await pageFetcher.fetchPage(url, { ...wholePage, keywords: ['재입고'] });
+
+    // then
+    assert.instanceOf(outcome, FetchedPage);
+    assert.isNotNull(outcome.screenshot);
+    const highlightableAreas = outcome.screenshot.highlightableAreas;
+    expect(highlightableAreas.keywordAreas['재입고']).toEqual([expect.objectContaining({ x: 0, y: 2000 })]);
+  });
+
   it('페이지가 스크린샷 최대 크기보다 넓고 길면 최대 가로 폭과 높이까지만 찍음', async () => {
     // given
     const url = `${allowedOrigin}/too-large`;
@@ -383,7 +452,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     // then
     assert.instanceOf(outcome, FetchedPage);
     assert.isNotNull(outcome.screenshot);
-    expect(pngSize(outcome.screenshot)).toEqual({
+    expect(pngSize(outcome.screenshot.png)).toEqual({
       width: Policy.MAX_SCREENSHOT_WIDTH_PIXELS,
       height: Policy.MAX_SCREENSHOT_HEIGHT_PIXELS,
     });

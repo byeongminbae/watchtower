@@ -16,12 +16,13 @@ class Screenshot private constructor(private val objectName: String, private val
         return objectName.removeSuffix(PNG_EXTENSION) + HIGHLIGHTED_SUFFIX
     }
 
-    fun highlightChangesFrom(previous: Screenshot) {
-        val graphics = image.createGraphics()
-        graphics.color = TRANSLUCENT_RED
-
-        findChangedCells(splitToColumns(), previous.splitToColumns()).forEach { graphics.fill(it) }
-        graphics.dispose()
+    fun toHighlightedChanges(previous: Screenshot, areasToHighlight: List<Rectangle>): Screenshot? {
+        val highlights = findChangedCells(splitToColumns(), previous.splitToColumns())
+            .mapNotNull { findOverlap(it, areasToHighlight) }
+        if (highlights.isEmpty()) {
+            return null
+        }
+        return Screenshot(objectName, cropWithHighlights(calculateCropArea(highlights), highlights))
     }
 
     fun toPng(): ByteArray {
@@ -38,6 +39,31 @@ class Screenshot private constructor(private val objectName: String, private val
             val changedRows = column.detectChangedRows(previousColumns.getOrNull(index))
             column.cellsToHighlight(changedRows, CELL_SIZE)
         }
+    }
+
+    private fun findOverlap(cell: Rectangle, areasToHighlight: List<Rectangle>): Rectangle? {
+        return areasToHighlight
+            .filter { it.intersects(cell) }
+            .map { it.intersection(cell) }
+            .reduceOrNull(Rectangle::union)
+    }
+
+    private fun calculateCropArea(highlights: List<Rectangle>): Rectangle {
+        val highlightBounds = highlights.reduce(Rectangle::union)
+        return Rectangle(highlightBounds)
+            .apply { grow(CROP_PADDING, CROP_PADDING) }
+            .intersection(Rectangle(image.width, image.height))
+    }
+
+    private fun cropWithHighlights(cropArea: Rectangle, highlights: List<Rectangle>): BufferedImage {
+        val croppedImage = BufferedImage(cropArea.width, cropArea.height, BufferedImage.TYPE_3BYTE_BGR)
+        val graphics = croppedImage.createGraphics()
+        graphics.translate(-cropArea.x, -cropArea.y)
+        graphics.drawImage(image, 0, 0, null)
+        graphics.color = TRANSLUCENT_RED
+        highlights.forEach { graphics.fill(it) }
+        graphics.dispose()
+        return croppedImage
     }
 
     private fun splitToColumns(): List<ScreenshotColumn> {
@@ -64,6 +90,7 @@ class Screenshot private constructor(private val objectName: String, private val
         private const val CELL_SIZE = 32
         private const val HIGHLIGHT_OPACITY = 0.35
         private val TRANSLUCENT_RED = Color(1f, 0f, 0f, HIGHLIGHT_OPACITY.toFloat())
+        private const val CROP_PADDING = 50
 
         fun from(objectName: String, png: ByteArray): Screenshot {
             val image = ImageIO.read(ByteArrayInputStream(png))

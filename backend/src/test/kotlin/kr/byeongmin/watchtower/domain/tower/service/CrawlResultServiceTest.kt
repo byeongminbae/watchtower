@@ -55,6 +55,7 @@ class CrawlResultServiceTest {
         detectionAreaSelector = null,
         textObjectName = "towers/7/2026-11-03T01:00:01.000Z.txt",
         screenshotObjectName = "towers/7/2026-11-03T01:00:01.000Z.png",
+        highlightableAreasObjectName = "towers/7/2026-11-03T01:00:01.000Z-highlightable-areas.json",
         imageHash = null,
     )
     private val tower: Tower = spy(

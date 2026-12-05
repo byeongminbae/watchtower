@@ -3,11 +3,21 @@ import { TimeProvider } from '../../src/common/time-provider.js';
 import { CrawlEnvironment } from '../../src/crawl/crawl-environment.js';
 import { CrawlService } from '../../src/crawl/crawl.service.js';
 import { CrawlRequestMessage } from '../../src/crawl/dto/crawl-request-message.dto.js';
-import { FetchedPage, type PageFetcher, PageFetchFailure } from '../../src/crawl/interfaces/page-fetcher.js';
+import {
+  FetchedPage,
+  type PageFetcher,
+  PageFetchFailure,
+  type Screenshot,
+} from '../../src/crawl/interfaces/page-fetcher.js';
 import type { PageContentStorage } from '../../src/crawl/interfaces/page-content-storage.js';
 import type { RequestQueue, ResultQueue } from '../../src/crawl/interfaces/queue.js';
 
-const extraction = { detectionAreaSelector: null, collectImageHashes: true, ignoreDateTime: false };
+const extraction = {
+  detectionAreaSelector: null,
+  collectImageHashes: true,
+  ignoreDateTime: false,
+  keywords: ['재입고'],
+};
 
 function createRequest(overrides: Record<string, unknown> = {}): CrawlRequestMessage {
   const request = CrawlRequestMessage.from(
@@ -36,7 +46,15 @@ const crawlingStartedAt = new Date('2026-10-30T00:00:01.000Z');
 const crawlingEndedAt = new Date('2026-10-30T00:00:03.000Z');
 const TEXT_OBJECT_NAME = 'towers/7/2026-10-30T00:00:01.000Z.txt';
 const SCREENSHOT_OBJECT_NAME = 'towers/7/2026-10-30T00:00:01.000Z.png';
-const SCREENSHOT = Buffer.from('PNG 이미지');
+const HIGHLIGHTABLE_AREAS_OBJECT_NAME = 'towers/7/2026-10-30T00:00:01.000Z-highlightable-areas.json';
+const SCREENSHOT: Screenshot = {
+  png: Buffer.from('PNG 이미지'),
+  highlightableAreas: {
+    textAreas: [{ x: 0, y: 0, width: 80, height: 20 }],
+    imageAreas: [],
+    keywordAreas: { 재입고: [{ x: 0, y: 0, width: 30, height: 20 }] },
+  },
+};
 
 function createTimeProvider(): TimeProvider {
   const timeProvider = new TimeProvider();
@@ -44,7 +62,7 @@ function createTimeProvider(): TimeProvider {
   return timeProvider;
 }
 
-function fetcherReturning(text: string, screenshot: Buffer | null = SCREENSHOT): PageFetcher {
+function fetcherReturning(text: string, screenshot: Screenshot | null = SCREENSHOT): PageFetcher {
   return {
     fetchPage: vi
       .fn<PageFetcher['fetchPage']>()
@@ -56,6 +74,7 @@ function createPageContentStorage(): PageContentStorage {
   return {
     saveText: vi.fn<PageContentStorage['saveText']>().mockResolvedValue(undefined),
     saveScreenshot: vi.fn<PageContentStorage['saveScreenshot']>().mockResolvedValue(undefined),
+    saveHighlightableAreas: vi.fn<PageContentStorage['saveHighlightableAreas']>().mockResolvedValue(undefined),
   };
 }
 
@@ -69,7 +88,7 @@ function devEnvironmentStoringIn(pageContentStorage: PageContentStorage): CrawlE
 }
 
 describe('CrawlService', () => {
-  it('직전 버전이 없는 페이지를 받아오면 크롤링 시작 시각으로 텍스트와 스크린샷을 저장하고 받아온 내용을 담은 결과를 돌려줌', async () => {
+  it('직전 버전이 없는 페이지를 받아오면 크롤링 시작 시각으로 텍스트와 스크린샷과 칠할 수 있는 영역을 저장하고 받아온 내용을 담은 결과를 돌려줌', async () => {
     // given
     const request = createRequest();
     const pageFetcher = fetcherReturning('재입고 알림');
@@ -82,7 +101,11 @@ describe('CrawlService', () => {
     // then
     expect(pageFetcher.fetchPage).toHaveBeenCalledWith('https://example.com', extraction);
     expect(pageContentStorage.saveText).toHaveBeenCalledWith(TEXT_OBJECT_NAME, '재입고 알림');
-    expect(pageContentStorage.saveScreenshot).toHaveBeenCalledWith(SCREENSHOT_OBJECT_NAME, SCREENSHOT);
+    expect(pageContentStorage.saveScreenshot).toHaveBeenCalledWith(SCREENSHOT_OBJECT_NAME, SCREENSHOT.png);
+    expect(pageContentStorage.saveHighlightableAreas).toHaveBeenCalledWith(
+      HIGHLIGHTABLE_AREAS_OBJECT_NAME,
+      SCREENSHOT.highlightableAreas,
+    );
     expect(result).toEqual({
       towerId: 7,
       requestedUrl: 'https://example.com',
@@ -99,12 +122,13 @@ describe('CrawlService', () => {
         detectionAreaSelector: null,
         textObjectName: TEXT_OBJECT_NAME,
         screenshotObjectName: SCREENSHOT_OBJECT_NAME,
+        highlightableAreasObjectName: HIGHLIGHTABLE_AREAS_OBJECT_NAME,
         imageHash: IMAGE_HASH,
       },
     });
   });
 
-  it('스크린샷을 찍지 못한 페이지는 텍스트만 저장하고 스크린샷 저장 위치 없이 결과를 돌려줌', async () => {
+  it('스크린샷을 찍지 못한 페이지는 텍스트만 저장하고 스크린샷과 칠할 수 있는 영역 저장 위치 없이 결과를 돌려줌', async () => {
     // given
     const pageContentStorage = createPageContentStorage();
     const crawlService = new CrawlService(fetcherReturning('재입고 알림', null), createTimeProvider());
@@ -115,8 +139,9 @@ describe('CrawlService', () => {
     // then
     expect(pageContentStorage.saveText).toHaveBeenCalledWith(TEXT_OBJECT_NAME, '재입고 알림');
     expect(pageContentStorage.saveScreenshot).not.toHaveBeenCalled();
+    expect(pageContentStorage.saveHighlightableAreas).not.toHaveBeenCalled();
     expect(result).toMatchObject({
-      pageContent: { textObjectName: TEXT_OBJECT_NAME, screenshotObjectName: null },
+      pageContent: { textObjectName: TEXT_OBJECT_NAME, screenshotObjectName: null, highlightableAreasObjectName: null },
     });
   });
 
@@ -137,7 +162,7 @@ describe('CrawlService', () => {
     expect(result.pageContent?.detectionAreaSelector).toBe('.stock');
   });
 
-  it('받아온 텍스트와 이미지가 모두 직전 버전과 같으면 텍스트와 스크린샷을 저장하지 않고 저장 위치 없이 해시만 담은 결과를 돌려줌', async () => {
+  it('받아온 텍스트와 이미지가 모두 직전 버전과 같으면 텍스트와 스크린샷과 칠할 수 있는 영역을 저장하지 않고 저장 위치 없이 해시만 담은 결과를 돌려줌', async () => {
     // given
     const request = createRequest({ previousTextHash: TEXT_HASH, previousImageHash: IMAGE_HASH });
     const pageContentStorage = createPageContentStorage();
@@ -149,9 +174,16 @@ describe('CrawlService', () => {
     // then
     expect(pageContentStorage.saveText).not.toHaveBeenCalled();
     expect(pageContentStorage.saveScreenshot).not.toHaveBeenCalled();
+    expect(pageContentStorage.saveHighlightableAreas).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       crawlerResultCode: 'FETCHED',
-      pageContent: { textHash: TEXT_HASH, textObjectName: null, screenshotObjectName: null, imageHash: IMAGE_HASH },
+      pageContent: {
+        textHash: TEXT_HASH,
+        textObjectName: null,
+        screenshotObjectName: null,
+        highlightableAreasObjectName: null,
+        imageHash: IMAGE_HASH,
+      },
     });
   });
 
