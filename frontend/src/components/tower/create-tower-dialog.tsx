@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import type { CreateTowerRequest } from "@/lib/api/tower";
 import type { TowerDetectionInput } from "@/types/tower";
 import { ApiError } from "@/lib/api/errors";
-import { EMPTY_CONDITION, isDetectionValid, toDetectionRequest } from "@/lib/tower";
+import { EMPTY_CONDITION, isDetectionValid, MAX_TOWER_NAME_LENGTH, toDetectionRequest } from "@/lib/tower";
 import { DetectionFields } from "./detection-fields";
 
 export function CreateTowerDialog({
@@ -103,7 +103,7 @@ export function CreateTowerDialog({
                   setName(event.target.value);
                 }}
                 placeholder="예: 채용 공고"
-                maxLength={255}
+                maxLength={MAX_TOWER_NAME_LENGTH}
               />
             </Field>
             <Field>

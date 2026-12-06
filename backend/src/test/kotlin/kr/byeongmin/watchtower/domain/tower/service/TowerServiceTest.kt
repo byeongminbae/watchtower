@@ -14,11 +14,12 @@ import kr.byeongmin.watchtower.domain.tower.dto.TowerUpdateRequestDto
 import kr.byeongmin.watchtower.domain.tower.entity.DetectionCondition
 import kr.byeongmin.watchtower.domain.tower.entity.KeywordCondition
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
-import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
+import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
+import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.external.dns.DnsResolver
 import kr.byeongmin.watchtower.external.google.GoogleFaviconClient
@@ -42,7 +43,6 @@ import org.springframework.web.server.ResponseStatusException
 import java.net.InetAddress
 import java.time.Duration
 import java.time.LocalDateTime
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -87,14 +87,14 @@ class TowerServiceTest {
         on { isTowerAddable(any()) } doReturn true
     }
     private val towerCreateRequest = TowerCreateRequestDto(
-        name = "타워",
+        name = TowerName("타워"),
         url = TowerUrl.from("https://byeongmin.kr/notice"),
         fetchInterval = Duration.ofMinutes(10),
         includeInStat = true,
         conditions = emptyList(),
     )
     private val towerUpdateRequest = TowerUpdateRequestDto(
-        name = "타워",
+        name = TowerName("타워"),
         fetchInterval = Duration.ofMinutes(10),
         includeInStat = true,
         detectTextChange = true,
@@ -130,7 +130,7 @@ class TowerServiceTest {
     @Test
     fun `타워를 등록할 때 회원의 등록 한도를 확인한 뒤 저장함`() {
         // given
-        val towerCreateRequestDto = towerCreateRequest.copy(name = "재고-알림")
+        val towerCreateRequestDto = towerCreateRequest.copy(name = TowerName("재고-알림"))
 
         // when
         towerService.createTower(ownerId, towerCreateRequestDto)
@@ -143,7 +143,7 @@ class TowerServiceTest {
             verify(towerAccessor).saveTower(savedTower.capture(), any())
         }
         assertEquals(towerCreateRequestDto.name, savedTower.firstValue.name)
-        assertEquals(towerCreateRequestDto.url.value, savedTower.firstValue.url)
+        assertEquals(towerCreateRequestDto.url, savedTower.firstValue.url)
         assertEquals(owner, savedTower.firstValue.createdBy)
     }
 
@@ -391,7 +391,7 @@ class TowerServiceTest {
 
         // then
         assertEquals(towerId, response.id)
-        assertEquals(tower.url, response.url)
+        assertEquals(tower.url.value, response.url)
         assertEquals(TowerStatus.READY, response.status)
     }
 
@@ -429,7 +429,7 @@ class TowerServiceTest {
             ownerId,
             towerId,
             towerUpdateRequest.copy(
-                name = "변경된-타워-이름",
+                name = TowerName("변경된-타워-이름"),
                 fetchInterval = Duration.ofSeconds(1800),
                 includeInStat = false,
             ),
@@ -502,7 +502,7 @@ class TowerServiceTest {
                 ownerId,
                 towerCreateRequest.copy(
                     detectTextChange = true,
-                    conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR)),
+                    conditions = listOf(KeywordConditionCreateRequestDto(Keyword("재입고"), PresenceChange.APPEAR)),
                 ),
             )
         }
@@ -525,7 +525,7 @@ class TowerServiceTest {
             towerId,
             towerUpdateRequest.copy(
                 detectTextChange = false,
-                conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.DISAPPEAR)),
+                conditions = listOf(KeywordConditionCreateRequestDto(Keyword("재입고"), PresenceChange.DISAPPEAR)),
             ),
         )
 
@@ -534,7 +534,7 @@ class TowerServiceTest {
         verify(detectionConditionAccessor).saveAll(savedConditions.capture())
         val savedCondition = savedConditions.firstValue.single() as KeywordCondition
         assertTrue(existCondition.isDeleted())
-        assertEquals("재입고", savedCondition.keyword)
+        assertEquals(Keyword("재입고"), savedCondition.keyword)
         assertEquals(PresenceChange.DISAPPEAR, savedCondition.satisfiedWhen)
         verifyNoInteractions(crawlRequestProducerService)
     }
@@ -566,7 +566,7 @@ class TowerServiceTest {
                 towerId,
                 towerUpdateRequest.copy(
                     detectTextChange = true,
-                    conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR)),
+                    conditions = listOf(KeywordConditionCreateRequestDto(Keyword("재입고"), PresenceChange.APPEAR)),
                 ),
             )
         }
@@ -586,7 +586,7 @@ class TowerServiceTest {
                 towerUpdateRequest.copy(
                     detectTextChange = false,
                     conditions = List(owner.plan.maxConditionQuantity + 1) {
-                        KeywordConditionCreateRequestDto("재고$it", PresenceChange.APPEAR)
+                        KeywordConditionCreateRequestDto(Keyword("재고$it"), PresenceChange.APPEAR)
                     },
                 ),
             )
@@ -602,7 +602,7 @@ class TowerServiceTest {
     fun `회원은 다른 회원의 타워를 수정할 수 없음`() {
         // when
         val exception = assertFailsWith<ResponseStatusException> {
-            towerService.updateTower(strangerId, towerId, towerUpdateRequest.copy(name = "남의-타워-이름"))
+            towerService.updateTower(strangerId, towerId, towerUpdateRequest.copy(name = TowerName("남의-타워-이름")))
         }
 
         // then
@@ -620,7 +620,11 @@ class TowerServiceTest {
             towerService.updateTower(
                 ownerId,
                 towerId,
-                towerUpdateRequest.copy(name = "변경", fetchInterval = Duration.ofMinutes(30), includeInStat = false),
+                towerUpdateRequest.copy(
+                    name = TowerName("변경"),
+                    fetchInterval = Duration.ofMinutes(30),
+                    includeInStat = false,
+                ),
             )
         }
 
@@ -660,7 +664,7 @@ class TowerServiceTest {
         // given
         val keywordCondition = mock<KeywordCondition> {
             on { id } doReturn 1L
-            on { keyword } doReturn "재고 있음"
+            on { keyword } doReturn Keyword("재고 있음")
             on { satisfiedWhen } doReturn PresenceChange.APPEAR
         }
         whenever(detectionConditionAccessor.getOwnedDetectionConditions(towerId, ownerId))
@@ -710,130 +714,13 @@ class TowerServiceTest {
         val response = towerService.updateTower(
             ownerId,
             towerId,
-            towerUpdateRequest.copy(detectionAreaSelector = ".stock"),
+            towerUpdateRequest.copy(detectionAreaSelector = CssSelector(".stock")),
         )
 
         // then
         assertEquals(".stock", response.detectionAreaSelector)
         assertEquals(TowerStatus.READY, tower.status)
         verifyNoInteractions(crawlRequestProducerService)
-    }
-
-    @Test
-    fun `소유한 타워를 찾을 수 없으면 변경이 감지된 스냅샷을 조회할 수 없음`() {
-        // when
-        val exception = assertFailsWith<ResponseStatusException> {
-            towerService.getTowerChangedSnapshots(strangerId, towerId)
-        }
-
-        // then
-        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
-        verifyNoInteractions(towerSnapshotAccessor)
-    }
-
-    @Test
-    fun `회원은 자신의 타워에서 변경이 감지된 스냅샷을 조회할 수 있음`() {
-        // given
-        val snapshotId = 11L
-        val snapshot = mock<TowerSnapshot> {
-            on { id } doReturn snapshotId
-            on { createdAt } doReturn now
-        }
-        whenever(towerSnapshotAccessor.findChangedSnapshots(tower))
-            .thenReturn(listOf(snapshot))
-
-        // when
-        val response = towerService.getTowerChangedSnapshots(ownerId, towerId)
-
-        // then
-        assertEquals(1, response.size)
-        assertEquals(snapshotId, response.first().id)
-        assertEquals(now, response.first().detectedAt)
-    }
-
-    @Test
-    fun `스냅샷 목록에는 칠한 스크린샷이 있는지만 담고 스크린샷 저장소는 조회하지 않음`() {
-        // given
-        val highlightedSnapshot = mock<TowerSnapshot> {
-            on { id } doReturn 11L
-            on { createdAt } doReturn now
-            on { highlightedScreenshotObjectName } doReturn "towers/7/2026-11-04T01:00:00.000Z-highlighted.png"
-        }
-        val textOnlyChangedSnapshot = mock<TowerSnapshot> {
-            on { id } doReturn 12L
-            on { createdAt } doReturn now
-            on { highlightedScreenshotObjectName } doReturn null
-        }
-        whenever(towerSnapshotAccessor.findChangedSnapshots(tower))
-            .thenReturn(listOf(highlightedSnapshot, textOnlyChangedSnapshot))
-
-        // when
-        val response = towerService.getTowerChangedSnapshots(ownerId, towerId)
-
-        // then
-        assertEquals(listOf(true, false), response.map { it.hasHighlightedScreenshot })
-        verifyNoInteractions(snapshotStorageClient)
-    }
-
-    @Test
-    fun `회원은 자신의 타워 스냅샷에서 바뀐 영역을 칠한 스크린샷을 받을 수 있음`() {
-        // given
-        val objectName = "towers/7/2026-11-04T01:00:00.000Z-highlighted.png"
-        val png = byteArrayOf(1, 2, 3)
-        val snapshot = mock<TowerSnapshot> {
-            on { highlightedScreenshotObjectName } doReturn objectName
-        }
-        whenever(towerSnapshotAccessor.getSnapshot(tower, 11L)).thenReturn(snapshot)
-        whenever(snapshotStorageClient.getScreenshotBytes(objectName)).thenReturn(png)
-
-        // when
-        val result = towerService.getHighlightedScreenshotBytes(ownerId, towerId, 11L)
-
-        // then
-        assertContentEquals(png, result)
-    }
-
-    @Test
-    fun `소유한 타워를 찾을 수 없으면 칠한 스크린샷을 받을 수 없음`() {
-        // when
-        val exception = assertFailsWith<ResponseStatusException> {
-            towerService.getHighlightedScreenshotBytes(strangerId, towerId, 11L)
-        }
-
-        // then
-        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
-        verifyNoInteractions(towerSnapshotAccessor, snapshotStorageClient)
-    }
-
-    @Test
-    fun `화면이 바뀌지 않아 칠한 스크린샷이 없는 스냅샷은 스크린샷을 찾을 수 없음`() {
-        // given
-        val snapshot = mock<TowerSnapshot> {
-            on { highlightedScreenshotObjectName } doReturn null
-        }
-        whenever(towerSnapshotAccessor.getSnapshot(tower, 11L)).thenReturn(snapshot)
-
-        // when
-        val exception = assertFailsWith<ResponseStatusException> {
-            towerService.getHighlightedScreenshotBytes(ownerId, towerId, 11L)
-        }
-
-        // then
-        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
-        verifyNoInteractions(snapshotStorageClient)
-    }
-
-    @Test
-    fun `변경이 감지된 스냅샷이 없으면 스냅샷 목록은 비어 있음`() {
-        // given
-        whenever(towerSnapshotAccessor.findChangedSnapshots(tower))
-            .thenReturn(emptyList())
-
-        // when
-        val response = towerService.getTowerChangedSnapshots(ownerId, towerId)
-
-        // then
-        assertEquals(0, response.size)
     }
 
     @Test
@@ -868,7 +755,7 @@ class TowerServiceTest {
                     detectTextChange = false,
                     conditions = List(owner.plan.maxConditionQuantity + 1) {
                         KeywordConditionCreateRequestDto(
-                            keyword = "재고$it",
+                            keyword = Keyword("재고$it"),
                             satisfiedWhen = PresenceChange.APPEAR,
                         )
                     },

@@ -1,6 +1,13 @@
 package kr.byeongmin.watchtower.domain.tower.dto
 
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
+import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TextHash
+import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -21,7 +28,7 @@ class CrawlResultMessageDtoTest {
     ): CrawlResultMessageDto {
         return CrawlResultMessageDto(
             towerId = 7L,
-            requestedUrl = "https://example.com",
+            requestedUrl = TowerUrl.from("https://example.com"),
             finalUrl = "https://example.com",
             jobStartedAt = LocalDateTime.of(2026, 11, 3, 1, 0),
             crawlingStartedAt = LocalDateTime.of(2026, 11, 3, 1, 0, 1),
@@ -57,13 +64,15 @@ class CrawlResultMessageDtoTest {
         assertEquals("https://example.com/moved", crawlResultMessageDto.finalUrl)
         assertEquals(
             CrawlResultMessageDto.PageContent(
-                textHash = "a".repeat(64),
-                dateTimeIgnoredTextHash = "d".repeat(64),
-                detectionAreaSelector = ".stock",
-                textObjectName = "towers/7/${"a".repeat(64)}.txt",
-                screenshotObjectName = "towers/7/${"a".repeat(64)}.png",
-                highlightableAreasObjectName = "towers/7/${"a".repeat(64)}-highlightable-areas.json",
-                imageHash = "b".repeat(64),
+                textHash = TextHash("a".repeat(64)),
+                dateTimeIgnoredTextHash = TextHash("d".repeat(64)),
+                detectionAreaSelector = CssSelector(".stock"),
+                textObjectName = TextObjectName("towers/7/${"a".repeat(64)}.txt"),
+                screenshotObjectName = ScreenshotObjectName("towers/7/${"a".repeat(64)}.png"),
+                highlightableAreasObjectName = HighlightableAreasObjectName(
+                    "towers/7/${"a".repeat(64)}-highlightable-areas.json",
+                ),
+                imageHash = ImageHash("b".repeat(64)),
             ),
             crawlResultMessageDto.pageContent,
         )

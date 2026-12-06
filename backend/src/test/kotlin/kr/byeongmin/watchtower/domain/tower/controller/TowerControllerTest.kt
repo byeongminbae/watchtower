@@ -12,6 +12,8 @@ import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
 import kr.byeongmin.watchtower.domain.tower.service.HotTowerService
 import kr.byeongmin.watchtower.domain.tower.service.TowerService
+import kr.byeongmin.watchtower.domain.tower.vo.Keyword
+import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.security.MemberIdArgumentResolver
 import kr.byeongmin.watchtower.global.security.MemberPrinciple
@@ -91,11 +93,13 @@ class TowerControllerTest {
                 .content(
                     objectMapper.writeValueAsBytes(
                         TowerCreateRequestDto(
-                            name = "재고",
+                            name = TowerName("재고"),
                             url = TowerUrl.from("https://example.com"),
                             fetchInterval = Duration.ofMinutes(10),
                             includeInStat = true,
-                            conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR)),
+                            conditions = listOf(
+                                KeywordConditionCreateRequestDto(Keyword("재입고"), PresenceChange.APPEAR),
+                            ),
                         ),
                     ),
                 ),
@@ -108,11 +112,11 @@ class TowerControllerTest {
         verify(towerService).createTower(
             memberId = 21L,
             towerCreateRequestDto = TowerCreateRequestDto(
-                name = "재고",
+                name = TowerName("재고"),
                 url = TowerUrl.from("https://example.com"),
                 fetchInterval = Duration.ofMinutes(10),
                 includeInStat = true,
-                conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR)),
+                conditions = listOf(KeywordConditionCreateRequestDto(Keyword("재입고"), PresenceChange.APPEAR)),
             ),
         )
     }
@@ -158,14 +162,16 @@ class TowerControllerTest {
                 .content(
                     objectMapper.writeValueAsBytes(
                         TowerUpdateRequestDto(
-                            name = "배송 감시",
+                            name = TowerName("배송 감시"),
                             fetchInterval = Duration.ofMinutes(15),
                             includeInStat = false,
                             detectTextChange = false,
                             detectImageChange = true,
                             ignoreDateTime = true,
                             detectionAreaSelector = null,
-                            conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR)),
+                            conditions = listOf(
+                                KeywordConditionCreateRequestDto(Keyword("재입고"), PresenceChange.APPEAR),
+                            ),
                         ),
                     ),
                 ),
@@ -181,14 +187,14 @@ class TowerControllerTest {
             memberId = 21L,
             towerId = 7L,
             towerUpdateRequestDto = TowerUpdateRequestDto(
-                name = "배송 감시",
+                name = TowerName("배송 감시"),
                 fetchInterval = Duration.ofMinutes(15),
                 includeInStat = false,
                 detectTextChange = false,
                 detectImageChange = true,
                 ignoreDateTime = true,
                 detectionAreaSelector = null,
-                conditions = listOf(KeywordConditionCreateRequestDto("재입고", PresenceChange.APPEAR)),
+                conditions = listOf(KeywordConditionCreateRequestDto(Keyword("재입고"), PresenceChange.APPEAR)),
             ),
         )
     }

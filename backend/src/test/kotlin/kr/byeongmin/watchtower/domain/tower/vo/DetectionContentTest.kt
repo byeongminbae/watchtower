@@ -7,9 +7,9 @@ import kotlin.test.assertTrue
 
 class DetectionContentTest {
     private fun content(
-        textHash: String = "a".repeat(64),
-        detectionAreaSelector: String? = null,
-        imageHash: String? = null,
+        textHash: TextHash = TextHash("a".repeat(64)),
+        detectionAreaSelector: CssSelector? = null,
+        imageHash: ImageHash? = null,
         textLoader: () -> String = { "재고 있음" },
     ): DetectionContent {
         return DetectionContent(
@@ -23,18 +23,18 @@ class DetectionContentTest {
     @Test
     fun `텍스트 해시와 감시 영역과 이미지 해시가 모두 같아야 같은 내용으로 봄`() {
         // given
-        val previous = content(detectionAreaSelector = ".stock", imageHash = "b".repeat(64))
+        val previous = content(detectionAreaSelector = CssSelector(".stock"), imageHash = ImageHash("b".repeat(64)))
 
         // when
         val results = listOf(
-            previous == content(detectionAreaSelector = ".stock", imageHash = "b".repeat(64)),
+            previous == content(detectionAreaSelector = CssSelector(".stock"), imageHash = ImageHash("b".repeat(64))),
             previous == content(
-                textHash = "c".repeat(64),
-                detectionAreaSelector = ".stock",
-                imageHash = "b".repeat(64),
+                textHash = TextHash("c".repeat(64)),
+                detectionAreaSelector = CssSelector(".stock"),
+                imageHash = ImageHash("b".repeat(64)),
             ),
-            previous == content(detectionAreaSelector = ".price", imageHash = "b".repeat(64)),
-            previous == content(detectionAreaSelector = ".stock", imageHash = null),
+            previous == content(detectionAreaSelector = CssSelector(".price"), imageHash = ImageHash("b".repeat(64))),
+            previous == content(detectionAreaSelector = CssSelector(".stock"), imageHash = null),
         )
 
         // then
@@ -45,21 +45,25 @@ class DetectionContentTest {
     fun `감시 영역이 같아야 같은 범위에서 뽑은 내용으로 봄`() {
         // when, then
         assertTrue(
-            content(detectionAreaSelector = ".stock").hasSameDetectionArea(content(detectionAreaSelector = ".stock")),
+            content(
+                detectionAreaSelector = CssSelector(".stock"),
+            ).hasSameDetectionArea(content(detectionAreaSelector = CssSelector(".stock"))),
         )
         assertFalse(
-            content(detectionAreaSelector = ".stock").hasSameDetectionArea(content(detectionAreaSelector = null)),
+            content(
+                detectionAreaSelector = CssSelector(".stock"),
+            ).hasSameDetectionArea(content(detectionAreaSelector = null)),
         )
     }
 
     @Test
     fun `텍스트 해시가 다르면 텍스트가 달라졌다고 봄`() {
         // given
-        val previous = content(textHash = "a".repeat(64))
+        val previous = content(textHash = TextHash("a".repeat(64)))
 
         // when
-        val changed = previous.hasDifferentText(content(textHash = "b".repeat(64)))
-        val unchanged = previous.hasDifferentText(content(textHash = "a".repeat(64)))
+        val changed = previous.hasDifferentText(content(textHash = TextHash("b".repeat(64))))
+        val unchanged = previous.hasDifferentText(content(textHash = TextHash("a".repeat(64))))
 
         // then
         assertTrue(changed)
@@ -69,8 +73,12 @@ class DetectionContentTest {
     @Test
     fun `이미지를 수집하지 않은 버전과는 이미지가 달라졌다고 보지 않음`() {
         // when
-        val changed = content(imageHash = "a".repeat(64)).hasDifferentImage(content(imageHash = "b".repeat(64)))
-        val notCollectedBefore = content(imageHash = null).hasDifferentImage(content(imageHash = "b".repeat(64)))
+        val changed = content(
+            imageHash = ImageHash("a".repeat(64)),
+        ).hasDifferentImage(content(imageHash = ImageHash("b".repeat(64))))
+        val notCollectedBefore = content(
+            imageHash = null,
+        ).hasDifferentImage(content(imageHash = ImageHash("b".repeat(64))))
 
         // then
         assertTrue(changed)

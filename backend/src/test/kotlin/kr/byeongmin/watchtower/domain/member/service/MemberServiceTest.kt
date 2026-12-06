@@ -9,6 +9,7 @@ import kr.byeongmin.watchtower.domain.tower.accessor.TowerAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
 import kr.byeongmin.watchtower.domain.tower.dto.TowerCreateRequestDto
 import kr.byeongmin.watchtower.domain.tower.vo.LatestChangeAiSummary
+import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.pagination.BaseSortField
@@ -60,7 +61,7 @@ class MemberServiceTest {
         on { id } doReturn 21L
     }
     private val request = TowerCreateRequestDto(
-        name = "타워",
+        name = TowerName("타워"),
         url = TowerUrl.from("https://example.com"),
         fetchInterval = Duration.ofMinutes(10),
         includeInStat = true,
@@ -117,7 +118,7 @@ class MemberServiceTest {
 
         // then
         assertEquals(listOf(7L, 6L), response.data.map { it.id })
-        assertEquals(tower.name, response.data[0].name)
+        assertEquals(tower.name.value, response.data[0].name)
         assertEquals(tower.status, response.data[0].status)
         assertEquals("마지막 변경 내용", response.data[0].latestAiSummary)
         assertNull(response.data[1].latestAiSummary)

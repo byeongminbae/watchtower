@@ -3,6 +3,11 @@ package kr.byeongmin.watchtower.domain.tower.dto
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
+import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
+import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
+import kr.byeongmin.watchtower.domain.tower.vo.Keyword
+import kr.byeongmin.watchtower.domain.tower.vo.TextHash
+import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.entity.persistedId
 import java.time.LocalDateTime
 
@@ -15,10 +20,10 @@ import java.time.LocalDateTime
  */
 data class CrawlRequestMessageDto(
     val towerId: Long,
-    val url: String,
+    val url: TowerUrl,
     val triggeredByMemberId: Long?,
-    val previousTextHash: String?,
-    val previousImageHash: String?,
+    val previousTextHash: TextHash?,
+    val previousImageHash: ImageHash?,
     val jobStartedAt: LocalDateTime,
     val extraction: Extraction,
 ) {
@@ -27,10 +32,10 @@ data class CrawlRequestMessageDto(
      *  @property [detectionAreaSelector] null 이면 페이지 전체
      */
     data class Extraction(
-        val detectionAreaSelector: String?,
+        val detectionAreaSelector: CssSelector?,
         val collectImageHashes: Boolean,
         val ignoreDateTime: Boolean,
-        val keywords: List<String>,
+        val keywords: List<Keyword>,
     )
 
     companion object {

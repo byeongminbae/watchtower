@@ -13,11 +13,18 @@ import kr.byeongmin.watchtower.domain.tower.entity.TowerRequestHistory
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
 import kr.byeongmin.watchtower.domain.tower.sender.TowerNotificationSender
+import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 import kr.byeongmin.watchtower.domain.tower.vo.Screenshot
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
+import kr.byeongmin.watchtower.domain.tower.vo.TextHash
+import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import org.junit.jupiter.api.Test
@@ -65,17 +72,18 @@ class TowerSnapshotServiceTest {
     )
 
     private val owner = mock<Member>()
-    private val textHash = "a".repeat(64)
-    private val textObjectName = "towers/7/2026-11-03T01:00:01.000Z.txt"
-    private val dateTimeIgnoredTextHash = "d".repeat(64)
-    private val previousTextHash = "b".repeat(64)
-    private val previousTextObjectName = "towers/7/2026-11-02T01:00:01.000Z.txt"
-    private val screenshotObjectName = "towers/7/2026-11-03T01:00:01.000Z.png"
-    private val previousScreenshotObjectName = "towers/7/2026-11-02T01:00:01.000Z.png"
-    private val highlightableAreasObjectName = "towers/7/2026-11-03T01:00:01.000Z-highlightable-areas.json"
-    private val imageHash = "c".repeat(64)
+    private val textHash = TextHash("a".repeat(64))
+    private val textObjectName = TextObjectName("towers/7/2026-11-03T01:00:01.000Z.txt")
+    private val dateTimeIgnoredTextHash = TextHash("d".repeat(64))
+    private val previousTextHash = TextHash("b".repeat(64))
+    private val previousTextObjectName = TextObjectName("towers/7/2026-11-02T01:00:01.000Z.txt")
+    private val screenshotObjectName = ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z.png")
+    private val previousScreenshotObjectName = ScreenshotObjectName("towers/7/2026-11-02T01:00:01.000Z.png")
+    private val highlightableAreasObjectName =
+        HighlightableAreasObjectName("towers/7/2026-11-03T01:00:01.000Z-highlightable-areas.json")
+    private val imageHash = ImageHash("c".repeat(64))
     private val towerCreateRequest = TowerCreateRequestDto(
-        name = "타워",
+        name = TowerName("타워"),
         url = TowerUrl.from("https://example.com"),
         fetchInterval = Duration.ofMinutes(10),
         includeInStat = true,
@@ -90,10 +98,10 @@ class TowerSnapshotServiceTest {
     }
 
     private fun pageContent(
-        textObjectName: String? = this.textObjectName,
-        imageHash: String? = null,
-        detectionAreaSelector: String? = null,
-        highlightableAreasObjectName: String? = this.highlightableAreasObjectName,
+        textObjectName: TextObjectName? = this.textObjectName,
+        imageHash: ImageHash? = null,
+        detectionAreaSelector: CssSelector? = null,
+        highlightableAreasObjectName: HighlightableAreasObjectName? = this.highlightableAreasObjectName,
     ): PageContent {
         return PageContent(
             textHash = textHash,
@@ -107,12 +115,12 @@ class TowerSnapshotServiceTest {
     }
 
     private fun previousSnapshot(
-        textHash: String,
-        textObjectName: String,
-        imageHash: String?,
-        dateTimeIgnoredTextHash: String = "e".repeat(64),
-        detectionAreaSelector: String? = null,
-        screenshotObjectName: String? = null,
+        textHash: TextHash,
+        textObjectName: TextObjectName,
+        imageHash: ImageHash?,
+        dateTimeIgnoredTextHash: TextHash = TextHash("e".repeat(64)),
+        detectionAreaSelector: CssSelector? = null,
+        screenshotObjectName: ScreenshotObjectName? = null,
     ): TowerSnapshot {
         return TowerSnapshot.of(
             towerRequestHistory = requestHistory,
@@ -132,7 +140,11 @@ class TowerSnapshotServiceTest {
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(null)
 
         // when
-        towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent(detectionAreaSelector = ".stock"))
+        towerSnapshotService.recordSnapshot(
+            tower,
+            requestHistory,
+            pageContent(detectionAreaSelector = CssSelector(".stock")),
+        )
 
         // then
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
@@ -142,7 +154,7 @@ class TowerSnapshotServiceTest {
         assertEquals(textObjectName, savedSnapshot.firstValue.textObjectName)
         assertEquals(textHash, savedSnapshot.firstValue.textHash)
         assertEquals(dateTimeIgnoredTextHash, savedSnapshot.firstValue.dateTimeIgnoredTextHash)
-        assertEquals(".stock", savedSnapshot.firstValue.detectionAreaSelector)
+        assertEquals(CssSelector(".stock"), savedSnapshot.firstValue.detectionAreaSelector)
         assertEquals(screenshotObjectName, savedSnapshot.firstValue.screenshotObjectName)
         verifyNoInteractions(snapshotStorageClient, towerNotificationSender)
         verify(tower, never()).detectsChange(any(), any())
@@ -211,11 +223,9 @@ class TowerSnapshotServiceTest {
             imageHash = null,
             screenshotObjectName = previousScreenshotObjectName,
         )
-        val highlightedScreenshotObjectName = "towers/7/2026-11-03T01:00:01.000Z-highlighted.png"
+        val highlightedScreenshotObjectName = ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-highlighted.png")
         val previousScreenshot = mock<Screenshot>()
-        val highlightedScreenshot = mock<Screenshot> {
-            on { toHighlightedObjectName() } doReturn highlightedScreenshotObjectName
-        }
+        val highlightedScreenshot = mock<Screenshot>()
         val screenshot = mock<Screenshot> {
             on { toHighlightedChanges(previousScreenshot, listOf(textArea)) } doReturn highlightedScreenshot
         }
@@ -416,13 +426,17 @@ class TowerSnapshotServiceTest {
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
 
         // when
-        towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent(detectionAreaSelector = ".stock"))
+        towerSnapshotService.recordSnapshot(
+            tower,
+            requestHistory,
+            pageContent(detectionAreaSelector = CssSelector(".stock")),
+        )
 
         // then
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertFalse(savedSnapshot.firstValue.isChangeDetected)
-        assertEquals(".stock", savedSnapshot.firstValue.detectionAreaSelector)
+        assertEquals(CssSelector(".stock"), savedSnapshot.firstValue.detectionAreaSelector)
     }
 
     @Test
@@ -432,17 +446,21 @@ class TowerSnapshotServiceTest {
             textHash,
             previousTextObjectName,
             imageHash = null,
-            detectionAreaSelector = ".price",
+            detectionAreaSelector = CssSelector(".price"),
         )
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
 
         // when
-        towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent(detectionAreaSelector = ".stock"))
+        towerSnapshotService.recordSnapshot(
+            tower,
+            requestHistory,
+            pageContent(detectionAreaSelector = CssSelector(".stock")),
+        )
 
         // then
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
-        assertEquals(".stock", savedSnapshot.firstValue.detectionAreaSelector)
+        assertEquals(CssSelector(".stock"), savedSnapshot.firstValue.detectionAreaSelector)
     }
 
     @Test
@@ -490,7 +508,7 @@ class TowerSnapshotServiceTest {
     @Test
     fun `텍스트는 그대로고 이미지만 바뀐 변화는 텍스트를 읽지 않고 AI 요약 없이 이미지 변화로 기록하고 알림`() {
         // given
-        val previousSnapshot = previousSnapshot(textHash, previousTextObjectName, imageHash = "f".repeat(64))
+        val previousSnapshot = previousSnapshot(textHash, previousTextObjectName, imageHash = ImageHash("f".repeat(64)))
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
         doReturn(true).whenever(tower).detectsChange(any(), any())
 
@@ -511,7 +529,11 @@ class TowerSnapshotServiceTest {
     @Test
     fun `이미지 변화만 감지하는 타워는 텍스트도 바뀌었어도 AI 요약 없이 이미지 변화로 알림`() {
         // given
-        val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = "f".repeat(64))
+        val previousSnapshot = previousSnapshot(
+            previousTextHash,
+            previousTextObjectName,
+            imageHash = ImageHash("f".repeat(64)),
+        )
         val imageOnlyTower = spyTower(towerCreateRequest.copy(detectTextChange = false, detectImageChange = true))
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
 
@@ -531,7 +553,11 @@ class TowerSnapshotServiceTest {
     @Test
     fun `키워드와 이미지를 감지하는 타워는 키워드가 없는 텍스트와 이미지가 함께 바뀌면 AI 요약 없이 이미지 변화로 알림`() {
         // given
-        val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = "f".repeat(64))
+        val previousSnapshot = previousSnapshot(
+            previousTextHash,
+            previousTextObjectName,
+            imageHash = ImageHash("f".repeat(64)),
+        )
         val keywordImageTower = spyTower(towerCreateRequest.copy(detectTextChange = false, detectImageChange = true))
         KeywordCondition.from(keywordImageTower, Keyword("재입고"), PresenceChange.APPEAR)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
@@ -589,7 +615,7 @@ class TowerSnapshotServiceTest {
     @Test
     fun `텍스트는 같고 이미지만 바뀌면 직전 버전의 텍스트 객체가 아닌 크롤러가 새로 저장한 객체를 가리키는 새 버전을 저장함`() {
         // given
-        val previousSnapshot = previousSnapshot(textHash, previousTextObjectName, imageHash = "f".repeat(64))
+        val previousSnapshot = previousSnapshot(textHash, previousTextObjectName, imageHash = ImageHash("f".repeat(64)))
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
 
         // when

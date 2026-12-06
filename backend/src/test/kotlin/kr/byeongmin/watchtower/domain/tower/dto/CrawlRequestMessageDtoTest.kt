@@ -3,6 +3,11 @@ package kr.byeongmin.watchtower.domain.tower.dto
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
+import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
+import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
+import kr.byeongmin.watchtower.domain.tower.vo.Keyword
+import kr.byeongmin.watchtower.domain.tower.vo.TextHash
+import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -19,24 +24,32 @@ class CrawlRequestMessageDtoTest {
     }
     private val jobStartedAt = LocalDateTime.of(2026, 11, 3, 1, 0, 0, 123_456_000)
     private val latestSnapshot = mock<TowerSnapshot> {
-        on { selectTextHash(true) } doReturn "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        on { selectTextHash(false) } doReturn "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        on { imageHash } doReturn "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-        on { hasSameDetectionArea(".stock") } doReturn true
+        on {
+            selectTextHash(
+                true,
+            )
+        } doReturn TextHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+        on {
+            selectTextHash(
+                false,
+            )
+        } doReturn TextHash("cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc")
+        on { imageHash } doReturn ImageHash("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+        on { hasSameDetectionArea(CssSelector(".stock")) } doReturn true
     }
 
     private fun tower(
         detectImageChange: Boolean,
         ignoreDateTime: Boolean,
-        detectionAreaSelector: String? = ".stock",
+        detectionAreaSelector: CssSelector? = CssSelector(".stock"),
     ): Tower {
         return mock {
             on { id } doReturn 7L
-            on { url } doReturn "https://example.com"
+            on { url } doReturn TowerUrl.from("https://example.com")
             on { this.detectImageChange } doReturn detectImageChange
             on { this.ignoreDateTime } doReturn ignoreDateTime
             on { this.detectionAreaSelector } doReturn detectionAreaSelector
-            on { findKeywords() } doReturn listOf("재입고", "품절")
+            on { findKeywords() } doReturn listOf(Keyword("재입고"), Keyword("품절"))
         }
     }
 
@@ -133,7 +146,7 @@ class CrawlRequestMessageDtoTest {
         // when
         val json = objectMapper.writeValueAsString(
             CrawlRequestMessageDto.from(
-                tower(detectImageChange = true, ignoreDateTime = true, detectionAreaSelector = ".price"),
+                tower(detectImageChange = true, ignoreDateTime = true, detectionAreaSelector = CssSelector(".price")),
                 latestSnapshot,
                 null,
                 jobStartedAt,

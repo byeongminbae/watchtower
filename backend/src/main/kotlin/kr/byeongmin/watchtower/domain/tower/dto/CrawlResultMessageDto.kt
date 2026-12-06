@@ -2,7 +2,15 @@ package kr.byeongmin.watchtower.domain.tower.dto
 
 import com.fasterxml.jackson.annotation.JsonFormat
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
+import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
+import kr.byeongmin.watchtower.domain.tower.vo.ObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TextHash
+import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.utils.isNotNull
 import org.springframework.http.HttpStatus
 import java.time.LocalDateTime
@@ -17,7 +25,7 @@ import java.time.LocalDateTime
  */
 data class CrawlResultMessageDto(
     val towerId: Long,
-    val requestedUrl: String,
+    val requestedUrl: TowerUrl,
     val finalUrl: String?,
     val jobStartedAt: LocalDateTime,
     val crawlingStartedAt: LocalDateTime,
@@ -51,13 +59,13 @@ data class CrawlResultMessageDto(
      * @property [imageHash] 이미지 해시 목록을 정렬해 합친 해시. 이미지 변화 감지를 끈 타워면 null
      */
     data class PageContent(
-        val textHash: String,
-        val dateTimeIgnoredTextHash: String,
-        val detectionAreaSelector: String?,
-        val textObjectName: String?,
-        val screenshotObjectName: String?,
-        val highlightableAreasObjectName: String?,
-        val imageHash: String?,
+        val textHash: TextHash,
+        val dateTimeIgnoredTextHash: TextHash,
+        val detectionAreaSelector: CssSelector?,
+        val textObjectName: TextObjectName?,
+        val screenshotObjectName: ScreenshotObjectName?,
+        val highlightableAreasObjectName: HighlightableAreasObjectName?,
+        val imageHash: ImageHash?,
     ) {
         /** @param [textLoader] 텍스트가 필요한 조건이 읽을 때만 이번 버전의 텍스트 객체를 읽는 함수 */
         fun to(ignoreDateTime: Boolean, textLoader: () -> String): DetectionContent {
@@ -69,11 +77,11 @@ data class CrawlResultMessageDto(
             )
         }
 
-        fun getAllObjectNames(): List<String> {
+        fun getAllObjectNames(): List<ObjectName> {
             return listOfNotNull(textObjectName, screenshotObjectName)
         }
 
-        private fun selectTextHash(ignoreDateTime: Boolean): String {
+        private fun selectTextHash(ignoreDateTime: Boolean): TextHash {
             if (ignoreDateTime) {
                 return dateTimeIgnoredTextHash
             }

@@ -11,6 +11,7 @@ import kr.byeongmin.watchtower.domain.notification.entity.NotificationDelivery
 import kr.byeongmin.watchtower.domain.notification.event.NotificationDeliverySucceededEvent
 import kr.byeongmin.watchtower.domain.notification.exception.RecipientUnreachableException
 import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import org.junit.jupiter.api.Test
@@ -69,7 +70,7 @@ class NotificationServiceTest {
     }
     private val notificationId = 5L
     private val content = "알림 내용"
-    private val screenshotObjectName = "towers/7/2026-11-03T01:00:01.000Z-highlighted.png"
+    private val screenshotObjectName = ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-highlighted.png")
     private val notification = spy(Notification.of(recipient, content, null)) {
         on { id } doReturn notificationId
     }

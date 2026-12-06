@@ -10,6 +10,7 @@ import kr.byeongmin.watchtower.domain.notification.entity.NotificationDelivery
 import kr.byeongmin.watchtower.domain.notification.event.NotificationDeliverySucceededEvent
 import kr.byeongmin.watchtower.domain.notification.exception.RecipientUnreachableException
 import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.entity.persistedId
@@ -32,7 +33,11 @@ class NotificationService(
     private val adminNotifier: AdminNotifier,
     private val timeProvider: TimeProvider,
 ) {
-    fun enqueueNotification(recipient: Member, content: String, screenshotObjectName: String?): Notification {
+    fun enqueueNotification(
+        recipient: Member,
+        content: String,
+        screenshotObjectName: ScreenshotObjectName?,
+    ): Notification {
         val notification = notificationAccessor.save(Notification.of(recipient, content, screenshotObjectName))
         val now = timeProvider.now()
         val notificationDeliveries = socialAccountAccessor.findSocialAccountsOfMember(recipient.persistedId)

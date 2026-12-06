@@ -17,7 +17,9 @@ import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
+import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
+import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.entity.Base
 import org.hibernate.annotations.BatchSize
@@ -35,8 +37,8 @@ import java.time.LocalDateTime
 class Tower private constructor(
     @ManyToOne(fetch = FetchType.LAZY)
     val createdBy: Member,
-    val url: String,
-    var name: String,
+    val url: TowerUrl,
+    var name: TowerName,
     status: TowerStatus,
     @JdbcTypeCode(SqlTypes.INTERVAL_SECOND)
     var fetchInterval: Duration,
@@ -60,7 +62,7 @@ class Tower private constructor(
     )
     override val id: Long? = null
 
-    var detectionAreaSelector: String? = detectionAreaSelector?.value
+    var detectionAreaSelector: CssSelector? = detectionAreaSelector
         protected set
 
     @Enumerated(EnumType.STRING)
@@ -137,10 +139,10 @@ class Tower private constructor(
         if (keywords.isEmpty()) {
             return null
         }
-        return TextDiff.of(previous.text, current.text).findChangesContaining(keywords)
+        return TextDiff.of(previous.text, current.text).findChangesContaining(keywords.map { it.value })
     }
 
-    fun findKeywords(): List<String> {
+    fun findKeywords(): List<Keyword> {
         return activeConditions.filterIsInstance<KeywordCondition>().map { it.keyword }
     }
 
@@ -255,14 +257,14 @@ class Tower private constructor(
     }
 
     fun changeDetectionAreaSelector(detectionAreaSelector: CssSelector?) {
-        this.detectionAreaSelector = detectionAreaSelector?.value
+        this.detectionAreaSelector = detectionAreaSelector
     }
 
     companion object {
         /** 소유자의 등록 한도는 별도로 검사해야 함 */
         fun of(
             createdBy: Member,
-            name: String,
+            name: TowerName,
             url: TowerUrl,
             fetchInterval: Duration,
             includeInStat: Boolean,
@@ -274,7 +276,7 @@ class Tower private constructor(
             return Tower(
                 createdBy = createdBy,
                 name = name,
-                url = url.value,
+                url = url,
                 fetchInterval = fetchInterval,
                 includeInStat = includeInStat,
                 detectTextChange = detectTextChange,

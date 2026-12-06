@@ -4,6 +4,8 @@ import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.notification.service.NotificationService
 import kr.byeongmin.watchtower.domain.tower.dto.TowerCreateRequestDto
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
@@ -26,7 +28,7 @@ class TowerNotificationSenderTest {
     }
     private val tower = spy(
         TowerCreateRequestDto(
-            name = "채용 공고",
+            name = TowerName("채용 공고"),
             url = TowerUrl.from("https://example.com/jobs"),
             fetchInterval = Duration.ofMinutes(10),
             includeInStat = true,
@@ -39,7 +41,7 @@ class TowerNotificationSenderTest {
     @Test
     fun `변경 알림은 타워 주인에게 Discord 마크다운으로 AI 요약과 감지 내용, 상세 화면 링크를 보내고 달라진 영역 스크린샷을 첨부한 뒤 저장한 알림을 돌려줌`() {
         // given
-        val highlightedScreenshotObjectName = "towers/9/2026-11-22T03:00:00.000Z-highlighted.png"
+        val highlightedScreenshotObjectName = ScreenshotObjectName("towers/9/2026-11-22T03:00:00.000Z-highlighted.png")
         val notification = mock<Notification>()
         whenever(
             notificationService.enqueueNotification(

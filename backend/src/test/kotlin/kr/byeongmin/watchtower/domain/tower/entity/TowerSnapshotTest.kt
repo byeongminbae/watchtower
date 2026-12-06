@@ -1,5 +1,10 @@
 package kr.byeongmin.watchtower.domain.tower.entity
 
+import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
+import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TextHash
+import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -14,16 +19,16 @@ class TowerSnapshotTest {
     private val towerRequestHistory = mock<TowerRequestHistory> {
         on { tower } doReturn tower
     }
-    private val textObjectName = "towers/7/2026-11-04T01:00:00.000Z.txt"
+    private val textObjectName = TextObjectName("towers/7/2026-11-04T01:00:00.000Z.txt")
 
-    private fun snapshot(screenshotObjectName: String? = null): TowerSnapshot {
+    private fun snapshot(screenshotObjectName: ScreenshotObjectName? = null): TowerSnapshot {
         return TowerSnapshot.of(
             towerRequestHistory = towerRequestHistory,
             textObjectName = textObjectName,
-            textHash = "a".repeat(64),
-            dateTimeIgnoredTextHash = "d".repeat(64),
-            detectionAreaSelector = ".stock",
-            imageHash = "b".repeat(64),
+            textHash = TextHash("a".repeat(64)),
+            dateTimeIgnoredTextHash = TextHash("d".repeat(64)),
+            detectionAreaSelector = CssSelector(".stock"),
+            imageHash = ImageHash("b".repeat(64)),
             isChangeDetected = false,
             screenshotObjectName = screenshotObjectName,
         )
@@ -37,7 +42,7 @@ class TowerSnapshotTest {
         // then
         assertSame(tower, snapshot.tower)
         assertSame(towerRequestHistory, snapshot.towerRequestHistory)
-        assertEquals(".stock", snapshot.detectionAreaSelector)
+        assertEquals(CssSelector(".stock"), snapshot.detectionAreaSelector)
         verify(tower).addSnapshot(snapshot)
     }
 
@@ -47,8 +52,8 @@ class TowerSnapshotTest {
         val snapshot = snapshot()
 
         // when, then
-        assertTrue(snapshot.hasSameDetectionArea(".stock"))
-        assertFalse(snapshot.hasSameDetectionArea(".price"))
+        assertTrue(snapshot.hasSameDetectionArea(CssSelector(".stock")))
+        assertFalse(snapshot.hasSameDetectionArea(CssSelector(".price")))
         assertFalse(snapshot.hasSameDetectionArea(null))
     }
 
@@ -62,21 +67,21 @@ class TowerSnapshotTest {
         val notIgnoringDateTime = snapshot.to(ignoreDateTime = false) { "재고 있음" }
 
         // then
-        assertEquals("d".repeat(64), ignoringDateTime.textHash)
-        assertEquals(".stock", ignoringDateTime.detectionAreaSelector)
-        assertEquals("a".repeat(64), notIgnoringDateTime.textHash)
+        assertEquals(TextHash("d".repeat(64)), ignoringDateTime.textHash)
+        assertEquals(CssSelector(".stock"), ignoringDateTime.detectionAreaSelector)
+        assertEquals(TextHash("a".repeat(64)), notIgnoringDateTime.textHash)
     }
 
     @Test
     fun `버킷 객체 이름에는 텍스트와 만들어진 스크린샷만 담김`() {
         // given
-        val snapshot = snapshot(screenshotObjectName = "towers/7/screenshot.png")
+        val snapshot = snapshot(screenshotObjectName = ScreenshotObjectName("towers/7/screenshot.png"))
 
         // when
         val objectNames = snapshot.getAllObjectNames()
 
         // then
-        assertEquals(listOf(textObjectName, "towers/7/screenshot.png"), objectNames)
+        assertEquals(listOf(textObjectName, ScreenshotObjectName("towers/7/screenshot.png")), objectNames)
     }
 
     @Test

@@ -1,19 +1,16 @@
 package kr.byeongmin.watchtower.domain.tower.dto
 
 import com.fasterxml.jackson.annotation.JsonFormat
-import jakarta.validation.Valid
-import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.Size
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
+import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
+import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.global.validation.DurationMultipleOf
 import org.hibernate.validator.constraints.time.DurationMax
 import org.hibernate.validator.constraints.time.DurationMin
 import java.time.Duration
 
 data class TowerUpdateRequestDto(
-    @field:NotBlank
-    @field:Size(max = 60)
-    val name: String,
+    val name: TowerName,
     @field:DurationMin(
         minutes = TowerPolicy.MIN_FETCH_INTERVAL_MINUTES,
         message = "확인 주기는 {minutes}분 이상이어야 합니다.",
@@ -29,8 +26,6 @@ data class TowerUpdateRequestDto(
     val detectTextChange: Boolean,
     val detectImageChange: Boolean,
     val ignoreDateTime: Boolean,
-    @field:Size(max = TowerPolicy.MAX_DETECTION_AREA_SELECTOR_LENGTH)
-    val detectionAreaSelector: String?,
-    @field:Valid
+    val detectionAreaSelector: CssSelector?,
     val conditions: List<DetectionConditionCreateRequestDto>,
 )

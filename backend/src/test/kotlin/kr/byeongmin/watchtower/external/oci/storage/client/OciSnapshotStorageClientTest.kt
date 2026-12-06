@@ -4,7 +4,11 @@ import com.oracle.bmc.model.BmcException
 import com.oracle.bmc.objectstorage.ObjectStorageClient
 import com.oracle.bmc.objectstorage.requests.PutObjectRequest
 import com.oracle.bmc.objectstorage.responses.GetObjectResponse
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 import kr.byeongmin.watchtower.domain.tower.vo.Screenshot
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
@@ -39,7 +43,7 @@ class OciSnapshotStorageClientTest {
         )
 
         // when
-        val result = ociSnapshotStorageClient.getText("towers/7/2026-11-04T01:00:00.000Z.txt")
+        val result = ociSnapshotStorageClient.getText(TextObjectName("towers/7/2026-11-04T01:00:00.000Z.txt"))
 
         // then
         assertEquals(text, result)
@@ -61,13 +65,13 @@ class OciSnapshotStorageClientTest {
 
         // when
         val highlightableAreas = ociSnapshotStorageClient.getHighlightableAreas(
-            "towers/7/2026-11-04T01:00:00.000Z-highlightable-areas.json",
+            HighlightableAreasObjectName("towers/7/2026-11-04T01:00:00.000Z-highlightable-areas.json"),
         )
 
         // then
         assertEquals(listOf(Rectangle(10, 20, 300, 16)), highlightableAreas.textAreas)
         assertEquals(listOf(Rectangle(0, 100, 120, 80)), highlightableAreas.imageAreas)
-        assertEquals(listOf(Rectangle(40, 20, 30, 16)), highlightableAreas.findKeywordAreas("재입고"))
+        assertEquals(listOf(Rectangle(40, 20, 30, 16)), highlightableAreas.findKeywordAreas(Keyword("재입고")))
     }
 
     @Test
@@ -79,7 +83,10 @@ class OciSnapshotStorageClientTest {
         }
 
         // when
-        ociSnapshotStorageClient.saveScreenshot("towers/7/2026-11-04T01:00:00.000Z-highlighted.png", screenshot)
+        ociSnapshotStorageClient.saveScreenshot(
+            ScreenshotObjectName("towers/7/2026-11-04T01:00:00.000Z-highlighted.png"),
+            screenshot,
+        )
 
         // then
         val putObjectRequest = argumentCaptor<PutObjectRequest>()
@@ -98,7 +105,9 @@ class OciSnapshotStorageClientTest {
         )
 
         // when
-        val result = ociSnapshotStorageClient.getScreenshotBytes("towers/7/2026-11-04T01:00:00.000Z-highlighted.png")
+        val result = ociSnapshotStorageClient.getScreenshotBytes(
+            ScreenshotObjectName("towers/7/2026-11-04T01:00:00.000Z-highlighted.png"),
+        )
 
         // then
         assertContentEquals(png, result)
@@ -111,7 +120,11 @@ class OciSnapshotStorageClientTest {
             .thenThrow(BmcException(404, "ObjectNotFound", "없음", "request-id"))
 
         // when, then
-        assertDoesNotThrow { ociSnapshotStorageClient.deleteObject("towers/7/2026-11-04T01:00:00.000Z.txt") }
+        assertDoesNotThrow {
+            ociSnapshotStorageClient.deleteObject(
+                TextObjectName("towers/7/2026-11-04T01:00:00.000Z.txt"),
+            )
+        }
     }
 
     @Test
@@ -122,7 +135,7 @@ class OciSnapshotStorageClientTest {
 
         // when
         val exception = assertThrows<BmcException> {
-            ociSnapshotStorageClient.deleteObject("towers/7/2026-11-04T01:00:00.000Z.txt")
+            ociSnapshotStorageClient.deleteObject(TextObjectName("towers/7/2026-11-04T01:00:00.000Z.txt"))
         }
 
         // then

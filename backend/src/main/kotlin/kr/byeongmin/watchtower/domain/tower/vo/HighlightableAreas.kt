@@ -7,7 +7,7 @@ class HighlightableAreas(
     val imageAreas: List<Rectangle>,
     private val keywordAreas: Map<String, List<Rectangle>>,
 ) {
-    fun findKeywordAreas(keyword: String): List<Rectangle> {
-        return keywordAreas[keyword].orEmpty()
+    fun findKeywordAreas(keyword: Keyword): List<Rectangle> {
+        return keywordAreas[keyword.value].orEmpty()
     }
 }

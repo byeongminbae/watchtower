@@ -10,6 +10,8 @@ import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
+import kr.byeongmin.watchtower.domain.tower.vo.TextHash
+import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import org.junit.jupiter.api.Test
@@ -52,7 +54,7 @@ class CrawlRequestProducerServiceTest {
     private fun readyTower(towerId: Long): Tower {
         val tower = spy(
             TowerCreateRequestDto(
-                name = "타워",
+                name = TowerName("타워"),
                 url = TowerUrl.from("https://example.com"),
                 fetchInterval = Duration.ofMinutes(10),
                 includeInStat = true,
@@ -162,7 +164,7 @@ class CrawlRequestProducerServiceTest {
         // given
         val tower = readyTower(7L)
         val latestSnapshot = mock<TowerSnapshot> {
-            on { selectTextHash(any()) } doReturn "a".repeat(64)
+            on { selectTextHash(any()) } doReturn TextHash("a".repeat(64))
         }
         whenever(towerSnapshotAccessor.findLatestSnapshots(listOf(7L))).thenReturn(mapOf(7L to latestSnapshot))
 

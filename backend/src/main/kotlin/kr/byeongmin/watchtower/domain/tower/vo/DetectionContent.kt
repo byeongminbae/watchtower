@@ -9,9 +9,9 @@ import java.util.Objects
  * @property [text] 키워드 조건처럼 텍스트가 필요한 조건이 처음 읽을 때 [textLoader] 로 버킷에서 읽음
  */
 class DetectionContent(
-    val textHash: String,
-    val detectionAreaSelector: String?,
-    val imageHash: String?,
+    val textHash: TextHash,
+    val detectionAreaSelector: CssSelector?,
+    val imageHash: ImageHash?,
     textLoader: () -> String,
 ) {
     val text: String by lazy(textLoader)

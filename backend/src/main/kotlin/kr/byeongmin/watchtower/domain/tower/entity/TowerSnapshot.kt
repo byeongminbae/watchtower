@@ -9,7 +9,13 @@ import jakarta.persistence.ManyToOne
 import jakarta.persistence.OneToOne
 import jakarta.persistence.SequenceGenerator
 import kr.byeongmin.watchtower.domain.notification.entity.Notification
+import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
+import kr.byeongmin.watchtower.domain.tower.vo.ObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TextHash
+import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
 import kr.byeongmin.watchtower.global.entity.Base
 import java.time.LocalDateTime
 
@@ -34,14 +40,14 @@ class TowerSnapshot private constructor(
     val tower: Tower,
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     val towerRequestHistory: TowerRequestHistory,
-    val textObjectName: String,
-    val textHash: String,
-    val dateTimeIgnoredTextHash: String,
-    val detectionAreaSelector: String?,
-    val imageHash: String?,
+    val textObjectName: TextObjectName,
+    val textHash: TextHash,
+    val dateTimeIgnoredTextHash: TextHash,
+    val detectionAreaSelector: CssSelector?,
+    val imageHash: ImageHash?,
     // 스크린샷 캡쳐에 실패했어도 다른 감지는 수행될 수 있어야 하므로 널로 남겨둠
-    val screenshotObjectName: String?,
-    val highlightedScreenshotObjectName: String?,
+    val screenshotObjectName: ScreenshotObjectName?,
+    val highlightedScreenshotObjectName: ScreenshotObjectName?,
     val isChangeDetected: Boolean,
     val hasDifferentText: Boolean,
     val hasDifferentImage: Boolean,
@@ -69,14 +75,14 @@ class TowerSnapshot private constructor(
         tower.lastNotifiedAt = notifiedAt
     }
 
-    fun selectTextHash(ignoreDateTime: Boolean): String {
+    fun selectTextHash(ignoreDateTime: Boolean): TextHash {
         if (ignoreDateTime) {
             return dateTimeIgnoredTextHash
         }
         return textHash
     }
 
-    fun hasSameDetectionArea(detectionAreaSelector: String?): Boolean {
+    fun hasSameDetectionArea(detectionAreaSelector: CssSelector?): Boolean {
         return this.detectionAreaSelector == detectionAreaSelector
     }
 
@@ -90,23 +96,23 @@ class TowerSnapshot private constructor(
         )
     }
 
-    fun getAllObjectNames(): List<String> {
+    fun getAllObjectNames(): List<ObjectName> {
         return listOfNotNull(textObjectName, screenshotObjectName, highlightedScreenshotObjectName)
     }
 
     companion object {
         fun of(
             towerRequestHistory: TowerRequestHistory,
-            textObjectName: String,
-            textHash: String,
-            dateTimeIgnoredTextHash: String,
-            detectionAreaSelector: String?,
-            imageHash: String?,
+            textObjectName: TextObjectName,
+            textHash: TextHash,
+            dateTimeIgnoredTextHash: TextHash,
+            detectionAreaSelector: CssSelector?,
+            imageHash: ImageHash?,
             isChangeDetected: Boolean,
             hasDifferentText: Boolean = false,
             hasDifferentImage: Boolean = false,
-            screenshotObjectName: String? = null,
-            highlightedScreenshotObjectName: String? = null,
+            screenshotObjectName: ScreenshotObjectName? = null,
+            highlightedScreenshotObjectName: ScreenshotObjectName? = null,
             aiDiffSummary: String? = null,
             notification: Notification? = null,
         ): TowerSnapshot {

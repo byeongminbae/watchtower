@@ -7,7 +7,11 @@ import com.oracle.bmc.objectstorage.requests.GetObjectRequest
 import com.oracle.bmc.objectstorage.requests.PutObjectRequest
 import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.ObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.Screenshot
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
@@ -29,28 +33,28 @@ class OciSnapshotStorageClient(
     @Value("\${watchtower.snapshot-storage.namespace}") private val namespaceName: String,
     @Value("\${watchtower.snapshot-storage.bucket-name}") private val bucketName: String,
 ) : SnapshotStorageClient {
-    override fun getText(objectName: String): String {
+    override fun getText(objectName: TextObjectName): String {
         return getObjectBytes(objectName).toString(Charsets.UTF_8)
     }
 
-    override fun getScreenshot(objectName: String): Screenshot {
+    override fun getScreenshot(objectName: ScreenshotObjectName): Screenshot {
         return Screenshot.from(objectName, getObjectBytes(objectName))
     }
 
-    override fun getScreenshotBytes(objectName: String): ByteArray {
+    override fun getScreenshotBytes(objectName: ScreenshotObjectName): ByteArray {
         return getObjectBytes(objectName)
     }
 
-    override fun getHighlightableAreas(objectName: String): HighlightableAreas {
+    override fun getHighlightableAreas(objectName: HighlightableAreasObjectName): HighlightableAreas {
         return objectMapper.readValue<HighlightableAreas>(getObjectBytes(objectName))
     }
 
-    override fun saveScreenshot(objectName: String, screenshot: Screenshot) {
+    override fun saveScreenshot(objectName: ScreenshotObjectName, screenshot: Screenshot) {
         val png = screenshot.toPng()
         val putObjectRequest = PutObjectRequest.builder()
             .namespaceName(namespaceName)
             .bucketName(bucketName)
-            .objectName(objectName)
+            .objectName(objectName.value)
             .contentType(MediaType.IMAGE_PNG_VALUE)
             .contentLength(png.size.toLong())
             .putObjectBody(png.inputStream())
@@ -60,11 +64,11 @@ class OciSnapshotStorageClient(
     }
 
     /** 앞선 정리가 객체만 지우고 실패했을 때 다시 지울 수 있도록 이미 없는 객체는 지운 것으로 봄 */
-    override fun deleteObject(objectName: String) {
+    override fun deleteObject(objectName: ObjectName) {
         val deleteObjectRequest = DeleteObjectRequest.builder()
             .namespaceName(namespaceName)
             .bucketName(bucketName)
-            .objectName(objectName)
+            .objectName(objectName.value)
             .build()
 
         try {
@@ -76,11 +80,11 @@ class OciSnapshotStorageClient(
         }
     }
 
-    private fun getObjectBytes(objectName: String): ByteArray {
+    private fun getObjectBytes(objectName: ObjectName): ByteArray {
         val getObjectRequest = GetObjectRequest.builder()
             .namespaceName(namespaceName)
             .bucketName(bucketName)
-            .objectName(objectName)
+            .objectName(objectName.value)
             .build()
 
         return objectStorageClient.getObject(getObjectRequest).inputStream.use { it.readAllBytes() }
