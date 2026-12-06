@@ -1,0 +1,28 @@
+package kr.byeongmin.watchtower.domain.auth.entity
+
+import jakarta.persistence.DiscriminatorValue
+import jakarta.persistence.Entity
+import jakarta.persistence.Table
+import kr.byeongmin.watchtower.domain.auth.notifier.SocialAccountNotifier
+import kr.byeongmin.watchtower.domain.member.entity.Member
+
+@Entity
+@DiscriminatorValue("DISCORD")
+@Table(name = "discord_account")
+class DiscordAccount private constructor(member: Member, providerId: String) : SocialAccount(member, providerId) {
+    override fun sendNotification(notifier: SocialAccountNotifier, content: String, screenshot: ByteArray?) {
+        notifier.send(this, content, screenshot)
+    }
+
+    companion object {
+        fun of(member: Member, providerId: String): DiscordAccount {
+            val discordAccount = DiscordAccount(
+                member = member,
+                providerId = providerId,
+            )
+            member.addSocialAccount(discordAccount)
+
+            return discordAccount
+        }
+    }
+}

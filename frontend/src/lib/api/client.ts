@@ -1,253 +1,101 @@
-import { logError, logRequest, logResponse, safeParseForLog } from "@/lib/apiLogger";
-import { getJwtFromCookie } from "@/lib/jwtCookie";
-import { clearSession } from "../session";
+import { logError, logRequest, logResponse, safeParseForLog } from "@/lib/api-logger";
+import { clearSession, readSessionSnapshot } from "@/lib/session";
 import { ApiError } from "./errors";
-import {
-  decodeEmptyData,
-  decodeGuardedData,
-  decodeUnknownData,
-  invalidResponse,
-  isSuccessEnvelope,
-} from "./types";
-import type {
-  ApiDataGuard,
-  ApiEnvelope,
-  ResponseDecoder,
-} from "./types";
+import { invalidResponse } from "./types";
+import type { ApiDataGuard } from "./types";
 
 interface RequestOptions {
-  readonly method?: "GET" | "POST" | "PATCH" | "DELETE" | "PUT";
+  readonly method?: "GET" | "POST" | "DELETE" | "PUT";
   readonly body?: unknown;
 }
-
-type ErrorEnvelope = {
-  readonly success: false;
-  readonly statusCode: string;
-  readonly message: string;
-  readonly timestamp: string;
-};
-
-type BodyParseResult =
-  | { readonly kind: "empty" }
-  | { readonly kind: "malformed"; readonly cause: SyntaxError }
-  | { readonly kind: "json"; readonly value: unknown };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+type ResponseDecoder<T> = (rawText: string, status: number) => T;
+interface CsrfToken {
+  readonly token: string;
+  readonly headerName: string;
 }
-
-function isErrorEnvelope(value: unknown): value is ErrorEnvelope {
+function isCsrfToken(value: unknown): value is CsrfToken {
   return (
-    isRecord(value) &&
-    value.success === false &&
-    typeof value.statusCode === "string" &&
-    typeof value.message === "string" &&
-    typeof value.timestamp === "string"
+    typeof value === "object" &&
+    value !== null &&
+    "token" in value &&
+    typeof value.token === "string" &&
+    value.token.length > 0 &&
+    "headerName" in value &&
+    value.headerName === "X-CSRF-TOKEN"
   );
 }
-
-function parseBody(rawText: string): BodyParseResult {
-  if (rawText.length === 0) return { kind: "empty" };
-
-  try {
-    const value: unknown = JSON.parse(rawText);
-    return { kind: "json", value };
-  } catch (error) {
-    if (error instanceof SyntaxError) return { kind: "malformed", cause: error };
-    throw error;
-  }
+function decodeData<T>(guard: ApiDataGuard<T>): ResponseDecoder<T> {
+  return (rawText, status) => {
+    let value: unknown;
+    try {
+      value = JSON.parse(rawText);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      throw new ApiError(rawText.length ? "서버 응답을 처리할 수 없어요." : "서버 응답이 비어 있어요.", status);
+    }
+    if (!guard(value)) throw invalidResponse(status);
+    return value;
+  };
 }
-
-async function rawFetch<T>(
-  path: string,
-  options: RequestOptions,
-  decode: ResponseDecoder<T>,
-): Promise<T> {
-  if (!path.startsWith("/bff/")) {
-    throw new ApiError(
-      "프론트엔드 API 경로가 올바르지 않습니다.",
-      0,
-      "INVALID_CLIENT_ROUTE",
-      path,
-    );
-  }
-
+const decodeCsrfToken = decodeData(isCsrfToken);
+function decodeEmpty(rawText: string, status: number): void {
+  if (rawText.length) throw invalidResponse(status);
+}
+async function rawFetch<T>(path: string, options: RequestOptions, decode: ResponseDecoder<T>): Promise<T> {
+  if (!path.startsWith("/bff/")) throw new ApiError("요청 경로가 올바르지 않아요.", 0);
+  const sessionAtStart = readSessionSnapshot();
+  const expireSession = () => {
+    if (readSessionSnapshot() === sessionAtStart) clearSession();
+  };
   const { method = "GET", body } = options;
-  const url = path;
-  const jwt = getJwtFromCookie();
-  const headers: Record<string, string> =
-    jwt === null
-      ? { "Content-Type": "application/json" }
-      : { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` };
-
-  logRequest({ method, url, headers, body });
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (method !== "GET") {
+    const csrf = await rawFetch("/bff/auth/csrf", { method: "GET" }, decodeCsrfToken);
+    headers[csrf.headerName] = csrf.token;
+  }
+  logRequest({ method, url: path, headers, body });
   const start = performance.now();
-
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetch(path, {
       method,
       headers,
       credentials: "include",
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  } catch (error) { // no-excuse-ok: catch — this transport boundary normalizes all fetch rejection values.
-    const durationMs = Math.round(performance.now() - start);
-    logError({ method, url, durationMs, error });
-    throw new ApiError("네트워크 오류가 발생했습니다.", 0, "NETWORK_ERROR", error);
+  } catch (error) {
+    logError({ method, url: path, durationMs: Math.round(performance.now() - start), error });
+    throw new ApiError("네트워크 요청에 실패했어요.", 0);
   }
-
-  const durationMs = Math.round(performance.now() - start);
   const rawText = await response.text();
-  const bodyResult = parseBody(rawText);
-  const parsedForLog = safeParseForLog(rawText);
-
   logResponse({
     method,
-    url,
+    url: path,
     status: response.status,
     statusText: response.statusText,
-    durationMs,
+    durationMs: Math.round(performance.now() - start),
     headers: response.headers,
-    body: parsedForLog,
+    body: safeParseForLog(rawText),
   });
-
-  if (response.status === 401) {
-    clearSession();
-    const value = bodyResult.kind === "json" ? bodyResult.value : parsedForLog;
-    if (isErrorEnvelope(value)) {
-      throw new ApiError(value.message, 401, value.statusCode, value);
-    }
-    throw new ApiError(
-      "인증이 만료되었습니다. 다시 로그인해주세요.",
-      401,
-      "UNAUTHORIZED",
-      value,
-    );
+  if (!response.ok) {
+    if (response.status === 401) expireSession();
+    const problem = safeParseForLog(rawText);
+    const problemDetail =
+      typeof problem === "object" && problem !== null && "detail" in problem && typeof problem.detail === "string"
+        ? problem.detail
+        : null;
+    throw new ApiError(problemDetail ?? `요청에 실패했어요. (${String(response.status)})`, response.status);
   }
-
-  switch (bodyResult.kind) {
-    case "empty":
-      throw new ApiError(
-        "API 응답 본문이 비어 있습니다.",
-        response.status,
-        "EMPTY_RESPONSE",
-      );
-    case "malformed":
-      throw new ApiError(
-        "API 응답이 올바른 JSON 형식이 아닙니다.",
-        response.status,
-        "MALFORMED_RESPONSE",
-        rawText,
-      );
-    case "json":
-      if (isErrorEnvelope(bodyResult.value)) {
-        throw new ApiError(
-          bodyResult.value.message,
-          response.status,
-          bodyResult.value.statusCode,
-          bodyResult.value,
-        );
-      }
-      if (!isSuccessEnvelope(bodyResult.value)) {
-        throw invalidResponse(bodyResult.value, response.status);
-      }
-      if (!response.ok) {
-        throw new ApiError(
-          `요청에 실패했습니다. (${response.status})`,
-          response.status,
-          "HTTP_ERROR",
-          bodyResult.value,
-        );
-      }
-      return decode(bodyResult.value, response.status);
-    default: {
-      const exhaustive: never = bodyResult;
-      throw new ApiError(
-        "처리할 수 없는 API 응답 상태입니다.",
-        response.status,
-        "INVALID_RESPONSE",
-        exhaustive,
-      );
-    }
-  }
+  return decode(rawText, response.status);
 }
-
-function dataDecoder<T>(
-  guard?: ApiDataGuard<T>,
-): ResponseDecoder<ApiEnvelope<T> | ApiEnvelope<unknown>> {
-  if (guard === undefined) return decodeUnknownData;
-  return (value, status) => decodeGuardedData(value, status, guard);
-}
-
-function get<T>(
-  path: string,
-  guard: ApiDataGuard<T>,
-): Promise<ApiEnvelope<T>>;
-function get<T extends ApiEnvelope<unknown>>(path: string): Promise<T>;
-function get<T>(
-  path: string,
-  guard?: ApiDataGuard<T>,
-): Promise<ApiEnvelope<T> | ApiEnvelope<unknown>> {
-  return rawFetch(path, { method: "GET" }, dataDecoder(guard));
-}
-
-function post<T>(
-  path: string,
-  body: unknown,
-  guard: ApiDataGuard<T>,
-): Promise<ApiEnvelope<T>>;
-function post<T extends ApiEnvelope<unknown>>(
-  path: string,
-  body?: unknown,
-): Promise<T>;
-function post<T>(
-  path: string,
-  body?: unknown,
-  guard?: ApiDataGuard<T>,
-): Promise<ApiEnvelope<T> | ApiEnvelope<unknown>> {
-  return rawFetch(path, { method: "POST", body }, dataDecoder(guard));
-}
-
-function patch<T>(
-  path: string,
-  body: unknown,
-  guard: ApiDataGuard<T>,
-): Promise<ApiEnvelope<T>>;
-function patch<T extends ApiEnvelope<unknown>>(
-  path: string,
-  body?: unknown,
-): Promise<T>;
-function patch<T>(
-  path: string,
-  body?: unknown,
-  guard?: ApiDataGuard<T>,
-): Promise<ApiEnvelope<T> | ApiEnvelope<unknown>> {
-  return rawFetch(path, { method: "PATCH", body }, dataDecoder(guard));
-}
-
-function remove<T>(
-  path: string,
-  body: unknown,
-  guard: ApiDataGuard<T>,
-): Promise<ApiEnvelope<T>>;
-function remove<T extends ApiEnvelope<unknown>>(
-  path: string,
-  body?: unknown,
-): Promise<T>;
-function remove<T>(
-  path: string,
-  body?: unknown,
-  guard?: ApiDataGuard<T>,
-): Promise<ApiEnvelope<T> | ApiEnvelope<unknown>> {
-  return rawFetch(path, { method: "DELETE", body }, dataDecoder(guard));
-}
-
 export const apiClient = {
-  get,
-  post,
-  patch,
-  delete: remove,
-  deleteEmpty: (path: string, body?: unknown) =>
-    rawFetch(path, { method: "DELETE", body }, decodeEmptyData),
+  get: <T>(path: string, guard: ApiDataGuard<T>) => rawFetch(path, { method: "GET" }, decodeData(guard)),
+  post: <T>(path: string, body: unknown, guard: ApiDataGuard<T>) =>
+    rawFetch(path, { method: "POST", body }, decodeData(guard)),
+  put: <T>(path: string, body: unknown, guard: ApiDataGuard<T>) =>
+    rawFetch(path, { method: "PUT", body }, decodeData(guard)),
+  postEmpty: (path: string, body?: unknown) => rawFetch(path, { method: "POST", body }, decodeEmpty),
+  deleteEmpty: (path: string, body?: unknown) => rawFetch(path, { method: "DELETE", body }, decodeEmpty),
 };

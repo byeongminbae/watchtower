@@ -9,6 +9,7 @@ WORKDIR /app
 COPY build.gradle.kts settings.gradle.kts gradle.properties* ./
 COPY gradle ./gradle
 COPY gradlew ./
+COPY detekt-rules/build.gradle.kts ./detekt-rules/
 RUN chmod +x ./gradlew
 RUN ./gradlew dependencies --no-daemon
 
@@ -34,6 +35,7 @@ RUN groupadd -r watchtower && useradd -r -g watchtower watchtower
 WORKDIR /app
 
 COPY --from=build /app/build/libs/*.jar app.jar
+COPY app.json ./
 RUN chown -R watchtower:watchtower /app
 USER watchtower
 

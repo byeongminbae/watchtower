@@ -1,84 +1,34 @@
-import { rejectUnavailable } from "./availability";
-import type { ApiEnvelope } from "./types";
-import type { Member, MemberRole, PaymentHistory, Watch, WatchStatus } from "@/types/domain";
+import { apiClient } from "./client";
+import { isAdminMember, isAuthStats, isMemberStats, isTowerStats, isTower, offsetOf } from "./guards";
+import type { MemberRole } from "@/types/member";
+import type { TowerStatus } from "@/types/tower";
+import type { SearchCriteria } from "@/types/pagination";
 
-export interface WatchStatsResult {
-  totalActiveWatches: number;
-  dailyTrend: Array<{ date: string; count: number }>;
+function params(options?: SearchCriteria & { readonly page: number }): string {
+  return new URLSearchParams(
+    options === undefined
+      ? {}
+      : {
+          query: options.query,
+          page: String(options.page),
+          size: String(options.size),
+          sortField: options.sortField,
+          sortDirection: options.sortDirection,
+        },
+  ).toString();
 }
-
-export interface UserStatsResult {
-  totalUsers: number;
-  todayLogins: number;
-  totalWithdrawals: number;
-}
-
-export interface PaymentStatsResult {
-  thisMonthRevenue: number;
-  thisMonthPaymentCount: number;
-}
-
-export interface AuthStatsResult {
-  todaySignups: number;
-  todayLogins: number;
-}
-
 export const adminApi = {
-  getWatches: (query?: string) => {
-    void query;
-    return rejectUnavailable<ApiEnvelope<Watch[]>>("admin.getWatches");
-  },
-
-  updateWatchStatus: (watchId: number, status: WatchStatus) => {
-    void watchId;
-    void status;
-    return rejectUnavailable<ApiEnvelope<Watch>>(
-      "admin.updateWatchStatus",
-    );
-  },
-
-  cancelPayment: (paymentId: number) => {
-    void paymentId;
-    return rejectUnavailable<ApiEnvelope<string>>("admin.cancelPayment");
-  },
-
-  getPayments: (query?: string) => {
-    void query;
-    return rejectUnavailable<ApiEnvelope<PaymentHistory[]>>(
-      "admin.getPayments",
-    );
-  },
-
-  getUsers: (query?: string) => {
-    void query;
-    return rejectUnavailable<ApiEnvelope<Member[]>>("admin.getUsers");
-  },
-
-  updateUserRole: (userId: number, role: MemberRole) => {
-    void userId;
-    void role;
-    return rejectUnavailable<ApiEnvelope<Member>>("admin.updateUserRole");
-  },
-
-  updateUserStatus: (userId: number, banned: boolean) => {
-    void userId;
-    void banned;
-    return rejectUnavailable<ApiEnvelope<Member>>(
-      "admin.updateUserStatus",
-    );
-  },
-
-  getWatchStats: () =>
-    rejectUnavailable<ApiEnvelope<WatchStatsResult>>("admin.getWatchStats"),
-
-  getUserStats: () =>
-    rejectUnavailable<ApiEnvelope<UserStatsResult>>("admin.getUserStats"),
-
-  getPaymentStats: () =>
-    rejectUnavailable<ApiEnvelope<PaymentStatsResult>>(
-      "admin.getPaymentStats",
-    ),
-
-  getAuthStats: () =>
-    rejectUnavailable<ApiEnvelope<AuthStatsResult>>("admin.getAuthStats"),
+  getTowers: (options?: SearchCriteria & { readonly page: number }) =>
+    apiClient.get(`/bff/admin/towers?${params(options)}`, offsetOf(isTower)),
+  updateTowerStatus: (id: number, status: TowerStatus) =>
+    apiClient.put(`/bff/admin/towers/${String(id)}`, { status }, isTower),
+  getMembers: (options?: SearchCriteria & { readonly page: number }) =>
+    apiClient.get(`/bff/admin/members?${params(options)}`, offsetOf(isAdminMember)),
+  updateMemberRole: (id: number, role: MemberRole) =>
+    apiClient.put(`/bff/admin/members/${String(id)}/roles`, { role }, isAdminMember),
+  updateMemberStatus: (id: number, body: { readonly banned: boolean; readonly banReason: string }) =>
+    apiClient.put(`/bff/admin/members/${String(id)}/status`, body, isAdminMember),
+  getTowerStats: () => apiClient.get("/bff/admin/stats/towers", isTowerStats),
+  getMemberStats: () => apiClient.get("/bff/admin/stats/members", isMemberStats),
+  getAuthStats: () => apiClient.get("/bff/admin/stats/auth", isAuthStats),
 };

@@ -1,0 +1,49 @@
+name: watchtower-ci
+
+services:
+  postgres:
+    profiles: [backend]
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: watchtower
+      POSTGRES_USER: watchtower
+      POSTGRES_PASSWORD: watchtower
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "watchtower", "--dbname", "watchtower"]
+      interval: 1s
+      retries: 30
+
+  backend:
+    profiles: [backend]
+    image: ${IMAGE_URI}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_CLOUD_OCI_VAULT_ENABLED: "false"
+      SPRING_CLOUD_OCI_QUEUE_ENABLED: "false"
+      SPRING_CLOUD_OCI_STORAGE_ENABLED: "false"
+      WATCHTOWER_DISCORD_BOT_ENABLED: "false"
+      SPRING_AUTOCONFIGURE_EXCLUDE: com.oracle.cloud.spring.autoconfigure.core.CredentialsProviderAutoConfiguration
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/watchtower
+      SPRING_DATASOURCE_USERNAME: watchtower
+      SPRING_DATASOURCE_PASSWORD: watchtower
+      BACKEND_SLACK_WEBHOOK_URL: ci
+      DISCORD_APPLICATION_TOKEN: ci
+      DISCORD_APPLICATION_CLIENT_SECRET: ci
+      CLOUDFLARE_ACCOUNT_ID: ci
+      CLOUDFLARE_WORKERS_AI_API_TOKEN: ci
+      WATCHTOWER_FRONTEND_URL: http://127.0.0.1:3000
+
+  frontend:
+    profiles: [frontend]
+    image: ${IMAGE_URI}
+
+  crawler:
+    profiles: [crawler]
+    image: ${IMAGE_URI}
+    command: ["sleep", "infinity"]
+    healthcheck:
+      test: ["CMD", "node", "--input-type=module", "--eval", "await import('/app/dist/app.module.js')"]
+      interval: 10s
+      retries: 1

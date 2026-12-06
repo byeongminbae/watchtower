@@ -1,0 +1,96 @@
+config:
+  validation: true
+
+watchtower:
+  active: true
+  ExpressionBody:
+    active: true
+  UnparenthesizedOperatorChain:
+    active: true
+  MissingTestSectionComment:
+    active: true
+  PrivateFunctionCallChain:
+    active: true
+  NullabilityMismatchedPrefix:
+    active: true
+  LintSuppression:
+    active: true
+  ClassParameterPerLine:
+    active: true
+
+complexity:
+  TooManyFunctions:
+    active: false
+
+exceptions:
+  TooGenericExceptionCaught:
+    exceptionNames:
+      - 'ArrayIndexOutOfBoundsException'
+      - 'Error'
+      - 'IllegalMonitorStateException'
+      - 'IndexOutOfBoundsException'
+      - 'NullPointerException'
+      - 'RuntimeException'
+      - 'Throwable'
+
+style:
+  BracesOnIfStatements:
+    active: true
+    singleLine: 'always'
+    multiLine: 'always'
+  ClassOrdering:
+    active: true
+  ForbiddenSuppress:
+    active: true
+    rules:
+      - 'LintSuppression'
+      - 'ForbiddenImport'
+  ForbiddenImport/compileTimeUncheckedQuery:
+    active: true
+    forbiddenImports:
+      - value: 'org.springframework.data.jpa.repository.Query'
+        reason: '@Query 는 컴파일 타임에 검사할 수 없음. 꼭 필요하면 사용자에게 허락을 받아야 함'
+      - value: 'com.querydsl.core.annotations.QueryProjection'
+        reason: '@QueryProjection 은 DTO 를 Querydsl 에 묶음. Tuple 로 받아 map 으로 옮겨야 함'
+  ForbiddenImport/entityDependsOnDto:
+    active: true
+    includes:
+      - '**/main/**/entity/**'
+    forbiddenImports:
+      - value: 'kr.byeongmin.watchtower.*.dto.*'
+        reason: '엔티티는 DTO 에 의존하면 안 됨'
+  ForbiddenImport/repositoryReturnsDto:
+    active: true
+    includes:
+      - '**/main/**/repository/**'
+    forbiddenImports:
+      - value: 'kr.byeongmin.watchtower.*.dto.*'
+        reason: '리포지토리는 엔티티나 VO 를 돌려주고, DTO 변환은 서비스가 맡아야 함'
+  MagicNumber:
+    ignoreAnnotation: true
+  ForbiddenImport/dependsOnExternalImplementation:
+    active: true
+    includes:
+      - '**/main/**/domain/**'
+      - '**/main/**/global/**'
+    forbiddenImports:
+      - value: 'kr.byeongmin.watchtower.external.*'
+        reason: 'domain 과 global 은 global 의 인터페이스에 의존하고, external 의 구현체는 Spring 이 주입함'
+  MandatoryBracesLoops:
+    active: true
+  OptionalUnit:
+    active: true
+  RangeUntilInsteadOfRangeTo:
+    active: true
+  RedundantVisibilityModifier:
+    active: true
+  ReturnCount:
+    excludeGuardClauses: true
+  UseIfInsteadOfWhen:
+    active: true
+
+ktlint:
+  ClassSignature:
+    active: false
+  FunctionExpressionBody:
+    active: false

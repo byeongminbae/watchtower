@@ -1,53 +1,35 @@
 package kr.byeongmin.watchtower.domain.auth.controller
 
 import io.swagger.v3.oas.annotations.Operation
-import io.swagger.v3.oas.annotations.Parameter
-import kr.byeongmin.watchtower.domain.auth.dto.MemberTokenResponseDto
-import kr.byeongmin.watchtower.domain.auth.service.AuthService
-import kr.byeongmin.watchtower.global.response.SuccessDataResponse
-import kr.byeongmin.watchtower.global.response.SuccessResponse
-import kr.byeongmin.watchtower.global.security.AuthenticatedUser
-import kr.byeongmin.watchtower.global.security.MemberId
-import org.springframework.web.bind.annotation.*
+import kr.byeongmin.watchtower.domain.auth.dto.CsrfTokenResponseDto
+import kr.byeongmin.watchtower.domain.auth.dto.MemberSessionResponseDto
+import kr.byeongmin.watchtower.global.security.MemberOnly
+import kr.byeongmin.watchtower.global.security.MemberPrinciple
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.security.web.csrf.CsrfToken
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("/api/v1/auth")
-class AuthController(
-    val authService: AuthService,
-) {
-    @Operation(summary = "네이버 OAuth URL 생성 및 반환")
-    @GetMapping("/naver/url")
-    fun getNaverSignInUrl(
-        @Parameter(description = "CSRF 방지용으로 임의 생성된 nonce 값")
-        @RequestParam(value = "state") state: String
-    ): SuccessDataResponse<String> {
-        return authService.getNaverSignInUrl(state)
+class AuthController {
+    @Operation(summary = "현재 로그인한 회원의 세션 조회")
+    @GetMapping("/session")
+    @MemberOnly
+    fun getSession(@AuthenticationPrincipal principal: MemberPrinciple): MemberSessionResponseDto {
+        return MemberSessionResponseDto(principal.memberId, principal.role)
     }
 
-    @Operation(summary = "네이버 로그인 처리 및 회원가입 처리 후 Watchtower JWT 발급")
-    @GetMapping("/naver/callback")
-    fun signInWithNaverCallback(
-        @RequestParam(value = "code") code: String,
-        @RequestParam(value = "state") state: String
-    ): SuccessDataResponse<MemberTokenResponseDto> {
-        return authService.signInWithNaverCallback(code, state)
-    }
-
-    @Operation(summary = "Watchtower Token 재발급")
-    @PostMapping("/renew")
-    @AuthenticatedUser
-    fun renewToken(
-        @RequestParam(value = "refreshToken") refreshToken: String,
-    ): SuccessDataResponse<MemberTokenResponseDto> {
-        return authService.renewToken(refreshToken)
-    }
-
-    @Operation(summary = "Watchtower Refresh Token 삭제")
-    @DeleteMapping("/logout")
-    @AuthenticatedUser
-    fun logout(
-        @MemberId memberId: Long,
-    ): SuccessResponse {
-        return authService.logout(memberId)
+    /**
+     * @param [csrfToken] 스프링 시큐리티 필터가 전달해주는 토큰 값
+     */
+    @Operation(
+        summary = "프론트가 POST, PUT, DELETE 요청마다 X-CSRF-TOKEN 헤더에 담아야 하는 CSRF 토큰 발행",
+        description = "기존 토큰이 없으면 스프링이 토큰을 생성해서 세션(없으면 같이 생성)에 저장함",
+    )
+    @GetMapping("/csrf")
+    fun getCsrfToken(csrfToken: CsrfToken): CsrfTokenResponseDto {
+        return CsrfTokenResponseDto(csrfToken.token, csrfToken.headerName)
     }
 }

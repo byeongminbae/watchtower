@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+import re
+import sys
+
+TITLE_MAX_LENGTH = 40
+BULLET_MAX_LENGTH = 60
+VAGUE_WORDS = ("정비", "개선", "강화")
+TRAILER = re.compile(r"^[A-Za-z-]+: .+")
+
+with open(sys.argv[1], encoding="utf-8") as message_file:
+    raw_lines = message_file.read().split("# ------------------------ >8 ------------------------")[0].splitlines()
+lines = [line.rstrip() for line in raw_lines if not line.startswith("#")]
+while lines and not lines[-1]:
+    lines.pop()
+
+title = lines[0] if lines else ""
+if title.startswith(("Merge ", "Revert ", "fixup! ", "squash! ")):
+    sys.exit(0)
+
+errors = []
+if not title:
+    errors.append("제목이 비어 있음")
+if len(title) > TITLE_MAX_LENGTH:
+    errors.append(f"제목은 {TITLE_MAX_LENGTH}자 이내로 씀 (현재 {len(title)}자)")
+if re.match(r"^\w+(\(.+\))?!?: ", title):
+    errors.append("제목에 feat: 같은 접두사를 붙이지 않음")
+if re.search(r"\(#\d+\)", title):
+    errors.append("(#번호)는 GitHub 병합 때 붙으므로 직접 쓰지 않음")
+if title.endswith("."):
+    errors.append("제목 끝에 마침표를 붙이지 않음")
+
+body = lines[1:]
+if body and body[0]:
+    errors.append("제목 아래 한 줄을 비움")
+for line in body[1:]:
+    if not line or TRAILER.match(line):
+        continue
+    if not line.startswith("- "):
+        errors.append(f"본문은 '- ' 불렛으로만 씀: {line}")
+        continue
+    if len(line) - 2 > BULLET_MAX_LENGTH:
+        errors.append(f"불렛은 {BULLET_MAX_LENGTH}자 이내로 씀 (현재 {len(line) - 2}자): {line}")
+    if line.endswith("."):
+        errors.append(f"불렛 끝에 마침표를 붙이지 않음: {line}")
+
+for word in VAGUE_WORDS:
+    if any(word in line for line in lines):
+        errors.append(f"'{word}'처럼 무엇을 했는지 드러나지 않는 표현은 쓰지 않음")
+
+if errors:
+    print("커밋 메시지 규칙 위반:", *(f"  {error}" for error in errors), sep="\n", file=sys.stderr)
+    sys.exit(1)

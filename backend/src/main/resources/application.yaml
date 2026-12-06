@@ -1,23 +1,76 @@
 server:
   shutdown: graceful
-
-watchtower:
-  jwt:
-    access-expiry: 3600000 # 1시간
-    refresh-expiry: 1209600000 # 14일
+  servlet:
+    session:
+      timeout: 30d
+      cookie:
+        max-age: 30d
+        secure: true
 
 spring:
   application:
     name: watchtower
-  config:
-    import: aws-parameterstore:/watchtower/backend/
+  cloud:
+    oci:
+      config:
+        type: INSTANCE_PRINCIPAL
+      region:
+        static: ap-osaka-1
+      compartment:
+        static: ocid1.tenancy.oc1..aaaaaaaajrqij5qzv6e6fnfaq2pk2pjexmmgkbgabdwkyglw2kz2a3egbkna
+      vault:
+        compartment: ocid1.tenancy.oc1..aaaaaaaajrqij5qzv6e6fnfaq2pk2pjexmmgkbgabdwkyglw2kz2a3egbkna
+        property-sources:
+          # watchtower-common-vault
+          - vault-id: ocid1.vault.oc1.ap-osaka-1.fzvqakbgaafqe.abvwsljrroq6wci3nv5uz6a2y4hii4kzzmxtgr26mi5mjygc5zm2isq4budq
+          - vault-id: ${watchtower.environment-vault-id}
+  http:
+    clients:
+      connect-timeout: 5s
+      read-timeout: 10s
   lifecycle:
     timeout-per-shutdown-phase: 60s
+  task:
+    scheduling:
+      shutdown:
+        # 종료할 때 결과 큐 받기(long polling)와 반영이 끝날 때까지 기다림
+        await-termination: true
+        await-termination-period: 40s
 
   jpa:
     database: POSTGRESQL
     hibernate:
       ddl-auto: validate
   datasource:
-    platform: postgres
     driverClassName: org.postgresql.Driver
+  sql:
+    init:
+      platform: postgres
+
+  security:
+    oauth2:
+      client:
+        registration:
+          discord:
+            client-id: "1573054853113184437"
+            client-secret: ${discord-application-client-secret}
+            client-authentication-method: client_secret_basic
+            authorization-grant-type: authorization_code
+            redirect-uri: "${watchtower.frontend-url}/bff/oauth2/callback/{registrationId}"
+            scope: identify, guilds.join
+        provider:
+          discord:
+            authorization-uri: https://discord.com/oauth2/authorize?prompt=none
+            token-uri: https://discord.com/api/v10/oauth2/token
+
+watchtower:
+  snapshot-storage:
+    namespace: ax7wkezrucld
+  discord:
+    guild-id: "1573265772178968628"
+  llm:
+    base-url: https://api.cloudflare.com/client/v4/accounts/${cloudflare-account-id}/ai/v1
+    api-key: ${cloudflare-workers-ai-api-token}
+    model: "@cf/google/gemma-4-26b-a4b-it"
+    timeout: 10s
+    max-retries: 1

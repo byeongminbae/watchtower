@@ -1,0 +1,48 @@
+package kr.byeongmin.watchtower.domain.tower.dto
+
+import com.fasterxml.jackson.annotation.JsonSubTypes
+import com.fasterxml.jackson.annotation.JsonTypeInfo
+import kr.byeongmin.watchtower.domain.tower.entity.DetectionCondition
+import kr.byeongmin.watchtower.domain.tower.entity.KeywordCondition
+import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
+import kr.byeongmin.watchtower.global.entity.persistedId
+
+@JsonTypeInfo(
+    use = JsonTypeInfo.Id.NAME,
+    include = JsonTypeInfo.As.EXISTING_PROPERTY,
+    property = "type",
+)
+@JsonSubTypes(
+    JsonSubTypes.Type(value = KeywordConditionResponseDto::class, name = "KEYWORD"),
+)
+sealed interface DetectionConditionResponseDto {
+    val id: Long
+    val type: String
+
+    companion object {
+        fun from(condition: DetectionCondition): DetectionConditionResponseDto {
+            if (condition is KeywordCondition) {
+                return KeywordConditionResponseDto.from(condition)
+            }
+            throw IllegalStateException("응답으로 바꿀 수 없는 감지 조건 id=${condition.id}")
+        }
+    }
+}
+
+data class KeywordConditionResponseDto(
+    override val id: Long,
+    val keyword: String,
+    val satisfiedWhen: PresenceChange,
+) : DetectionConditionResponseDto {
+    override val type: String = "KEYWORD"
+
+    companion object {
+        fun from(condition: KeywordCondition): KeywordConditionResponseDto {
+            return KeywordConditionResponseDto(
+                id = condition.persistedId,
+                keyword = condition.keyword.value,
+                satisfiedWhen = condition.satisfiedWhen,
+            )
+        }
+    }
+}

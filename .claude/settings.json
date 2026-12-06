@@ -1,0 +1,57 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/backend/config/detekt/**)",
+      "Edit(/backend/detekt-rules/**)",
+      "Edit(/lint/**)",
+      "Edit(/crawler/.oxlintrc.json)",
+      "Edit(/crawler/tsconfig*.json)",
+      "Edit(/frontend/eslint.config.mjs)",
+      "Edit(/frontend/tsconfig.json)",
+      "Edit(/**/.prettierrc)",
+      "Edit(/**/.prettierignore)",
+      "Edit(/.editorconfig)",
+      "Edit(/.githooks/**)",
+      "Edit(/.github/workflows/lint.yml)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/hooks/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-lint-bypass.sh"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lint-changed-projects.sh",
+            "timeout": 900,
+            "statusMessage": "변경된 프로젝트 lint 실행 중"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lint-changed-projects.sh",
+            "timeout": 900,
+            "statusMessage": "변경된 프로젝트 lint 실행 중"
+          }
+        ]
+      }
+    ]
+  }
+}

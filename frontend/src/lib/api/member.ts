@@ -1,7 +1,5 @@
-import { rejectUnavailable } from "./availability";
 import { apiClient } from "./client";
-import type { ApiEnvelope } from "./types";
-import type { Member, PaymentHistory, Subscription, Watch } from "@/types/domain";
+import type { Member } from "@/types/member";
 
 function isMember(value: unknown): value is Member {
   return (
@@ -14,8 +12,6 @@ function isMember(value: unknown): value is Member {
     value.id > 0 &&
     "nickname" in value &&
     typeof value.nickname === "string" &&
-    "email" in value &&
-    typeof value.email === "string" &&
     "profileImageUrl" in value &&
     typeof value.profileImageUrl === "string" &&
     "lastSignInAt" in value &&
@@ -24,48 +20,12 @@ function isMember(value: unknown): value is Member {
 }
 
 export const memberApi = {
-  getMember: (memberId: number) =>
-    apiClient.get(`/bff/member/${memberId}`, isMember),
+  getMember: (memberId: number) => apiClient.get(`/bff/member/${String(memberId)}`, isMember),
 
-  updateMember: (
-    memberId: number,
-    body: Partial<Pick<Member, "nickname" | "profileImageUrl">>,
-  ) => {
-    void memberId;
-    void body;
-    return rejectUnavailable<ApiEnvelope<Member>>("member.updateMember");
-  },
+  updateMember: (memberId: number, body: Pick<Member, "nickname" | "profileImageUrl">) =>
+    apiClient.put(`/bff/member/${String(memberId)}`, body, isMember),
 
-  deleteMember: (memberId: number) => {
-    void memberId;
-    return rejectUnavailable<ApiEnvelope<string>>("member.deleteMember");
-  },
+  deleteMember: (memberId: number) => apiClient.deleteEmpty(`/bff/member/${String(memberId)}`),
 
-  getMemberWatches: (memberId: number) => {
-    void memberId;
-    return rejectUnavailable<ApiEnvelope<Watch[]>>(
-      "member.getMemberWatches",
-    );
-  },
-
-  getMemberPaymentHistories: (memberId: number) => {
-    void memberId;
-    return rejectUnavailable<ApiEnvelope<PaymentHistory[]>>(
-      "member.getMemberPaymentHistories",
-    );
-  },
-
-  getMemberSubscription: (memberId: number) => {
-    void memberId;
-    return rejectUnavailable<ApiEnvelope<Subscription>>(
-      "member.getMemberSubscription",
-    );
-  },
-
-  cancelMemberSubscription: (memberId: number) => {
-    void memberId;
-    return rejectUnavailable<ApiEnvelope<string>>(
-      "member.cancelMemberSubscription",
-    );
-  },
+  sendTestNotification: (memberId: number) => apiClient.postEmpty(`/bff/member/${String(memberId)}/test-notification`),
 };

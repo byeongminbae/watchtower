@@ -2,110 +2,70 @@
 
 import React from "react";
 import { useSearchParams } from "next/navigation";
-import { Alert, Box, Button, CircularProgress, Container, Paper, Stack, Typography } from "@mui/material";
-import LighthouseMark from "@/components/common/LighthouseMark";
-import { useAuth } from "@/lib/AuthContext";
-import { authApi } from "@/lib/api";
-import { ApiError } from "@/lib/api/errors";
-import { clearOAuthTransaction, createOAuthTransaction, sanitizeReturnPath } from "@/lib/oauthTransaction";
+import { Spinner } from "@/components/ui/spinner";
+import { LoaderCircle, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LighthouseMark } from "@/components/common/lighthouse-mark";
+import { useAuth } from "@/lib/auth-context";
+import { DISCORD_LOGIN_PATH } from "@/lib/api/auth";
+import { createOAuthTransaction } from "@/lib/oauth-transaction";
 
 function LoginContent() {
   const searchParams = useSearchParams();
   const { isLoggedIn, isInitializing } = useAuth();
   const [loading, setLoading] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
   const isStarting = React.useRef(false);
 
   React.useEffect(() => {
     if (!isInitializing && isLoggedIn) globalThis.location.replace("/");
   }, [isInitializing, isLoggedIn]);
 
-  const handleNaverLogin = async () => {
+  const handleDiscordLogin = () => {
     if (isStarting.current) return;
 
     isStarting.current = true;
     setLoading(true);
-    setError(null);
-    try {
-      const returnPath = sanitizeReturnPath(searchParams.get("next") ?? "/");
-      const nonce = createOAuthTransaction(returnPath);
-      const response = await authApi.getNaverLoginUrl(nonce);
-      globalThis.location.assign(response.data);
-    } catch (err) {
-      clearOAuthTransaction();
-      setError(err instanceof ApiError ? err.message : "로그인을 시작할 수 없습니다. 잠시 후 다시 시도해주세요.");
-      isStarting.current = false;
-      setLoading(false);
-    }
+    createOAuthTransaction(searchParams.get("next") ?? "/");
+    globalThis.location.assign(DISCORD_LOGIN_PATH);
   };
 
   if (isInitializing || isLoggedIn) {
     return (
-      <Box sx={{ display: "flex", justifyContent: "center", py: 20 }}>
-        <CircularProgress color="secondary" />
-      </Box>
+      <div className="flex justify-center py-40">
+        <Spinner aria-label="로그인 상태를 확인하고 있어요" />
+      </div>
     );
   }
 
   return (
-    <Box
-      sx={{
-        minHeight: "calc(100vh - 64px)",
-        display: "flex",
-        alignItems: "center",
-        background: "var(--wt-login-atmosphere)",
-      }}
-    >
-      <Container maxWidth="xs">
-        <Paper
-          elevation={0}
-          sx={{
-            p: { xs: 3, sm: 5 },
-            textAlign: "center",
-            border: "1px solid",
-            borderColor: "divider",
-            borderRadius: 4,
-          }}
-        >
-          <Stack spacing={1} alignItems="center" sx={{ mb: 4 }}>
-            <LighthouseMark size={48} />
-            <Typography variant="h5" sx={{ fontWeight: 800 }}>
-              Watchtower
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              로그인하고 무료로 변화 알림을 받아보세요!
-            </Typography>
-          </Stack>
-
-          {error && (
-            <Alert severity="error" sx={{ mb: 2, textAlign: "left" }}>
-              {error}
-            </Alert>
-          )}
-
-          <Button
-            fullWidth
-            size="large"
-            onClick={handleNaverLogin}
-            disabled={loading}
-            sx={{
-              backgroundColor: "#03C75A",
-              color: "#fff",
-              py: 1.4,
-              fontWeight: 700,
-              "&:hover": { backgroundColor: "#02b350" },
-              "&.Mui-disabled": { backgroundColor: "#03C75A", opacity: 0.6, color: "#fff" },
-            }}
-          >
-            {loading ? <CircularProgress size={22} sx={{ color: "#fff" }} /> : "네이버로 시작하기"}
-          </Button>
-
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 3 }}>
-            현재는 네이버 로그인만 지원합니다.
-          </Typography>
-        </Paper>
-      </Container>
-    </Box>
+    <main className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-6 py-12">
+      <div className="flex w-full max-w-sm flex-col gap-6">
+        <h1 className="text-center text-2xl font-semibold tracking-tight">Watchtower 시작하기</h1>
+        <Card>
+          <CardHeader>
+            <LighthouseMark size={28} />
+            <CardTitle>로그인</CardTitle>
+            <CardDescription>Discord 계정으로 간편하게 로그인해요.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <Button variant="outline" className="w-full" onClick={handleDiscordLogin} disabled={loading}>
+              {loading && <LoaderCircle data-icon="inline-start" className="animate-spin motion-reduce:animate-none" />}
+              {loading ? "Discord로 연결하고 있어요" : "Discord로 시작하기"}
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              로그인하면 Watchtower Discord 서버에 참여하고
+              <br />
+              페이지 변화 알림을 Discord DM으로 받아요.
+            </p>
+          </CardContent>
+        </Card>
+        <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+          <ShieldCheck className="size-4" aria-hidden="true" />
+          계정 정보는 안전하게 보호해요
+        </p>
+      </div>
+    </main>
   );
 }
 
@@ -113,9 +73,9 @@ export default function LoginPage() {
   return (
     <React.Suspense
       fallback={
-        <Box sx={{ display: "flex", justifyContent: "center", py: 20 }}>
-          <CircularProgress color="secondary" />
-        </Box>
+        <div className="flex justify-center py-40">
+          <Spinner aria-label="로그인 화면을 불러오고 있어요" />
+        </div>
       }
     >
       <LoginContent />

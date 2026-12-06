@@ -1,126 +1,101 @@
-# PROJECT KNOWLEDGE BASE
+# 개발 철학
 
-**Generated:** 2026-07-25 (Asia/Seoul)
-**Commit:** 1ba1a42
-**Branch:** feature/11-프론트엔드-기초-작업
+- 절대 사용자의 의견에 무조건 동의하지 말 것 (언제나 의심할것)
+- 변경시 얻는 득보다 실이 크면 이유와 함께 다른 방법을 제안
+- 사용자의 말에 반박하려면 납득할 수 있는 간결한 핵심 근거를 제시
+- 모든 코드는 단순하고 냄새가 없어야하고 중복이 적고 변경했을때 영향이 적어야하고 가독성이 최우선
+- 주석 사용을 지양하고, 코드가 이야기를 읽는 것 처럼 한눈에 이해할 수 있어야함
+- 표준적인 방법을 우선 적용하고 한계가 있는 경우 커스텀을 추가
+- 이 규칙들을 정면으로 위배한다면 사용자 요청이라도 거절할것
 
-## OVERVIEW
+# 출력 규칙
 
-Watchtower is a two-application web service: a Kotlin/Spring Boot API and a
-Next.js/React client. Deployment targets AWS ECR/ECS through a manually
-dispatched GitHub Actions workflow.
+- 사용자의 요청을 수행하기 전, 스스로 이해한 사용자의 요청을 요약해서 출력
+- 토큰 사용량을 우선시하여 한국식 존댓말과 예의차리기 절대 금지
+- 설명과 사용자에게 보이는 문구는 한국어로 작성함. 코드 이름, 파일명, 명령어는 영어로 작성
+- U+00B7 문자 사용 금지
 
-## STRUCTURE
+# 명령 수행 규칙
 
-```text
-watchtower/
-├── backend/    # Spring Boot API, persistence model, Docker image
-├── frontend/   # Next App Router UI and typed API client
-├── ecs/        # ECS task definitions for ports 8080 and 3000
-├── .github/    # Manual service/environment deployment workflow
-└── README.md   # Project/Wiki links only
-```
+- 결정에 있어서 필요한 정보가 부족하거나 작업 도중 사용자의 판단이 필요함이 예상될경우 작업을 진행하지 말고 사용자에게 먼저 교통정리 해야함
+- 트러블슈팅을 하더라도 데이터베이스에는 절대 접근 금지
+- 코드 리펙토링을 요청받으면 동적 분석을 통해 코드의 핵심적인 존재 이유부터 파악할것 (무턱대고 작업 금지)
+- 기존 구조를 유지하려다 코드가 복잡해지면, 그 구조를 꼭 유지해야 하는지 먼저 확인하고 사용자에게 동의를 받을 것.
+- 사용자가 요구하지 않은 호환성이나 제약을 임의로 만들지 말 것
+- 사용자의 동의를 받지 않은 주석은 추가 금지
+- `README.md`, `AGENTS.md` 는 임의로 수정 금지.
 
-## WHERE TO LOOK
+# 공통 컨벤션
 
-| Task | Location | Notes |
-|------|----------|-------|
-| Start the API | `backend/.../WatchtowerApplication.kt` | Enables JPA auditing |
-| Add an HTTP endpoint | `backend/.../domain/*/controller/` | Existing handlers are contract stubs |
-| Change persistence | `backend/.../domain/*/entity/` | Shared bases live under `global/entity` |
-| Change global API envelopes/errors | `backend/.../global/{response,error,exception}/` | Frontend error shape currently differs |
-| Add/change a page | `frontend/src/app/` | App Router; protected areas use nested layouts |
-| Change auth/session behavior | `frontend/src/lib/AuthContext.tsx`, `frontend/src/lib/api/client.ts` | Cookie/JWT contract is provisional |
-| Change frontend API contracts | `frontend/src/lib/api/`, `frontend/src/types/domain.ts` | Compare with backend controller signatures |
-| Change deployment | `.github/workflows/watchtower-deploy.yml`, `ecs/` | Workflow chooses one service and environment |
+- 컴파일 타임에 검사할 수 없는 요소(예: @Query)는 지양하고 필수인 경우 사용자에게 허락 받을것
+- 추상 계층에서는 하위 계층과는 다르게 메서드 명을 로우 레벨에 치우치게 작성하지 말것(예: Accessor 계층 메서드 이름은 `countByTower` 처럼 어떻게 하는가?에 중심에 두지 말고
+  `countDetectionConditions` 처럼 무엇을 하는가? 에 중심을 두고 네이밍)
+- 논리 삭제 메서드는 `delete...`, 물리 삭제 메서드는 `hardDelete...`로 네이밍 통일
+- 논리 삭제된 대상까지 포함해 조회하는 메서드는 `find`, `get` 접두사 뒤에 `Any` 추가
+- 객체의 상태 판단과 그에 따른 동작은 해당 객체가 책임짐. 호출부에서 내부 값을 꺼내 판단하거나 구현체별로 분기 지양
+- 객체를 다른 객체로 바꾸는 메서드 이름은 `object.of()`, `object.from()`, `object.to...()`만 사용. `to` 는 예외적으로 접미사 허용. 독립 함수는 to로 시작하지 않음
+- 메서드 이름으로 예상할 수 없는 동작을 수행하는 메서드 생성 금지 (예: isXXX 메서드에서 판별이 아닌 엔티티 상태를 변경)
+- 메서드 이름은 해당 메서드의 추상 레벨에 맞고 행위의 대상과 결과가 드러나게 지어야함. measureWholePage 같은 이름 금지(뭘 측정하는데?)
+- 기능을 구현하기 전에 프레임워크나 언어 공식 메뉴얼에 존재하는 방식을 우선 적용할 것(예: JCF 를 사용하지 않고 List 를 직접 구현, Spring Security 에서 권장하는 방식을 사용하지 않고 직접
+  인증 로직을 구현)
+- 흔히 사용되는 의존성을 추가해서 간단히 해결될 일을 복잡한 로직을 직접 작성해서 해결하지 말것
+- calculate, handle 같은 범용 동사는 피한다
 
-## CODE MAP
+## 코틀린 컨벤션
 
-CodeGraph is indexed; TypeScript and Kotlin LSP servers are configured but not
-installed. Reference counts below come from CodeGraph/source relationships.
+- GlobalExtension 에 존재하는 확장 함수를 적극 활용
 
-| Symbol | Type | Location | Refs | Role |
-|--------|------|----------|------|------|
-| `main` | Function | `backend/.../WatchtowerApplication.kt` | Framework entry | Launches Spring component scan |
-| `SuccessResponse<T>` | Class | `backend/.../global/response/SuccessResponse.kt` | 6 controllers | Shared success envelope |
-| `Base` | Mapped superclass | `backend/.../global/entity/Base.kt` | 9 entities | Audit fields and soft delete |
-| `Member` | Entity | `backend/.../domain/member/entity/Member.kt` | 6 domain files | Cross-domain aggregate anchor |
-| `RootLayout` | Component | `frontend/src/app/layout.tsx` | Framework entry | Composes theme, auth, header, routes |
-| `AuthProvider` | Component | `frontend/src/lib/AuthContext.tsx` | Root layout | Cookie-to-member session state |
-| `apiClient` | Object | `frontend/src/lib/api/client.ts` | ~41 call sites | Fetch, bearer auth, renewal, retry |
-| `useApiData` | Hook | `frontend/src/lib/useApiData.ts` | ~23 refs | Shared fetch lifecycle/refetch pattern |
-| `domain.ts` | Contract module | `frontend/src/types/domain.ts` | ~16 importers | 13 shared domain exports |
+## 프론트 컨벤션
 
-## CONVENTIONS
+- 화면 디자인 작업은 shadcn skill 사용
+- 프론트 의존성은 보안 취약점이 많이 감지되는 관계로 취약점이 패치된 것이 확인된 모듈을 우선적으로 사용
+- 작업을 제외한 실제 고객이 볼 수 있는 화면에 표시되는 텍스트는 반드시 ~해요 체 사용(예: ~어요, ~했어요, ~해요 등)
+- 데이터 조회는 `useApiData`, 로그인 상태 관리는 기존 세션 함수를 사용함. 수정이나 삭제가 성공하면 화면에 필요한 자료를 다시 조회
+- API 연결할 때는 백엔드가 실제로 받는 값과 돌려주는 값부터 확인
+- 화면에서 관리자 메뉴를 숨기거나 로그인 화면으로 보내는 것만으로 접근 권한이 보장되지 않음. 프론트 서버에서도 권한을 검사해야 함
+- 글자가 아니라 아이콘을 사용해도 충분히 사용자가 어떤 기능인지 인지할 수 있는 것은 아이콘을 사용할 것
 
-- There is no root build system; run Gradle and npm from their package roots.
-- Backend routes use `/api/v1/*`; frontend domain API objects mirror those
-  route groups through one transport client.
-- Backend code is package-by-domain plus a small `global` infrastructure tree.
-- Frontend pages call API objects directly and manually `refetch()` after
-  mutations; no query/cache library is present.
-- User-facing strings and many explanatory comments are Korean.
-- `NEXT_PUBLIC_API_BASE_URL` is a frontend build-time value, not an ECS
-  runtime-only setting.
+# 공통 테스트 컨벤션
 
-## ANTI-PATTERNS (THIS PROJECT)
+- 테스트 메서드명은 "어떠한 상황일때 어떻게 될 것이다" 라는 것을 잘 드러낼 수 있는 이름으로 작성
+- 각 레이어에 대한 테스트를 작성할 때 책임 범위를 넘어가는 테스트는 금지
+- 컨트롤러가 외부에서 받지 않는 값을 `RequestParam`인 것처럼 테스트에 포함 금지 (예: @MemberId memberId: Long)
+- 객체의 기본값을 확인하려는 테스트가 아니라면 객체의 기본값이 바뀌어도 테스트가 깨지지 않게 작성
+- null safety 인자에 null이 들어가면 실패한다는 의미 없는 테스트를 API마다 반복해서 추가 금지
+- 응답의 열거형 값을 검증할 때 actual 에 리터럴을 직접 적지 말고 해당 열거형 상수 값을 그대로 사용
 
-- Do not treat frontend request/response types as implemented backend
-  contracts. Controllers currently accept little input and return empty
-  `SuccessResponse<String>` placeholders.
-- Do not rely on current auth as enforcement: backend security permits every
-  request, while the frontend assumes a readable `watchtower_jwt` cookie,
-  specific claims, renewal-by-cookie, and credentialed CORS.
-- Do not select frontend deployment expecting it to complete: the workflow
-  requires `frontend/Dockerfile`, which does not exist.
-- Do not assume CI covers tests. Backend deployment explicitly uses `-x test`;
-  frontend has no test framework or test script.
+## 코틀린 테스트 컨벤션
 
-## USER-GOVERNED POLICY
+- JSON 본문은 객체를 `objectMapper` 에 넘겨 만듦. 테스트 어노테이션의 `value`에 들어가는 JSON 문자열은 예외
+- 직렬화할 때만 한 번 쓰는 객체는 가독성이 허용하는 범위 이내일때만 미리 변수로 만들지 않고 `writeValueAsBytes(...)` 안에서 바로 생성함
+- `ObjectMapper`는 필드에서 직접 생성함. 이를 위해 생성자 주입, 별도 스프링 설정, 상속용 기본 클래스 추가 금지
+- `standaloneSetup`으로 만든 컨트롤러 테스트에는 `@PreAuthorize`등이 자동 적용되지 않음. 이 테스트만으로 접근 권한 검사까지 확인했다고 보고 금지
 
-- `README.md` (and other documentation Markdown files) must **not** be edited
-  unless the user explicitly approves it in the current request.
-## UNIQUE STYLES
+# 커밋 메시지 컨벤션
 
-- Authenticated client areas are guarded at route-layout level:
-  `watches`/`mypage` use `RequireAuth`; `admin` uses `RequireAdmin`.
-- Backend domain controllers and entities exist before service/repository
-  layers; preserve that distinction when judging what is real behavior.
-- ECS task definitions use EC2 bridge networking with dynamic host ports and
-  separate backend/frontend container names.
+- 제목과 본문은 한국어로 씀
+- 제목은 이번 커밋으로 달라진 동작을 `추가`, `제거`, `전환`, `적용`, `차단`, `수정` 같은 동작 명사로 끝냄. 수단이 핵심이면 `~해`, `~으로` 로 수단과 결과를 함께 씀.
+  버그 수정은 `~하던 문제 수정` 처럼 증상을 씀
+- 불렛 하나에 동작 하나를 쓰고 동작 명사로 끝냄
+- 불렛은 핵심 동작, 딸린 변경, 데이터 구조와 설정, 배포, 테스트 순서로 나열
+- 조건이 있는 동작은 조건과 결과를 함께 씀(예: 정지 해제 시 정지 시각과 사유를 함께 초기화)
+- 클래스, 메서드, 컬럼, 설정 이름은 새로 생기거나 사라져서 읽는 사람이 찾아야 하는 것만 적음. 이름 변경 목록, 마이그레이션 버전, SQL 구문, 내부 상수 값, 파일별 구현 내역은 적지 않음
+- 테스트는 마지막 불렛 하나에 무엇을 검증하는지 적음. 예: 중복 추가 차단과 삭제 후 재추가를 검증하는 테스트 추가
+- 보호 화면 같은 모호한 표현 대신 대상과 조건을 명시
 
-## COMMANDS
+# 배포 작업
 
-```bash
-# Backend: Java 25 required; wrapper is currently not executable
-cd backend
-chmod +x ./gradlew
-./gradlew clean build
-./gradlew test
-./gradlew bootRun --args='--spring.profiles.active=local'
+- 컨테이너가 정상 실행되는지 확인하는 검사와 테스트 실행은 별개임. 배포에 성공했다고 백엔드나 화면 테스트도 통과했다고 보고하지 말 것
+- 크롤러 한 대가 dev, prod 큐를 함께 처리함. 크롤러 비밀값은 common Vault 에서 읽음
+- Dokku 는 새 컨테이너가 헬스체크를 통과할 때까지 이전 컨테이너를 유지하고, 전환 뒤에도 잠시(기본 60초) 함께 실행함. 백엔드는 기동할 때 Flyway 마이그레이션을 실행하므로 컬럼 이름 변경이나 삭제가
+  들어간 배포는 이 사이 이전 컨테이너에서 오류가 나고, 새 컨테이너 기동이 실패하면 이전 컨테이너가 바뀐 스키마로 계속 동작함
+- OCI 설정 누락은 이미지 검사에서 잡히지 않고, 크롤러 이미지 검사는 모듈을 불러오기만 하고 브라우저 실행과 OCI 연결은 하지 않음
+- 배포 이미지는 arm64 로 빌드함. 크롤러에 네이티브 모듈을 추가하거나 Playwright 이미지의 Node 버전을 바꾸면 linux-arm64 prebuilt 바이너리가 있는지 확인
+- `infra/` 스크립트는 워크플로가 실행하지 않음. 크롤러 호스트를 새로 만들거나 Docker 를 다시 설치하면 사용자가 호스트에서 직접 실행해야 함. 방화벽이 빠지면 크롤러가 기동을 거부해 배포가 실패하고
+  이전 크롤러가 계속 동작함
 
-# Frontend: CI uses Node 20
-cd frontend
-npm ci
-npm run lint
-npm run build
-npm run dev
+# 검증과 지침 관리
 
-# Backend image
-docker build --build-arg SPRING_PROFILE=dev \
-  -t watchtower-backend-dev:tag backend
-```
-
-## NOTES
-
-- Dev/local Spring profiles import AWS Parameter Store and use PostgreSQL with
-  `ddl-auto=create`; the default profile uses `validate`.
-- No `application-prod.yaml` exists. Production depends on common/external
-  configuration.
-- The only backend test is a Spring context-load smoke test; frontend has no
-  tests.
-- `HtmlCondition` and `RegexCondition` currently share the `REGEX` JPA
-  discriminator; treat this as a pre-existing defect, not a convention.
-- Backend success and frontend success envelopes align around `data`, but
-  backend errors expose `statusCode/message` while the frontend expects nested
-  `error.code/message`.
+- 바꾼 기능이 제대로 동작하는지 확인하려면 테스트를 실행. 문서만 수정했다면 내용과 경로를 확인하고, 전체 빌드나 테스트를 돌리지 않음
+- 이 문서에는 코드만 읽어서는 놓치기 쉬운 주의사항을 적음. 폴더 구조, 기술 버전, 함수 설명, 테스트 목록등은 작성하지 않음
+- 만약 현재 문서와 코드의 불일치가 파악되면 사용자에게 문서를 업데이트 하도록 반드시 알릴것 
