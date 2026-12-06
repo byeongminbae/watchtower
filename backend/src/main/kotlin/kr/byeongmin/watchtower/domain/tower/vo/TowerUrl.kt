@@ -1,7 +1,7 @@
 package kr.byeongmin.watchtower.domain.tower.vo
 
 import com.fasterxml.jackson.annotation.JsonCreator
-import kr.byeongmin.watchtower.external.dns.DnsResolver
+import kr.byeongmin.watchtower.global.port.dns.DnsResolver
 import kr.byeongmin.watchtower.global.utils.isNull
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException

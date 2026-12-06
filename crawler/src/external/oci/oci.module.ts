@@ -1,10 +1,25 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { AuthenticationDetailsProvider } from 'oci-common';
 import { ObjectStorageClient } from 'oci-objectstorage';
+import { QueueClient } from 'oci-queue';
 import type { RuntimeConfig } from '../../config/profile.js';
 import { CrawlEnvironment, CrawlEnvironments } from '../../crawl/crawl-environment.js';
+import { CrawlRequestMessage } from '../../crawl/dto/crawl-request-message.dto.js';
+import type { CrawlResultMessage } from '../../crawl/dto/crawl-result-message.dto.js';
 import { OciObjectStorage } from './oci-object-storage.js';
-import { OciQueue } from './oci-queue.js';
+import { OciRequestQueue } from './oci-request-queue.js';
+import { OciResultQueue } from './oci-result-queue.js';
+
+/** 큐마다 메시지 엔드포인트가 다를 수 있어 큐마다 클라이언트를 따로 둠 */
+function createQueueClient(
+  authenticationDetailsProvider: AuthenticationDetailsProvider,
+  endpoint: string,
+): QueueClient {
+  const queueClient = new QueueClient({ authenticationDetailsProvider });
+  queueClient.endpoint = endpoint;
+  return queueClient;
+}
 
 @Module({
   providers: [
@@ -19,15 +34,14 @@ import { OciQueue } from './oci-queue.js';
           configService.get('environments', { infer: true }).map((environmentConfig) => {
             return new CrawlEnvironment(
               environmentConfig.deploymentEnvironment,
-              OciQueue.of(
-                authenticationDetailsProvider,
+              new OciRequestQueue(
+                createQueueClient(authenticationDetailsProvider, environmentConfig.requestQueueEndpoint),
                 environmentConfig.requestQueueId,
-                environmentConfig.requestQueueEndpoint,
+                (json) => CrawlRequestMessage.from(json),
               ),
-              OciQueue.of(
-                authenticationDetailsProvider,
+              new OciResultQueue<CrawlResultMessage>(
+                createQueueClient(authenticationDetailsProvider, environmentConfig.resultQueueEndpoint),
                 environmentConfig.resultQueueId,
-                environmentConfig.resultQueueEndpoint,
               ),
               new OciObjectStorage(objectStorageClient, objectStorageNamespace, environmentConfig.bucketName),
             );

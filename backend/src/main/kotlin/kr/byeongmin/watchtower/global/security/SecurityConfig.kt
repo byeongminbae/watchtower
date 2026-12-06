@@ -1,6 +1,6 @@
 package kr.byeongmin.watchtower.global.security
 
-import kr.byeongmin.watchtower.global.alert.AdminNotifier
+import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration

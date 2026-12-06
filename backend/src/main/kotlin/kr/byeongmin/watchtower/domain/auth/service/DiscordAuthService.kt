@@ -6,10 +6,10 @@ import kr.byeongmin.watchtower.domain.member.accessor.MemberAccessor
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.subscription.accessor.PlanAccessor
 import kr.byeongmin.watchtower.domain.subscription.enums.PlanType
-import kr.byeongmin.watchtower.external.discord.client.DiscordClient
-import kr.byeongmin.watchtower.external.discord.dto.DiscordUserResponseDto
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.entity.persistedId
+import kr.byeongmin.watchtower.global.port.account.AccountProvider
+import kr.byeongmin.watchtower.global.port.account.ProviderAccount
 import kr.byeongmin.watchtower.global.security.LoginErrorCode
 import kr.byeongmin.watchtower.global.security.MemberPrinciple
 import kr.byeongmin.watchtower.global.utils.isNotNull
@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional
 
 @Service
 class DiscordAuthService(
-    private val discordClient: DiscordClient,
+    private val accountProvider: AccountProvider,
     private val memberAccessor: MemberAccessor,
     private val discordAccountAccessor: DiscordAccountAccessor,
     private val planAccessor: PlanAccessor,
@@ -36,17 +36,17 @@ class DiscordAuthService(
     override fun loadUser(userRequest: OAuth2UserRequest): OAuth2User {
         val accessToken = userRequest.accessToken.tokenValue
         try {
-            val discordUser = discordClient.fetchUser(accessToken)
+            val providerAccount = accountProvider.fetchAccount(accessToken)
             val signedInMember = SecurityContextHolder.getContext().authentication?.principal as? MemberPrinciple
             if (signedInMember.isNotNull()) {
                 throwIfMemberHasDiscordAccount(signedInMember.memberId)
-                throwIfLinkedToOtherMember(discordUser.id)
-                saveDiscordAccount(memberAccessor.getMember(signedInMember.memberId), discordUser.id, accessToken)
+                throwIfLinkedToOtherMember(providerAccount.id)
+                saveDiscordAccount(memberAccessor.getMember(signedInMember.memberId), providerAccount.id, accessToken)
                 return signedInMember
             }
 
-            val member = discordAccountAccessor.findDiscordAccount(discordUser.id)?.member
-                ?: signUpWithDiscord(discordUser).also { saveDiscordAccount(it, discordUser.id, accessToken) }
+            val member = discordAccountAccessor.findDiscordAccount(providerAccount.id)?.member
+                ?: signUpWithDiscord(providerAccount).also { saveDiscordAccount(it, providerAccount.id, accessToken) }
             return signIn(member)
         } catch (exception: AuthenticationException) {
             throw exception
@@ -74,14 +74,14 @@ class DiscordAuthService(
         }
     }
 
-    private fun signUpWithDiscord(discordUser: DiscordUserResponseDto): Member {
+    private fun signUpWithDiscord(providerAccount: ProviderAccount): Member {
         val freePlan = planAccessor.findPlan(PlanType.FREE)
             ?: throw IllegalStateException("DB 에 무료 플랜이 존재하지 않음")
 
         return memberAccessor.save(
             Member.of(
-                nickname = discordUser.getDisplayName(),
-                profileImageUrl = discordUser.getAvatarUrl(),
+                nickname = providerAccount.displayName,
+                profileImageUrl = providerAccount.avatarUrl,
                 lastSignInAt = timeProvider.now(),
                 plan = freePlan,
             ),
@@ -89,7 +89,7 @@ class DiscordAuthService(
     }
 
     private fun saveDiscordAccount(member: Member, discordUserId: String, accessToken: String) {
-        discordClient.addGuildMember(discordUserId, accessToken)
+        accountProvider.allowDirectMessages(discordUserId, accessToken)
         discordAccountAccessor.save(DiscordAccount.of(member = member, providerId = discordUserId))
     }
 }

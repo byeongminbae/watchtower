@@ -3,11 +3,10 @@ package kr.byeongmin.watchtower.domain.tower.service
 import kr.byeongmin.watchtower.domain.member.policy.MemberPolicy
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
-import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.entity.persistedId
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -16,11 +15,10 @@ import java.util.concurrent.TimeUnit
 
 /** 더 이상 사용되지 않는 타워 관련 리소스를 정리 */
 @Service
-@ConditionalOnProperty(name = [SnapshotStorageClient.ENABLED_PROPERTY], havingValue = "true", matchIfMissing = true)
 class TowerMaintenanceService(
     private val towerSnapshotAccessor: TowerSnapshotAccessor,
     private val towerAccessor: TowerAccessor,
-    private val snapshotStorageClient: SnapshotStorageClient,
+    private val objectStorage: ObjectStorage,
     private val transactionTemplate: TransactionTemplate,
     private val timeProvider: TimeProvider,
 ) {
@@ -45,7 +43,7 @@ class TowerMaintenanceService(
 
             expiredSnapshots
                 .flatMap { it.getAllObjectNames() }
-                .forEach { snapshotStorageClient.deleteObject(it) }
+                .forEach { objectStorage.deleteObject(it) }
 
             deletedCount += transactionTemplate.execute {
                 towerSnapshotAccessor.deleteSnapshots(

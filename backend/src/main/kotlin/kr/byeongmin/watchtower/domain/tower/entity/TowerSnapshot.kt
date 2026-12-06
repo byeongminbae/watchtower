@@ -12,11 +12,11 @@ import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
-import kr.byeongmin.watchtower.domain.tower.vo.ObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.TextHash
 import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
 import kr.byeongmin.watchtower.global.entity.Base
+import kr.byeongmin.watchtower.global.port.storage.ObjectName
 import java.time.LocalDateTime
 
 /**

@@ -1,6 +1,6 @@
 package kr.byeongmin.watchtower.domain.tower.vo
 
-import kr.byeongmin.watchtower.external.dns.DnsResolver
+import kr.byeongmin.watchtower.global.port.dns.DnsResolver
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource

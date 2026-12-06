@@ -1,7 +1,7 @@
 package kr.byeongmin.watchtower.global.config
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kr.byeongmin.watchtower.global.alert.AdminNotifier
+import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import org.springframework.boot.task.ThreadPoolTaskSchedulerCustomizer
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration

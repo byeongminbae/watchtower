@@ -6,7 +6,7 @@ import type { RuntimeConfig } from '../config/profile.js';
 import * as Policy from '../config/policy.js';
 import { type CrawlEnvironment, CrawlEnvironments } from './crawl-environment.js';
 import { CrawlService } from './crawl.service.js';
-import { CrawlRequestMessage } from './dto/crawl-request-message.dto.js';
+import type { CrawlRequestMessage } from './dto/crawl-request-message.dto.js';
 import type { ReceivedMessage } from './interfaces/queue.js';
 
 /**
@@ -79,9 +79,12 @@ export class CrawlRequestConsumer implements OnApplicationBootstrap, BeforeAppli
     return Math.min(this.crawlConcurrencyLimit.getValue(), Policy.QUEUE_BATCH_SIZE);
   }
 
-  private async receiveMessages(environment: CrawlEnvironment, limit: number): Promise<ReceivedMessage[]> {
+  private async receiveMessages(
+    environment: CrawlEnvironment,
+    limit: number,
+  ): Promise<ReceivedMessage<CrawlRequestMessage>[]> {
     try {
-      return await environment.requestQueue.receive(limit);
+      return await environment.requestQueue.receiveMessages(limit);
     } catch (error) {
       this.logger.error(`[${environment.deploymentEnvironment}] 크롤링 요청 수신 실패`, error);
       await sleep(Policy.QUEUE_RETRY_DELAY_MILLIS);
@@ -89,16 +92,11 @@ export class CrawlRequestConsumer implements OnApplicationBootstrap, BeforeAppli
     }
   }
 
-  private async crawlAndPublishResult(environment: CrawlEnvironment, receivedMessage: ReceivedMessage): Promise<void> {
-    const request = CrawlRequestMessage.from(receivedMessage.content);
-    if (request === null) {
-      this.logger.error(
-        `[${environment.deploymentEnvironment}] 형식이 잘못된 크롤링 요청. dead letter queue 로 이동할 때까지 완료 처리하지 않음`,
-        { content: receivedMessage.content, deliveryCount: receivedMessage.deliveryCount },
-      );
-      return;
-    }
-
+  private async crawlAndPublishResult(
+    environment: CrawlEnvironment,
+    receivedMessage: ReceivedMessage<CrawlRequestMessage>,
+  ): Promise<void> {
+    const request = receivedMessage.content;
     try {
       const result = await this.crawlService.crawl(request, environment);
       environment.publishResult(receivedMessage.receipt, result);

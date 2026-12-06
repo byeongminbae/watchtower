@@ -1,10 +1,12 @@
 import { Logger } from '@nestjs/common';
 import * as Policy from '../config/policy.js';
+import type { CrawlRequestMessage } from './dto/crawl-request-message.dto.js';
+import type { CrawlResultMessage } from './dto/crawl-result-message.dto.js';
 import type { RequestQueue, ResultQueue } from './interfaces/queue.js';
 
 interface BatchItem {
   readonly requestReceipt: string;
-  readonly resultContent: string;
+  readonly result: CrawlResultMessage;
 }
 
 /**
@@ -19,12 +21,12 @@ export class CrawlResultBatchProducer {
   private readonly inProgressPublishes = new Set<Promise<void>>();
 
   constructor(
-    private readonly requestQueue: RequestQueue,
-    private readonly resultQueue: ResultQueue,
+    private readonly requestQueue: RequestQueue<CrawlRequestMessage>,
+    private readonly resultQueue: ResultQueue<CrawlResultMessage>,
   ) {}
 
-  add(requestReceipt: string, resultContent: string): void {
-    this.pendingItems.push({ requestReceipt, resultContent });
+  add(requestReceipt: string, result: CrawlResultMessage): void {
+    this.pendingItems.push({ requestReceipt, result });
     if (this.pendingItems.length >= Policy.QUEUE_BATCH_SIZE) {
       void this.flush();
       return;
@@ -55,14 +57,14 @@ export class CrawlResultBatchProducer {
 
   private async publishResultsThenCompleteRequests(batchItems: BatchItem[]): Promise<void> {
     try {
-      await this.resultQueue.publishAll(batchItems.map(({ resultContent }) => resultContent));
+      await this.resultQueue.sendMessages(batchItems.map(({ result }) => result));
     } catch (error) {
       this.logger.error(`결과 ${String(batchItems.length)}건 발행 실패. 요청을 다시 전달받아 처리함`, error);
       return;
     }
 
     try {
-      await this.requestQueue.completeAll(batchItems.map(({ requestReceipt }) => requestReceipt));
+      await this.requestQueue.deleteMessages(batchItems.map(({ requestReceipt }) => requestReceipt));
     } catch (error) {
       this.logger.error(`요청 ${String(batchItems.length)}건 완료 처리 실패. 같은 결과가 다시 발행될 수 있음`, error);
     }

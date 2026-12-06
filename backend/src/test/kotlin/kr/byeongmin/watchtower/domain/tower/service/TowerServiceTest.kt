@@ -6,7 +6,6 @@ import kr.byeongmin.watchtower.domain.subscription.entity.Plan
 import kr.byeongmin.watchtower.domain.tower.accessor.DetectionConditionAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
-import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.dto.KeywordConditionCreateRequestDto
 import kr.byeongmin.watchtower.domain.tower.dto.KeywordConditionResponseDto
 import kr.byeongmin.watchtower.domain.tower.dto.TowerCreateRequestDto
@@ -21,8 +20,9 @@ import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
-import kr.byeongmin.watchtower.external.dns.DnsResolver
-import kr.byeongmin.watchtower.external.google.GoogleFaviconClient
+import kr.byeongmin.watchtower.global.port.dns.DnsResolver
+import kr.byeongmin.watchtower.global.port.favicon.FaviconProvider
+import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -46,7 +46,6 @@ import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -56,12 +55,12 @@ class TowerServiceTest {
     private val detectionConditionAccessor = mock<DetectionConditionAccessor>()
     private val towerSnapshotAccessor = mock<TowerSnapshotAccessor>()
     private val memberAccessor = mock<MemberAccessor>()
-    private val googleFaviconClient = mock<GoogleFaviconClient>()
+    private val faviconProvider = mock<FaviconProvider>()
     private val dnsResolver = mock<DnsResolver> {
         on { resolveAll(any()) } doReturn listOf(InetAddress.ofLiteral("8.8.8.8"))
     }
     private val crawlRequestProducerService = mock<CrawlRequestProducerService>()
-    private val snapshotStorageClient = mock<SnapshotStorageClient>()
+    private val objectStorage = mock<ObjectStorage>()
     private val now = LocalDateTime.of(2026, 11, 3, 1, 0)
 
     private val towerService = TowerService(
@@ -69,10 +68,10 @@ class TowerServiceTest {
         detectionConditionAccessor = detectionConditionAccessor,
         towerSnapshotAccessor = towerSnapshotAccessor,
         memberAccessor = memberAccessor,
-        googleFaviconClient = googleFaviconClient,
+        faviconProvider = faviconProvider,
         dnsResolver = dnsResolver,
         crawlRequestProducerService = crawlRequestProducerService,
-        snapshotStorageClient = snapshotStorageClient,
+        objectStorage = objectStorage,
     )
 
     private val ownerId = 21L
@@ -281,29 +280,6 @@ class TowerServiceTest {
     }
 
     @Test
-    fun `큐 기능이 꺼진 환경에서는 첫 크롤링을 요청할 수 없어서 타워 등록이 실패함`() {
-        // given
-        val queueDisabledTowerService = TowerService(
-            towerAccessor = towerAccessor,
-            detectionConditionAccessor = detectionConditionAccessor,
-            towerSnapshotAccessor = towerSnapshotAccessor,
-            memberAccessor = memberAccessor,
-            googleFaviconClient = googleFaviconClient,
-            dnsResolver = dnsResolver,
-            crawlRequestProducerService = null,
-            snapshotStorageClient = snapshotStorageClient,
-        )
-
-        // when
-        val result = runCatching {
-            queueDisabledTowerService.createTower(ownerId, towerCreateRequest)
-        }
-
-        // then
-        assertIs<IllegalStateException>(result.exceptionOrNull())
-    }
-
-    @Test
     fun `회원이 이미 등록한 타워 수를 기준으로 추가 등록 가능 여부를 판단함`() {
         // given
         whenever(towerAccessor.countOwnedTowers(ownerId))
@@ -341,7 +317,7 @@ class TowerServiceTest {
     @Test
     fun `타워를 등록하면 사이트의 파비콘도 함께 저장됨`() {
         // given
-        whenever(googleFaviconClient.buildFaviconUrl(towerCreateRequest.url.value))
+        whenever(faviconProvider.findUrl(towerCreateRequest.url.value))
             .thenReturn("https://www.google.com/s2/favicons?domain=byeongmin.kr&sz=128")
 
         // when
@@ -356,7 +332,7 @@ class TowerServiceTest {
     @Test
     fun `사이트의 파비콘을 구하지 못해도 타워를 등록할 수 있음`() {
         // given
-        whenever(googleFaviconClient.buildFaviconUrl(towerCreateRequest.url.value))
+        whenever(faviconProvider.findUrl(towerCreateRequest.url.value))
             .thenReturn(null)
 
         // when
@@ -740,7 +716,7 @@ class TowerServiceTest {
         verifyNoInteractions(
             memberAccessor,
             towerAccessor,
-            googleFaviconClient,
+            faviconProvider,
             detectionConditionAccessor,
         )
     }
@@ -769,7 +745,7 @@ class TowerServiceTest {
         verify(towerAccessor, never()).saveTower(any(), any())
         verifyNoInteractions(
             detectionConditionAccessor,
-            googleFaviconClient,
+            faviconProvider,
         )
     }
 }

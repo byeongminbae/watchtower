@@ -8,12 +8,12 @@ import kr.byeongmin.watchtower.domain.member.accessor.MemberAccessor
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.member.enums.MemberRole
 import kr.byeongmin.watchtower.domain.subscription.accessor.PlanAccessor
-import kr.byeongmin.watchtower.external.discord.client.DiscordClient
-import kr.byeongmin.watchtower.external.discord.dto.DiscordUserResponseDto
-import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.config.WebMvcConfig
 import kr.byeongmin.watchtower.global.exception.GlobalExceptionHandler
+import kr.byeongmin.watchtower.global.port.account.AccountProvider
+import kr.byeongmin.watchtower.global.port.account.ProviderAccount
+import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.utils.forceNotNull
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -103,7 +103,7 @@ class SessionAuthenticationTest {
     private lateinit var adminNotifier: AdminNotifier
 
     @Autowired
-    private lateinit var discordClient: DiscordClient
+    private lateinit var accountProvider: AccountProvider
 
     @Autowired
     private lateinit var discordAccountAccessor: DiscordAccountAccessor
@@ -121,20 +121,20 @@ class SessionAuthenticationTest {
         on { id } doReturn principal.memberId
         on { role } doReturn MemberRole.NORMAL
     }
-    private val discordUser = DiscordUserResponseDto("provider-id", "member", "회원", null)
-    private val discordAccount = DiscordAccount.of(member, discordUser.id)
+    private val providerAccount = ProviderAccount("provider-id", "회원", "https://cdn.discordapp.com/embed/avatars/0.png")
+    private val discordAccount = DiscordAccount.of(member, providerAccount.id)
 
     @BeforeEach
     fun setUp() {
-        reset(adminNotifier, discordClient, discordAccountAccessor, timeProvider, accessTokenResponseClient)
+        reset(adminNotifier, accountProvider, discordAccountAccessor, timeProvider, accessTokenResponseClient)
         whenever(accessTokenResponseClient.getTokenResponse(any())).thenReturn(
             OAuth2AccessTokenResponse.withToken("access")
                 .tokenType(OAuth2AccessToken.TokenType.BEARER)
                 .expiresIn(604800)
                 .build(),
         )
-        whenever(discordClient.fetchUser("access")).thenReturn(discordUser)
-        whenever(discordAccountAccessor.findDiscordAccount(discordUser.id))
+        whenever(accountProvider.fetchAccount("access")).thenReturn(providerAccount)
+        whenever(discordAccountAccessor.findDiscordAccount(providerAccount.id))
             .thenReturn(discordAccount)
         whenever(timeProvider.now()).thenReturn(LocalDateTime.of(2026, 10, 26, 12, 0))
         mvc = webAppContextSetup(context)
@@ -224,7 +224,7 @@ class SessionAuthenticationTest {
     @Test
     fun `로그인 처리 중 예상하지 못한 오류가 나면 프론트 로그인 콜백 화면으로 보내고 운영자에게 알림`() {
         // given
-        whenever(discordClient.fetchUser("access")).thenThrow(RestClientException("Discord 응답 실패"))
+        whenever(accountProvider.fetchAccount("access")).thenThrow(RestClientException("Discord 응답 실패"))
         val session = MockHttpSession()
         val state = startDiscordLogin(session)
 
@@ -243,7 +243,7 @@ class SessionAuthenticationTest {
 
         // then
         result.andExpect(redirectedUrl("$LOGIN_CALLBACK_URL?error=$AUTHORIZATION_REQUEST_NOT_FOUND"))
-        verifyNoInteractions(accessTokenResponseClient, discordClient)
+        verifyNoInteractions(accessTokenResponseClient, accountProvider)
     }
 
     @Test
@@ -257,7 +257,7 @@ class SessionAuthenticationTest {
 
         // then
         result.andExpect(redirectedUrl("$LOGIN_CALLBACK_URL?error=$AUTHORIZATION_REQUEST_NOT_FOUND"))
-        verifyNoInteractions(accessTokenResponseClient, discordClient)
+        verifyNoInteractions(accessTokenResponseClient, accountProvider)
     }
 
     @Test
@@ -479,7 +479,7 @@ class SessionAuthenticationTest {
         }
 
         @Bean
-        fun discordClient(): DiscordClient {
+        fun accountProvider(): AccountProvider {
             return mock()
         }
 

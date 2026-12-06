@@ -3,13 +3,14 @@ import { TimeProvider } from '../../src/common/time-provider.js';
 import { CrawlEnvironment } from '../../src/crawl/crawl-environment.js';
 import { CrawlService } from '../../src/crawl/crawl.service.js';
 import { CrawlRequestMessage } from '../../src/crawl/dto/crawl-request-message.dto.js';
+import type { CrawlResultMessage } from '../../src/crawl/dto/crawl-result-message.dto.js';
+import type { ObjectStorage } from '../../src/crawl/interfaces/object-storage.js';
 import {
   FetchedPage,
   type PageFetcher,
   PageFetchFailure,
   type Screenshot,
 } from '../../src/crawl/interfaces/page-fetcher.js';
-import type { PageContentStorage } from '../../src/crawl/interfaces/page-content-storage.js';
 import type { RequestQueue, ResultQueue } from '../../src/crawl/interfaces/queue.js';
 
 const extraction = {
@@ -20,18 +21,16 @@ const extraction = {
 };
 
 function createRequest(overrides: Record<string, unknown> = {}): CrawlRequestMessage {
-  const request = CrawlRequestMessage.from(
-    JSON.stringify({
-      towerId: 7,
-      url: 'https://example.com',
-      extraction,
-      triggeredByMemberId: 21,
-      previousTextHash: null,
-      previousImageHash: null,
-      jobStartedAt: JOB_STARTED_AT,
-      ...overrides,
-    }),
-  );
+  const request = CrawlRequestMessage.from({
+    towerId: 7,
+    url: 'https://example.com',
+    extraction,
+    triggeredByMemberId: 21,
+    previousTextHash: null,
+    previousImageHash: null,
+    jobStartedAt: JOB_STARTED_AT,
+    ...overrides,
+  });
   assert.isNotNull(request);
   return request;
 }
@@ -70,21 +69,37 @@ function fetcherReturning(text: string, screenshot: Screenshot | null = SCREENSH
   };
 }
 
-function createPageContentStorage(): PageContentStorage {
-  return {
-    saveText: vi.fn<PageContentStorage['saveText']>().mockResolvedValue(undefined),
-    saveScreenshot: vi.fn<PageContentStorage['saveScreenshot']>().mockResolvedValue(undefined),
-    saveHighlightableAreas: vi.fn<PageContentStorage['saveHighlightableAreas']>().mockResolvedValue(undefined),
-  };
+interface StoredObject {
+  readonly body: Buffer;
+  readonly contentType: string;
 }
 
-function devEnvironmentStoringIn(pageContentStorage: PageContentStorage): CrawlEnvironment {
-  const requestQueue: RequestQueue = {
-    receive: vi.fn<RequestQueue['receive']>().mockResolvedValue([]),
-    completeAll: vi.fn<RequestQueue['completeAll']>().mockResolvedValue(undefined),
+class InMemoryObjectStorage implements ObjectStorage {
+  readonly objects = new Map<string, StoredObject>();
+
+  putObject(objectName: string, body: Buffer, contentType: string): Promise<void> {
+    this.objects.set(objectName, { body, contentType });
+    return Promise.resolve();
+  }
+
+  objectNames(): string[] {
+    return [...this.objects.keys()];
+  }
+
+  textOf(objectName: string): string | undefined {
+    return this.objects.get(objectName)?.body.toString('utf-8');
+  }
+}
+
+function devEnvironmentStoringIn(objectStorage: ObjectStorage): CrawlEnvironment {
+  const requestQueue: RequestQueue<CrawlRequestMessage> = {
+    receiveMessages: vi.fn<RequestQueue<CrawlRequestMessage>['receiveMessages']>().mockResolvedValue([]),
+    deleteMessages: vi.fn<RequestQueue<CrawlRequestMessage>['deleteMessages']>().mockResolvedValue(undefined),
   };
-  const resultQueue: ResultQueue = { publishAll: vi.fn<ResultQueue['publishAll']>().mockResolvedValue(undefined) };
-  return new CrawlEnvironment('dev', requestQueue, resultQueue, pageContentStorage);
+  const resultQueue: ResultQueue<CrawlResultMessage> = {
+    sendMessages: vi.fn<ResultQueue<CrawlResultMessage>['sendMessages']>().mockResolvedValue(undefined),
+  };
+  return new CrawlEnvironment('dev', requestQueue, resultQueue, objectStorage);
 }
 
 describe('CrawlService', () => {
@@ -92,20 +107,26 @@ describe('CrawlService', () => {
     // given
     const request = createRequest();
     const pageFetcher = fetcherReturning('재입고 알림');
-    const pageContentStorage = createPageContentStorage();
+    const objectStorage = new InMemoryObjectStorage();
     const crawlService = new CrawlService(pageFetcher, createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, devEnvironmentStoringIn(pageContentStorage));
+    const result = await crawlService.crawl(request, devEnvironmentStoringIn(objectStorage));
 
     // then
     expect(pageFetcher.fetchPage).toHaveBeenCalledWith('https://example.com', extraction);
-    expect(pageContentStorage.saveText).toHaveBeenCalledWith(TEXT_OBJECT_NAME, '재입고 알림');
-    expect(pageContentStorage.saveScreenshot).toHaveBeenCalledWith(SCREENSHOT_OBJECT_NAME, SCREENSHOT.png);
-    expect(pageContentStorage.saveHighlightableAreas).toHaveBeenCalledWith(
-      HIGHLIGHTABLE_AREAS_OBJECT_NAME,
-      SCREENSHOT.highlightableAreas,
-    );
+    expect(objectStorage.objects.get(TEXT_OBJECT_NAME)).toEqual({
+      body: Buffer.from('재입고 알림', 'utf-8'),
+      contentType: 'text/plain; charset=utf-8',
+    });
+    expect(objectStorage.objects.get(SCREENSHOT_OBJECT_NAME)).toEqual({
+      body: SCREENSHOT.png,
+      contentType: 'image/png',
+    });
+    const highlightableAreas = objectStorage.objects.get(HIGHLIGHTABLE_AREAS_OBJECT_NAME);
+    assert.isDefined(highlightableAreas);
+    expect(highlightableAreas.contentType).toBe('application/json');
+    expect(JSON.parse(highlightableAreas.body.toString('utf-8'))).toEqual(SCREENSHOT.highlightableAreas);
     expect(result).toEqual({
       towerId: 7,
       requestedUrl: 'https://example.com',
@@ -130,16 +151,15 @@ describe('CrawlService', () => {
 
   it('스크린샷을 찍지 못한 페이지는 텍스트만 저장하고 스크린샷과 칠할 수 있는 영역 저장 위치 없이 결과를 돌려줌', async () => {
     // given
-    const pageContentStorage = createPageContentStorage();
+    const objectStorage = new InMemoryObjectStorage();
     const crawlService = new CrawlService(fetcherReturning('재입고 알림', null), createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(createRequest(), devEnvironmentStoringIn(pageContentStorage));
+    const result = await crawlService.crawl(createRequest(), devEnvironmentStoringIn(objectStorage));
 
     // then
-    expect(pageContentStorage.saveText).toHaveBeenCalledWith(TEXT_OBJECT_NAME, '재입고 알림');
-    expect(pageContentStorage.saveScreenshot).not.toHaveBeenCalled();
-    expect(pageContentStorage.saveHighlightableAreas).not.toHaveBeenCalled();
+    expect(objectStorage.objectNames()).toEqual([TEXT_OBJECT_NAME]);
+    expect(objectStorage.textOf(TEXT_OBJECT_NAME)).toBe('재입고 알림');
     expect(result).toMatchObject({
       pageContent: { textObjectName: TEXT_OBJECT_NAME, screenshotObjectName: null, highlightableAreasObjectName: null },
     });
@@ -152,7 +172,7 @@ describe('CrawlService', () => {
     const crawlService = new CrawlService(pageFetcher, createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, devEnvironmentStoringIn(createPageContentStorage()));
+    const result = await crawlService.crawl(request, devEnvironmentStoringIn(new InMemoryObjectStorage()));
 
     // then
     expect(pageFetcher.fetchPage).toHaveBeenCalledWith('https://example.com', {
@@ -165,16 +185,14 @@ describe('CrawlService', () => {
   it('받아온 텍스트와 이미지가 모두 직전 버전과 같으면 텍스트와 스크린샷과 칠할 수 있는 영역을 저장하지 않고 저장 위치 없이 해시만 담은 결과를 돌려줌', async () => {
     // given
     const request = createRequest({ previousTextHash: TEXT_HASH, previousImageHash: IMAGE_HASH });
-    const pageContentStorage = createPageContentStorage();
+    const objectStorage = new InMemoryObjectStorage();
     const crawlService = new CrawlService(fetcherReturning('재입고 알림'), createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, devEnvironmentStoringIn(pageContentStorage));
+    const result = await crawlService.crawl(request, devEnvironmentStoringIn(objectStorage));
 
     // then
-    expect(pageContentStorage.saveText).not.toHaveBeenCalled();
-    expect(pageContentStorage.saveScreenshot).not.toHaveBeenCalled();
-    expect(pageContentStorage.saveHighlightableAreas).not.toHaveBeenCalled();
+    expect(objectStorage.objectNames()).toEqual([]);
     expect(result).toMatchObject({
       crawlerResultCode: 'FETCHED',
       pageContent: {
@@ -190,14 +208,14 @@ describe('CrawlService', () => {
   it('텍스트는 직전 버전과 같아도 이미지가 바뀌면 직전 버전의 객체를 쓰지 않도록 텍스트를 새로 저장함', async () => {
     // given
     const request = createRequest({ previousTextHash: TEXT_HASH, previousImageHash: 'd'.repeat(64) });
-    const pageContentStorage = createPageContentStorage();
+    const objectStorage = new InMemoryObjectStorage();
     const crawlService = new CrawlService(fetcherReturning('재입고 알림'), createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, devEnvironmentStoringIn(pageContentStorage));
+    const result = await crawlService.crawl(request, devEnvironmentStoringIn(objectStorage));
 
     // then
-    expect(pageContentStorage.saveText).toHaveBeenCalledWith(TEXT_OBJECT_NAME, '재입고 알림');
+    expect(objectStorage.textOf(TEXT_OBJECT_NAME)).toBe('재입고 알림');
     expect(result).toMatchObject({
       pageContent: { textHash: TEXT_HASH, textObjectName: TEXT_OBJECT_NAME, imageHash: IMAGE_HASH },
     });
@@ -210,14 +228,14 @@ describe('CrawlService', () => {
       previousTextHash: DATE_TIME_IGNORED_TEXT_HASH,
       previousImageHash: IMAGE_HASH,
     });
-    const pageContentStorage = createPageContentStorage();
+    const objectStorage = new InMemoryObjectStorage();
     const crawlService = new CrawlService(fetcherReturning(TEXT_WITH_DATE_TIME), createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, devEnvironmentStoringIn(pageContentStorage));
+    const result = await crawlService.crawl(request, devEnvironmentStoringIn(objectStorage));
 
     // then
-    expect(pageContentStorage.saveText).not.toHaveBeenCalled();
+    expect(objectStorage.objectNames()).toEqual([]);
     expect(result).toMatchObject({
       pageContent: {
         textHash: TEXT_WITH_DATE_TIME_HASH,
@@ -233,14 +251,14 @@ describe('CrawlService', () => {
       previousTextHash: DATE_TIME_IGNORED_TEXT_HASH,
       previousImageHash: IMAGE_HASH,
     });
-    const pageContentStorage = createPageContentStorage();
+    const objectStorage = new InMemoryObjectStorage();
     const crawlService = new CrawlService(fetcherReturning(TEXT_WITH_DATE_TIME), createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, devEnvironmentStoringIn(pageContentStorage));
+    const result = await crawlService.crawl(request, devEnvironmentStoringIn(objectStorage));
 
     // then
-    expect(pageContentStorage.saveText).toHaveBeenCalledWith(TEXT_OBJECT_NAME, TEXT_WITH_DATE_TIME);
+    expect(objectStorage.textOf(TEXT_OBJECT_NAME)).toBe(TEXT_WITH_DATE_TIME);
     expect(result).toMatchObject({
       pageContent: {
         textHash: TEXT_WITH_DATE_TIME_HASH,
@@ -253,14 +271,14 @@ describe('CrawlService', () => {
   it('날짜와 시간을 무시해도 저장하는 텍스트는 원문 그대로임', async () => {
     // given
     const request = createRequest({ extraction: { ...extraction, ignoreDateTime: true } });
-    const pageContentStorage = createPageContentStorage();
+    const objectStorage = new InMemoryObjectStorage();
     const crawlService = new CrawlService(fetcherReturning(TEXT_WITH_DATE_TIME), createTimeProvider());
 
     // when
-    await crawlService.crawl(request, devEnvironmentStoringIn(pageContentStorage));
+    await crawlService.crawl(request, devEnvironmentStoringIn(objectStorage));
 
     // then
-    expect(pageContentStorage.saveText).toHaveBeenCalledWith(TEXT_OBJECT_NAME, TEXT_WITH_DATE_TIME);
+    expect(objectStorage.textOf(TEXT_OBJECT_NAME)).toBe(TEXT_WITH_DATE_TIME);
   });
 
   it('스크린샷을 찍지 못한 페이지는 요청을 받은 환경과 타워를 붙여 관리자에게 알리고 스크린샷 없이 결과를 돌려줌', async () => {
@@ -271,19 +289,19 @@ describe('CrawlService', () => {
         .fn<PageFetcher['fetchPage']>()
         .mockResolvedValue(new FetchedPage('https://example.com/moved', 200, '재입고 알림', null, null, captureError)),
     };
-    const pageContentStorage = createPageContentStorage();
+    const objectStorage = new InMemoryObjectStorage();
     const loggedError = vi.spyOn(Logger.prototype, 'error').mockReturnValue(undefined);
     const crawlService = new CrawlService(pageFetcher, createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(createRequest(), devEnvironmentStoringIn(pageContentStorage));
+    const result = await crawlService.crawl(createRequest(), devEnvironmentStoringIn(objectStorage));
 
     // then
     expect(loggedError).toHaveBeenCalledWith(
       '[dev] 스크린샷 캡처 실패. 스크린샷 없이 크롤링 결과를 보냄',
       expect.objectContaining({ towerId: 7, error: captureError }),
     );
-    expect(pageContentStorage.saveScreenshot).not.toHaveBeenCalled();
+    expect(objectStorage.objectNames()).toEqual([TEXT_OBJECT_NAME]);
     expect(result).toMatchObject({
       crawlerResultCode: 'FETCHED',
       pageContent: { textObjectName: TEXT_OBJECT_NAME, screenshotObjectName: null },
@@ -295,14 +313,14 @@ describe('CrawlService', () => {
     const pageFetcher: PageFetcher = {
       fetchPage: vi.fn<PageFetcher['fetchPage']>().mockResolvedValue(new PageFetchFailure('URL_NOT_ALLOWED')),
     };
-    const pageContentStorage = createPageContentStorage();
+    const objectStorage = new InMemoryObjectStorage();
     const crawlService = new CrawlService(pageFetcher, createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(createRequest(), devEnvironmentStoringIn(pageContentStorage));
+    const result = await crawlService.crawl(createRequest(), devEnvironmentStoringIn(objectStorage));
 
     // then
-    expect(pageContentStorage.saveText).not.toHaveBeenCalled();
+    expect(objectStorage.objectNames()).toEqual([]);
     expect(result).toMatchObject({
       crawlerResultCode: 'URL_NOT_ALLOWED',
       triggeredByMemberId: 21,

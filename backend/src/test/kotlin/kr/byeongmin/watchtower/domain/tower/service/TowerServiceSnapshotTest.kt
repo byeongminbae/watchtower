@@ -2,10 +2,10 @@ package kr.byeongmin.watchtower.domain.tower.service
 
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
-import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
+import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
@@ -22,7 +22,7 @@ import kotlin.test.assertFailsWith
 class TowerServiceSnapshotTest {
     private val towerAccessor = mock<TowerAccessor>()
     private val towerSnapshotAccessor = mock<TowerSnapshotAccessor>()
-    private val snapshotStorageClient = mock<SnapshotStorageClient>()
+    private val objectStorage = mock<ObjectStorage>()
     private val now = LocalDateTime.of(2026, 11, 3, 1, 0)
 
     private val towerService = TowerService(
@@ -30,10 +30,10 @@ class TowerServiceSnapshotTest {
         detectionConditionAccessor = mock(),
         towerSnapshotAccessor = towerSnapshotAccessor,
         memberAccessor = mock(),
-        googleFaviconClient = mock(),
+        faviconProvider = mock(),
         dnsResolver = mock(),
         crawlRequestProducerService = mock(),
-        snapshotStorageClient = snapshotStorageClient,
+        objectStorage = objectStorage,
     )
 
     private val ownerId = 21L
@@ -103,7 +103,7 @@ class TowerServiceSnapshotTest {
 
         // then
         assertEquals(listOf(true, false), response.map { it.hasHighlightedScreenshot })
-        verifyNoInteractions(snapshotStorageClient)
+        verifyNoInteractions(objectStorage)
     }
 
     @Test
@@ -115,7 +115,7 @@ class TowerServiceSnapshotTest {
             on { highlightedScreenshotObjectName } doReturn objectName
         }
         whenever(towerSnapshotAccessor.getSnapshot(tower, 11L)).thenReturn(snapshot)
-        whenever(snapshotStorageClient.getScreenshotBytes(objectName)).thenReturn(png)
+        whenever(objectStorage.getObject(objectName)).thenReturn(png)
 
         // when
         val result = towerService.getHighlightedScreenshotBytes(ownerId, towerId, 11L)
@@ -133,7 +133,7 @@ class TowerServiceSnapshotTest {
 
         // then
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
-        verifyNoInteractions(towerSnapshotAccessor, snapshotStorageClient)
+        verifyNoInteractions(towerSnapshotAccessor, objectStorage)
     }
 
     @Test
@@ -151,7 +151,7 @@ class TowerServiceSnapshotTest {
 
         // then
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
-        verifyNoInteractions(snapshotStorageClient)
+        verifyNoInteractions(objectStorage)
     }
 
     @Test

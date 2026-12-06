@@ -1,9 +1,9 @@
 package kr.byeongmin.watchtower.domain.member.sender
 
-import kr.byeongmin.watchtower.domain.auth.accessor.DiscordAccountAccessor
-import kr.byeongmin.watchtower.domain.auth.entity.DiscordAccount
+import kr.byeongmin.watchtower.domain.auth.accessor.SocialAccountAccessor
+import kr.byeongmin.watchtower.domain.auth.entity.SocialAccount
+import kr.byeongmin.watchtower.domain.auth.notifier.SocialAccountNotifier
 import kr.byeongmin.watchtower.domain.member.entity.Member
-import kr.byeongmin.watchtower.external.discord.client.DiscordClient
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -16,11 +16,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class MemberNotificationSenderTest {
-    private val discordAccountAccessor = mock<DiscordAccountAccessor>()
-    private val discordClient = mock<DiscordClient>()
+    private val socialAccountAccessor = mock<SocialAccountAccessor>()
+    private val socialAccountNotifier = mock<SocialAccountNotifier>()
     private val memberNotificationSender = MemberNotificationSender(
-        discordAccountAccessor = discordAccountAccessor,
-        discordClient = discordClient,
+        socialAccountAccessor = socialAccountAccessor,
+        socialAccountNotifier = socialAccountNotifier,
     )
 
     private val memberId = 21L
@@ -30,26 +30,26 @@ class MemberNotificationSenderTest {
     }
 
     @Test
-    fun `테스트 알림은 회원에 연결된 Discord 계정의 DM 으로 닉네임을 담아 바로 보냄`() {
+    fun `테스트 알림은 회원에 연결된 모든 소셜 계정으로 닉네임을 담아 스크린샷 없이 바로 보냄`() {
         // given
-        val discordUserId = "80351110224678912"
-        val discordAccount = DiscordAccount.of(member, discordUserId)
-        whenever(discordAccountAccessor.getDiscordAccountOfMember(memberId)).thenReturn(discordAccount)
+        val discordAccount = mock<SocialAccount>()
+        val otherProviderAccount = mock<SocialAccount>()
+        whenever(socialAccountAccessor.getSocialAccountsOfMember(memberId))
+            .thenReturn(listOf(discordAccount, otherProviderAccount))
+        val content = "### 넬리 님! 테스트 알림이 잘 도착했어요\n지켜보는 페이지에 변화가 생기면 이렇게 알려드릴게요."
 
         // when
         memberNotificationSender.sendTestNotification(member)
 
         // then
-        verify(discordClient).sendMessage(
-            discordUserId,
-            "### 넬리 님! 테스트 알림이 잘 도착했어요\n지켜보는 페이지에 변화가 생기면 이렇게 알려드릴게요.",
-        )
+        verify(discordAccount).sendNotification(socialAccountNotifier, content, null)
+        verify(otherProviderAccount).sendNotification(socialAccountNotifier, content, null)
     }
 
     @Test
     fun `알림을 받을 계정이 연결되어 있지 않으면 테스트 알림을 보낼 수 없음`() {
         // given
-        whenever(discordAccountAccessor.getDiscordAccountOfMember(memberId))
+        whenever(socialAccountAccessor.getSocialAccountsOfMember(memberId))
             .thenThrow(ResponseStatusException(HttpStatus.CONFLICT))
 
         // when
@@ -59,6 +59,6 @@ class MemberNotificationSenderTest {
 
         // then
         assertEquals(HttpStatus.CONFLICT, exception.statusCode)
-        verifyNoInteractions(discordClient)
+        verifyNoInteractions(socialAccountNotifier)
     }
 }

@@ -9,11 +9,11 @@ import kr.byeongmin.watchtower.domain.notification.accessor.NotificationDelivery
 import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.notification.entity.NotificationDelivery
 import kr.byeongmin.watchtower.domain.notification.event.NotificationDeliverySucceededEvent
-import kr.byeongmin.watchtower.domain.notification.exception.RecipientUnreachableException
-import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
-import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
+import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
+import kr.byeongmin.watchtower.global.port.messenger.RecipientUnreachableException
+import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
@@ -42,7 +42,7 @@ class NotificationServiceTest {
     private val notificationDeliveryAccessor = mock<NotificationDeliveryAccessor>()
     private val socialAccountAccessor = mock<SocialAccountAccessor>()
     private val socialAccountNotifier = mock<SocialAccountNotifier>()
-    private val snapshotStorageClient = mock<SnapshotStorageClient>()
+    private val objectStorage = mock<ObjectStorage>()
     private val eventPublisher = mock<ApplicationEventPublisher>()
     private val adminNotifier = mock<AdminNotifier>()
     private val transactionManager = mock<PlatformTransactionManager> {
@@ -57,7 +57,7 @@ class NotificationServiceTest {
         notificationDeliveryAccessor = notificationDeliveryAccessor,
         socialAccountAccessor = socialAccountAccessor,
         socialAccountNotifier = socialAccountNotifier,
-        snapshotStorageClient = snapshotStorageClient,
+        objectStorage = objectStorage,
         transactionTemplate = TransactionTemplate(transactionManager),
         eventPublisher = eventPublisher,
         adminNotifier = adminNotifier,
@@ -159,7 +159,7 @@ class NotificationServiceTest {
         whenever(
             notificationDeliveryAccessor.findFirstSendableDeliveryForUpdate(now),
         ).thenReturn(deliveryWithScreenshot, null)
-        whenever(snapshotStorageClient.getScreenshotBytes(screenshotObjectName)).thenReturn(screenshot)
+        whenever(objectStorage.getObject(screenshotObjectName)).thenReturn(screenshot)
 
         // when
         notificationService.sendPendingDeliveries()

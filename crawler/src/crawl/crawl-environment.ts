@@ -1,8 +1,9 @@
 import type { DeploymentEnvironment } from '../config/profile.js';
 import { CrawlResultBatchProducer } from './crawl-result-batch-producer.js';
+import type { CrawlRequestMessage } from './dto/crawl-request-message.dto.js';
 import type { CrawlResultMessage } from './dto/crawl-result-message.dto.js';
+import type { ObjectStorage } from './interfaces/object-storage.js';
 import type { RequestQueue, ResultQueue } from './interfaces/queue.js';
-import type { PageContentStorage } from './interfaces/page-content-storage.js';
 
 /**
  * 크롤러는 dev, prod 요청을 한 프로세스에서 처리하지만 결과가 섞이면 안되기 때문에 환경마다 하나씩 만들어짐
@@ -14,15 +15,15 @@ export class CrawlEnvironment {
 
   constructor(
     readonly deploymentEnvironment: DeploymentEnvironment,
-    readonly requestQueue: RequestQueue,
-    resultQueue: ResultQueue,
-    readonly pageContentStorage: PageContentStorage,
+    readonly requestQueue: RequestQueue<CrawlRequestMessage>,
+    resultQueue: ResultQueue<CrawlResultMessage>,
+    readonly objectStorage: ObjectStorage,
   ) {
     this.resultBatchProducer = new CrawlResultBatchProducer(requestQueue, resultQueue);
   }
 
   publishResult(requestReceipt: string, result: CrawlResultMessage): void {
-    this.resultBatchProducer.add(requestReceipt, JSON.stringify(result));
+    this.resultBatchProducer.add(requestReceipt, result);
   }
 
   async publishRemainingResults(): Promise<void> {

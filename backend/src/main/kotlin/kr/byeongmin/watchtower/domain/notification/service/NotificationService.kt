@@ -8,13 +8,12 @@ import kr.byeongmin.watchtower.domain.notification.accessor.NotificationDelivery
 import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.notification.entity.NotificationDelivery
 import kr.byeongmin.watchtower.domain.notification.event.NotificationDeliverySucceededEvent
-import kr.byeongmin.watchtower.domain.notification.exception.RecipientUnreachableException
-import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
-import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.entity.persistedId
-import kr.byeongmin.watchtower.global.utils.forceNotNull
+import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
+import kr.byeongmin.watchtower.global.port.messenger.RecipientUnreachableException
+import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
@@ -27,7 +26,7 @@ class NotificationService(
     private val notificationDeliveryAccessor: NotificationDeliveryAccessor,
     private val socialAccountAccessor: SocialAccountAccessor,
     private val socialAccountNotifier: SocialAccountNotifier,
-    private val snapshotStorageClient: SnapshotStorageClient?,
+    private val objectStorage: ObjectStorage,
     private val transactionTemplate: TransactionTemplate,
     private val eventPublisher: ApplicationEventPublisher,
     private val adminNotifier: AdminNotifier,
@@ -65,7 +64,7 @@ class NotificationService(
 
         val isSent = try {
             val screenshot = notification.screenshotObjectName?.let {
-                snapshotStorageClient.forceNotNull().getScreenshotBytes(it)
+                objectStorage.getObject(it)
             }
             notificationDelivery.socialAccount.sendNotification(socialAccountNotifier, notification.content, screenshot)
             true
