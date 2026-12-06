@@ -2,7 +2,7 @@ package kr.byeongmin.watchtower.domain.notification.notifier
 
 import kr.byeongmin.watchtower.domain.auth.entity.DiscordAccount
 import kr.byeongmin.watchtower.domain.member.entity.Member
-import kr.byeongmin.watchtower.external.discord.client.DiscordClient
+import kr.byeongmin.watchtower.global.port.messenger.DirectMessenger
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
@@ -10,8 +10,8 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 
 class SocialAccountNotifierImplTest {
-    private val discordClient = mock<DiscordClient>()
-    private val socialAccountNotifier = SocialAccountNotifierImpl(discordClient)
+    private val directMessenger = mock<DirectMessenger>()
+    private val socialAccountNotifier = SocialAccountNotifierImpl(directMessenger)
 
     private val content = "알림 내용"
     private val discordUserId = "80351110224678912"
@@ -23,7 +23,7 @@ class SocialAccountNotifierImplTest {
         socialAccountNotifier.send(discordAccount, content, null)
 
         // then
-        verify(discordClient).sendMessage(discordUserId, content)
+        verify(directMessenger).sendMessage(discordUserId, content)
     }
 
     @Test
@@ -35,7 +35,7 @@ class SocialAccountNotifierImplTest {
         socialAccountNotifier.send(discordAccount, content, screenshot)
 
         // then
-        verify(discordClient).sendMessageWithImageOrTextOnly(discordUserId, content, screenshot)
-        verify(discordClient, never()).sendMessage(any(), any())
+        verify(directMessenger).sendMessageWithImageOrTextOnly(discordUserId, content, screenshot)
+        verify(directMessenger, never()).sendMessage(any(), any())
     }
 }

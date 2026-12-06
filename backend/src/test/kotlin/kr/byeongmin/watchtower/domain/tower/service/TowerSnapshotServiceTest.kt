@@ -3,8 +3,6 @@ package kr.byeongmin.watchtower.domain.tower.service
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
-import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
-import kr.byeongmin.watchtower.domain.tower.client.TextDiffSummaryClient
 import kr.byeongmin.watchtower.domain.tower.dto.CrawlResultMessageDto.PageContent
 import kr.byeongmin.watchtower.domain.tower.dto.TowerCreateRequestDto
 import kr.byeongmin.watchtower.domain.tower.entity.KeywordCondition
@@ -13,32 +11,40 @@ import kr.byeongmin.watchtower.domain.tower.entity.TowerRequestHistory
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
 import kr.byeongmin.watchtower.domain.tower.sender.TowerNotificationSender
+import kr.byeongmin.watchtower.domain.tower.summarizer.TextDiffSummarizer
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
-import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
 import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
-import kr.byeongmin.watchtower.domain.tower.vo.Screenshot
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.domain.tower.vo.TextHash
 import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
-import kr.byeongmin.watchtower.global.alert.AdminNotifier
+import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
+import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import org.springframework.http.MediaType
+import tools.jackson.module.kotlin.jacksonObjectMapper
+import java.awt.Color
+import java.awt.Graphics2D
 import java.awt.Rectangle
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.time.Duration
+import javax.imageio.ImageIO
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -50,24 +56,29 @@ class TowerSnapshotServiceTest {
     private val towerSnapshotAccessor = mock<TowerSnapshotAccessor>()
     private val towerNotificationSender = mock<TowerNotificationSender>()
     private val adminNotifier = mock<AdminNotifier>()
-    private val textArea = Rectangle(0, 0, 300, 20)
-    private val snapshotStorageClient = mock<SnapshotStorageClient> {
-        on { getText(any()) } doReturn "본문"
-        on { getHighlightableAreas(any()) } doReturn HighlightableAreas(
-            textAreas = listOf(textArea),
-            imageAreas = emptyList(),
-            keywordAreas = emptyMap(),
+    private val objectMapper = jacksonObjectMapper()
+    private val highlightableAreasObjectName =
+        HighlightableAreasObjectName("towers/7/2026-11-03T01:00:01.000Z-highlightable-areas.json")
+    private val objectStorage = mock<ObjectStorage> {
+        on { getObject(any()) } doReturn "본문".toByteArray()
+        on { getObject(highlightableAreasObjectName) } doReturn objectMapper.writeValueAsBytes(
+            mapOf(
+                "textAreas" to listOf(mapOf("x" to 0, "y" to 0, "width" to 300, "height" to 20)),
+                "imageAreas" to emptyList<Any>(),
+                "keywordAreas" to emptyMap<String, Any>(),
+            ),
         )
     }
     private val aiDiffSummary = "본문이 바뀌었어요"
-    private val textDiffSummaryClient = mock<TextDiffSummaryClient> {
+    private val textDiffSummarizer = mock<TextDiffSummarizer> {
         on { summarize(any()) } doReturn aiDiffSummary
     }
     private val towerSnapshotService = TowerSnapshotService(
         towerSnapshotAccessor = towerSnapshotAccessor,
         towerNotificationSender = towerNotificationSender,
-        snapshotStorageClient = snapshotStorageClient,
-        textDiffSummaryClient = textDiffSummaryClient,
+        objectStorage = objectStorage,
+        objectMapper = objectMapper,
+        textDiffSummarizer = textDiffSummarizer,
         adminNotifier = adminNotifier,
     )
 
@@ -79,8 +90,6 @@ class TowerSnapshotServiceTest {
     private val previousTextObjectName = TextObjectName("towers/7/2026-11-02T01:00:01.000Z.txt")
     private val screenshotObjectName = ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z.png")
     private val previousScreenshotObjectName = ScreenshotObjectName("towers/7/2026-11-02T01:00:01.000Z.png")
-    private val highlightableAreasObjectName =
-        HighlightableAreasObjectName("towers/7/2026-11-03T01:00:01.000Z-highlightable-areas.json")
     private val imageHash = ImageHash("c".repeat(64))
     private val towerCreateRequest = TowerCreateRequestDto(
         name = TowerName("타워"),
@@ -134,6 +143,20 @@ class TowerSnapshotServiceTest {
         )
     }
 
+    private fun screenshotPng(draw: Graphics2D.() -> Unit = {}): ByteArray {
+        val image = BufferedImage(300, 100, BufferedImage.TYPE_INT_RGB)
+        image.createGraphics().apply {
+            color = Color.WHITE
+            fillRect(0, 0, image.width, image.height)
+            color = Color.BLACK
+            draw()
+            dispose()
+        }
+        val png = ByteArrayOutputStream()
+        ImageIO.write(image, "png", png)
+        return png.toByteArray()
+    }
+
     @Test
     fun `직전 버전이 없는 첫 페이지는 비교하지 않고 받은 그대로 변화를 감지하지 않은 버전으로 요청 이력과 연결해 저장함`() {
         // given
@@ -156,7 +179,7 @@ class TowerSnapshotServiceTest {
         assertEquals(dateTimeIgnoredTextHash, savedSnapshot.firstValue.dateTimeIgnoredTextHash)
         assertEquals(CssSelector(".stock"), savedSnapshot.firstValue.detectionAreaSelector)
         assertEquals(screenshotObjectName, savedSnapshot.firstValue.screenshotObjectName)
-        verifyNoInteractions(snapshotStorageClient, towerNotificationSender)
+        verifyNoInteractions(objectStorage, towerNotificationSender)
         verify(tower, never()).detectsChange(any(), any())
     }
 
@@ -224,22 +247,17 @@ class TowerSnapshotServiceTest {
             screenshotObjectName = previousScreenshotObjectName,
         )
         val highlightedScreenshotObjectName = ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-highlighted.png")
-        val previousScreenshot = mock<Screenshot>()
-        val highlightedScreenshot = mock<Screenshot>()
-        val screenshot = mock<Screenshot> {
-            on { toHighlightedChanges(previousScreenshot, listOf(textArea)) } doReturn highlightedScreenshot
-        }
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
         doReturn(true).whenever(tower).detectsChange(any(), any())
-        whenever(snapshotStorageClient.getScreenshot(previousScreenshotObjectName)).thenReturn(previousScreenshot)
-        whenever(snapshotStorageClient.getScreenshot(screenshotObjectName)).thenReturn(screenshot)
+        whenever(objectStorage.getObject(previousScreenshotObjectName)).thenReturn(screenshotPng())
+        whenever(objectStorage.getObject(screenshotObjectName)).thenReturn(screenshotPng { fillRect(10, 5, 50, 10) })
 
         // when
         towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent())
 
         // then
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
-        verify(snapshotStorageClient).saveScreenshot(highlightedScreenshotObjectName, highlightedScreenshot)
+        verify(objectStorage).putObject(eq(highlightedScreenshotObjectName), any(), eq(MediaType.IMAGE_PNG_VALUE))
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertEquals(screenshotObjectName, savedSnapshot.firstValue.screenshotObjectName)
         assertEquals(highlightedScreenshotObjectName, savedSnapshot.firstValue.highlightedScreenshotObjectName)
@@ -266,7 +284,7 @@ class TowerSnapshotServiceTest {
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertNull(savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        verify(snapshotStorageClient, never()).getScreenshot(any())
+        verify(objectStorage, never()).getObject(screenshotObjectName)
     }
 
     @Test
@@ -288,7 +306,7 @@ class TowerSnapshotServiceTest {
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertNull(savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        verify(snapshotStorageClient, never()).getScreenshot(any())
+        verify(objectStorage, never()).getObject(screenshotObjectName)
     }
 
     @Test
@@ -305,7 +323,7 @@ class TowerSnapshotServiceTest {
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertNull(savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        verify(snapshotStorageClient, never()).getScreenshot(any())
+        verify(objectStorage, never()).getObject(screenshotObjectName)
     }
 
     @Test
@@ -327,7 +345,7 @@ class TowerSnapshotServiceTest {
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertNull(savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        verify(snapshotStorageClient, never()).getScreenshot(any())
+        verify(objectStorage, never()).getObject(screenshotObjectName)
     }
 
     @Test
@@ -341,7 +359,7 @@ class TowerSnapshotServiceTest {
         )
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
         doReturn(true).whenever(tower).detectsChange(any(), any())
-        whenever(snapshotStorageClient.getScreenshot(any())).thenThrow(RuntimeException("외부 서비스 실패"))
+        whenever(objectStorage.getObject(previousScreenshotObjectName)).thenThrow(RuntimeException("외부 서비스 실패"))
 
         // when
         towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent())
@@ -365,7 +383,7 @@ class TowerSnapshotServiceTest {
 
         // then
         verify(towerSnapshotAccessor, never()).save(any())
-        verifyNoInteractions(snapshotStorageClient)
+        verifyNoInteractions(objectStorage)
         verify(tower, never()).detectsChange(any(), any())
     }
 
@@ -386,9 +404,10 @@ class TowerSnapshotServiceTest {
 
         // then
         verify(towerSnapshotAccessor, never()).save(any())
-        verify(snapshotStorageClient).deleteObject(textObjectName)
-        verify(snapshotStorageClient).deleteObject(screenshotObjectName)
-        verify(snapshotStorageClient, never()).getText(any())
+        verify(objectStorage).deleteObject(textObjectName)
+        verify(objectStorage).deleteObject(screenshotObjectName)
+        verify(objectStorage, never()).getObject(previousTextObjectName)
+        verify(objectStorage, never()).getObject(textObjectName)
     }
 
     @Test
@@ -477,7 +496,8 @@ class TowerSnapshotServiceTest {
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertFalse(savedSnapshot.firstValue.isChangeDetected)
-        verify(snapshotStorageClient, never()).getText(any())
+        verify(objectStorage, never()).getObject(previousTextObjectName)
+        verify(objectStorage, never()).getObject(textObjectName)
     }
 
     @Test
@@ -485,8 +505,8 @@ class TowerSnapshotServiceTest {
         // given
         val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = null)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
-        whenever(snapshotStorageClient.getText(previousTextObjectName)).thenReturn("가격 12,000원\n")
-        whenever(snapshotStorageClient.getText(textObjectName)).thenReturn("가격 9,900원\n")
+        whenever(objectStorage.getObject(previousTextObjectName)).thenReturn("가격 12,000원\n".toByteArray())
+        whenever(objectStorage.getObject(textObjectName)).thenReturn("가격 9,900원\n".toByteArray())
 
         // when
         towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent())
@@ -494,7 +514,7 @@ class TowerSnapshotServiceTest {
         // then
         val summarizedTextDiff = argumentCaptor<TextDiff>()
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
-        verify(textDiffSummaryClient).summarize(summarizedTextDiff.capture())
+        verify(textDiffSummarizer).summarize(summarizedTextDiff.capture())
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertEquals(
             TextDiff.of("가격 12,000원\n", "가격 9,900원\n").gitStyleDiff,
@@ -522,8 +542,9 @@ class TowerSnapshotServiceTest {
         assertFalse(savedSnapshot.firstValue.hasDifferentText)
         assertTrue(savedSnapshot.firstValue.hasDifferentImage)
         verify(towerNotificationSender).sendChangeDetected(tower, null, true, null)
-        verify(snapshotStorageClient, never()).getText(any())
-        verifyNoInteractions(textDiffSummaryClient)
+        verify(objectStorage, never()).getObject(previousTextObjectName)
+        verify(objectStorage, never()).getObject(textObjectName)
+        verifyNoInteractions(textDiffSummarizer)
     }
 
     @Test
@@ -547,7 +568,7 @@ class TowerSnapshotServiceTest {
         assertTrue(savedSnapshot.firstValue.hasDifferentText)
         assertTrue(savedSnapshot.firstValue.hasDifferentImage)
         verify(towerNotificationSender).sendChangeDetected(imageOnlyTower, null, true, null)
-        verifyNoInteractions(textDiffSummaryClient)
+        verifyNoInteractions(textDiffSummarizer)
     }
 
     @Test
@@ -561,15 +582,15 @@ class TowerSnapshotServiceTest {
         val keywordImageTower = spyTower(towerCreateRequest.copy(detectTextChange = false, detectImageChange = true))
         KeywordCondition.from(keywordImageTower, Keyword("재입고"), PresenceChange.APPEAR)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
-        whenever(snapshotStorageClient.getText(previousTextObjectName)).thenReturn("조회수 1\n")
-        whenever(snapshotStorageClient.getText(textObjectName)).thenReturn("조회수 2\n")
+        whenever(objectStorage.getObject(previousTextObjectName)).thenReturn("조회수 1\n".toByteArray())
+        whenever(objectStorage.getObject(textObjectName)).thenReturn("조회수 2\n".toByteArray())
 
         // when
         towerSnapshotService.recordSnapshot(keywordImageTower, requestHistory, pageContent(imageHash = imageHash))
 
         // then
         verify(towerNotificationSender).sendChangeDetected(keywordImageTower, null, true, null)
-        verifyNoInteractions(textDiffSummaryClient, adminNotifier)
+        verifyNoInteractions(textDiffSummarizer, adminNotifier)
     }
 
     @Test
@@ -577,7 +598,7 @@ class TowerSnapshotServiceTest {
         // given
         val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = null)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
-        whenever(textDiffSummaryClient.summarize(any())).thenThrow(RuntimeException("외부 서비스 실패"))
+        whenever(textDiffSummarizer.summarize(any())).thenThrow(RuntimeException("외부 서비스 실패"))
 
         // when
         towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent())
@@ -598,8 +619,8 @@ class TowerSnapshotServiceTest {
         val keywordOnlyTower = spyTower(towerCreateRequest.copy(detectTextChange = false))
         KeywordCondition.from(keywordOnlyTower, Keyword("재입고"), PresenceChange.APPEAR)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
-        whenever(snapshotStorageClient.getText(previousTextObjectName)).thenReturn("품절")
-        whenever(snapshotStorageClient.getText(textObjectName)).thenReturn("재입고")
+        whenever(objectStorage.getObject(previousTextObjectName)).thenReturn("품절".toByteArray())
+        whenever(objectStorage.getObject(textObjectName)).thenReturn("재입고".toByteArray())
 
         // when
         towerSnapshotService.recordSnapshot(keywordOnlyTower, requestHistory, pageContent())
@@ -608,8 +629,8 @@ class TowerSnapshotServiceTest {
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertTrue(savedSnapshot.firstValue.isChangeDetected)
-        verify(snapshotStorageClient).getText(previousTextObjectName)
-        verify(snapshotStorageClient).getText(textObjectName)
+        verify(objectStorage).getObject(previousTextObjectName)
+        verify(objectStorage).getObject(textObjectName)
     }
 
     @Test
@@ -635,7 +656,7 @@ class TowerSnapshotServiceTest {
         val keywordOnlyTower = spyTower(towerCreateRequest.copy(detectTextChange = false))
         KeywordCondition.from(keywordOnlyTower, Keyword("재입고"), PresenceChange.APPEAR)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
-        whenever(snapshotStorageClient.getText(any())).thenThrow(RuntimeException("외부 서비스 실패"))
+        whenever(objectStorage.getObject(any())).thenThrow(RuntimeException("외부 서비스 실패"))
 
         // when & then
         assertFailsWith<RuntimeException> {

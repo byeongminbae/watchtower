@@ -3,13 +3,13 @@ package kr.byeongmin.watchtower.domain.tower.service
 import kr.byeongmin.watchtower.domain.member.policy.MemberPolicy
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
-import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
-import kr.byeongmin.watchtower.domain.tower.vo.ObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
 import kr.byeongmin.watchtower.global.config.TimeProvider
+import kr.byeongmin.watchtower.global.port.storage.ObjectName
+import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -30,7 +30,7 @@ class TowerMaintenanceServiceTest {
 
     private val towerSnapshotAccessor = mock<TowerSnapshotAccessor>()
     private val towerAccessor = mock<TowerAccessor>()
-    private val snapshotStorageClient = mock<SnapshotStorageClient>()
+    private val objectStorage = mock<ObjectStorage>()
     private val transactionManager = mock<PlatformTransactionManager> {
         on { getTransaction(any()) } doReturn mock<TransactionStatus>()
     }
@@ -42,7 +42,7 @@ class TowerMaintenanceServiceTest {
     private val towerMaintenanceService = TowerMaintenanceService(
         towerSnapshotAccessor = towerSnapshotAccessor,
         towerAccessor = towerAccessor,
-        snapshotStorageClient = snapshotStorageClient,
+        objectStorage = objectStorage,
         transactionTemplate = TransactionTemplate(transactionManager),
         timeProvider = timeProvider,
     )
@@ -77,9 +77,9 @@ class TowerMaintenanceServiceTest {
 
         // then
         assertEquals(1L, deletedCount)
-        inOrder(snapshotStorageClient, towerSnapshotAccessor) {
-            verify(snapshotStorageClient).deleteObject(TextObjectName("towers/7/2026-09-01T00:00:00.000Z.txt"))
-            verify(snapshotStorageClient).deleteObject(ScreenshotObjectName("screenshot.png"))
+        inOrder(objectStorage, towerSnapshotAccessor) {
+            verify(objectStorage).deleteObject(TextObjectName("towers/7/2026-09-01T00:00:00.000Z.txt"))
+            verify(objectStorage).deleteObject(ScreenshotObjectName("screenshot.png"))
             verify(towerSnapshotAccessor).deleteSnapshots(listOf(1L), now)
         }
     }
@@ -131,7 +131,7 @@ class TowerMaintenanceServiceTest {
 
         // then
         assertEquals(0L, deletedCount)
-        verify(snapshotStorageClient, never()).deleteObject(any())
+        verify(objectStorage, never()).deleteObject(any())
         verify(towerSnapshotAccessor, never()).deleteSnapshots(any(), any())
     }
 
@@ -146,7 +146,7 @@ class TowerMaintenanceServiceTest {
             ),
         )
             .thenReturn(listOf(snapshot))
-        whenever(snapshotStorageClient.deleteObject(any()))
+        whenever(objectStorage.deleteObject(any()))
             .thenThrow(RuntimeException("외부 서비스 실패"))
 
         // when

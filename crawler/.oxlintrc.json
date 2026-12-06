@@ -145,6 +145,23 @@
       "rules": {
         "import/no-default-export": "off"
       }
+    },
+    {
+      "files": ["src/**/*.ts"],
+      "excludeFiles": ["src/external/**", "src/main.ts", "src/app.module.ts", "src/crawl/crawl.module.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "(^|/)external/",
+                "message": "crawl/interfaces 의 인터페이스에 의존하고, external 구현체는 모듈 조립 파일에서만 연결함"
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

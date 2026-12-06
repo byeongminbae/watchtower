@@ -3,7 +3,6 @@ package kr.byeongmin.watchtower.domain.tower.service
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
-import kr.byeongmin.watchtower.domain.tower.client.CrawlQueueClient
 import kr.byeongmin.watchtower.domain.tower.dto.CrawlRequestMessageDto
 import kr.byeongmin.watchtower.domain.tower.dto.TowerCreateRequestDto
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
@@ -14,6 +13,7 @@ import kr.byeongmin.watchtower.domain.tower.vo.TextHash
 import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
 import kr.byeongmin.watchtower.global.config.TimeProvider
+import kr.byeongmin.watchtower.global.port.queue.MessageQueue
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -33,7 +33,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class CrawlRequestProducerServiceTest {
-    private val crawlQueueClient = mock<CrawlQueueClient>()
+    private val crawlRequestQueue = mock<MessageQueue<CrawlRequestMessageDto>>()
     private val towerAccessor = mock<TowerAccessor>()
     private val towerSnapshotAccessor = mock<TowerSnapshotAccessor>()
     private val transactionManager = mock<PlatformTransactionManager> {
@@ -44,7 +44,7 @@ class CrawlRequestProducerServiceTest {
         on { now() } doReturn now
     }
     private val crawlRequestProducerService = CrawlRequestProducerService(
-        crawlQueueClient = crawlQueueClient,
+        crawlRequestQueue = crawlRequestQueue,
         towerAccessor = towerAccessor,
         towerSnapshotAccessor = towerSnapshotAccessor,
         transactionTemplate = TransactionTemplate(transactionManager),
@@ -70,7 +70,7 @@ class CrawlRequestProducerServiceTest {
     fun `수집 주기가 지난 타워를 크롤링 중으로 바꾸고 자동 요청으로 큐에 넣음`() {
         // given
         val tower = readyTower(7L)
-        whenever(towerAccessor.findCrawlScheduledTowersForUpdate(now, CrawlQueueClient.MAX_BATCH_SIZE))
+        whenever(towerAccessor.findCrawlScheduledTowersForUpdate(now, MessageQueue.MAX_BATCH_SIZE))
             .thenReturn(listOf(tower))
 
         // when
@@ -78,39 +78,37 @@ class CrawlRequestProducerServiceTest {
 
         // then
         assertEquals(TowerStatus.RUNNING, tower.status)
-        verify(crawlQueueClient).sendCrawlRequests(listOf(CrawlRequestMessageDto.from(tower, null, null, now)))
+        verify(crawlRequestQueue).sendMessages(listOf(CrawlRequestMessageDto.from(tower, null, null, now)))
     }
 
     @Test
     fun `수집 주기가 지난 타워가 없으면 큐에 넣지 않음`() {
         // given
-        whenever(towerAccessor.findCrawlScheduledTowersForUpdate(now, CrawlQueueClient.MAX_BATCH_SIZE))
+        whenever(towerAccessor.findCrawlScheduledTowersForUpdate(now, MessageQueue.MAX_BATCH_SIZE))
             .thenReturn(emptyList())
 
         // when
         crawlRequestProducerService.requestScheduledCrawls()
 
         // then
-        verifyNoInteractions(crawlQueueClient, towerSnapshotAccessor)
+        verifyNoInteractions(crawlRequestQueue, towerSnapshotAccessor)
     }
 
     @Test
     fun `한 묶음을 가득 채워 요청하면 남은 타워를 다음 묶음으로 이어서 요청함`() {
         // given
-        val fullBatch = (1L..CrawlQueueClient.MAX_BATCH_SIZE.toLong()).map { readyTower(it) }
+        val fullBatch = (1L..MessageQueue.MAX_BATCH_SIZE.toLong()).map { readyTower(it) }
         val remainingBatch = listOf(readyTower(100L))
-        whenever(towerAccessor.findCrawlScheduledTowersForUpdate(now, CrawlQueueClient.MAX_BATCH_SIZE))
+        whenever(towerAccessor.findCrawlScheduledTowersForUpdate(now, MessageQueue.MAX_BATCH_SIZE))
             .thenReturn(fullBatch, remainingBatch)
 
         // when
         crawlRequestProducerService.requestScheduledCrawls()
 
         // then
-        verify(towerAccessor, times(2)).findCrawlScheduledTowersForUpdate(now, CrawlQueueClient.MAX_BATCH_SIZE)
-        verify(crawlQueueClient).sendCrawlRequests(fullBatch.map { CrawlRequestMessageDto.from(it, null, null, now) })
-        verify(
-            crawlQueueClient,
-        ).sendCrawlRequests(remainingBatch.map { CrawlRequestMessageDto.from(it, null, null, now) })
+        verify(towerAccessor, times(2)).findCrawlScheduledTowersForUpdate(now, MessageQueue.MAX_BATCH_SIZE)
+        verify(crawlRequestQueue).sendMessages(fullBatch.map { CrawlRequestMessageDto.from(it, null, null, now) })
+        verify(crawlRequestQueue).sendMessages(remainingBatch.map { CrawlRequestMessageDto.from(it, null, null, now) })
         verify(transactionManager, times(2)).commit(any())
     }
 
@@ -118,9 +116,9 @@ class CrawlRequestProducerServiceTest {
     fun `큐에 넣지 못하면 그 묶음의 트랜잭션을 롤백하고 이후 묶음은 요청하지 않음`() {
         // given
         val tower = readyTower(7L)
-        whenever(towerAccessor.findCrawlScheduledTowersForUpdate(now, CrawlQueueClient.MAX_BATCH_SIZE))
+        whenever(towerAccessor.findCrawlScheduledTowersForUpdate(now, MessageQueue.MAX_BATCH_SIZE))
             .thenReturn(listOf(tower))
-        whenever(crawlQueueClient.sendCrawlRequests(any()))
+        whenever(crawlRequestQueue.sendMessages(any()))
             .thenThrow(RuntimeException("외부 서비스 실패"))
 
         // when
@@ -131,7 +129,7 @@ class CrawlRequestProducerServiceTest {
         // then
         verify(transactionManager).rollback(any())
         verify(transactionManager, never()).commit(any())
-        verify(towerAccessor, times(1)).findCrawlScheduledTowersForUpdate(now, CrawlQueueClient.MAX_BATCH_SIZE)
+        verify(towerAccessor, times(1)).findCrawlScheduledTowersForUpdate(now, MessageQueue.MAX_BATCH_SIZE)
     }
 
     @Test
@@ -144,7 +142,7 @@ class CrawlRequestProducerServiceTest {
         crawlRequestProducerService.requestCrawls(listOf(tower), member)
 
         // then
-        verify(crawlQueueClient).sendCrawlRequests(listOf(CrawlRequestMessageDto.from(tower, null, member, now)))
+        verify(crawlRequestQueue).sendMessages(listOf(CrawlRequestMessageDto.from(tower, null, member, now)))
     }
 
     @Test
@@ -172,8 +170,6 @@ class CrawlRequestProducerServiceTest {
         crawlRequestProducerService.requestCrawls(listOf(tower), null)
 
         // then
-        verify(
-            crawlQueueClient,
-        ).sendCrawlRequests(listOf(CrawlRequestMessageDto.from(tower, latestSnapshot, null, now)))
+        verify(crawlRequestQueue).sendMessages(listOf(CrawlRequestMessageDto.from(tower, latestSnapshot, null, now)))
     }
 }

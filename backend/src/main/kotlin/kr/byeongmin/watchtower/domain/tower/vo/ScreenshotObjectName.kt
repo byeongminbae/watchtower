@@ -1,5 +1,7 @@
 package kr.byeongmin.watchtower.domain.tower.vo
 
+import kr.byeongmin.watchtower.global.port.storage.ObjectName
+
 @JvmInline
 value class ScreenshotObjectName(override val value: String) : ObjectName {
     fun toHighlighted(): ScreenshotObjectName {

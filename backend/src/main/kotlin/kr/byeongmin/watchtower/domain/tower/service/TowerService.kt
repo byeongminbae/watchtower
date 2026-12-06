@@ -5,8 +5,6 @@ import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.tower.accessor.DetectionConditionAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerAccessor
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
-import kr.byeongmin.watchtower.domain.tower.client.CrawlQueueClient
-import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
 import kr.byeongmin.watchtower.domain.tower.dto.DetectionConditionResponseDto
 import kr.byeongmin.watchtower.domain.tower.dto.TowerCreateRequestDto
 import kr.byeongmin.watchtower.domain.tower.dto.TowerResponseDto
@@ -14,9 +12,10 @@ import kr.byeongmin.watchtower.domain.tower.dto.TowerSnapshotResponseDto
 import kr.byeongmin.watchtower.domain.tower.dto.TowerUpdateRequestDto
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
-import kr.byeongmin.watchtower.external.dns.DnsResolver
-import kr.byeongmin.watchtower.external.google.GoogleFaviconClient
 import kr.byeongmin.watchtower.global.entity.persistedId
+import kr.byeongmin.watchtower.global.port.dns.DnsResolver
+import kr.byeongmin.watchtower.global.port.favicon.FaviconProvider
+import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import kr.byeongmin.watchtower.global.utils.getOrThrowNotFound
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -32,12 +31,10 @@ class TowerService(
     private val detectionConditionAccessor: DetectionConditionAccessor,
     private val towerSnapshotAccessor: TowerSnapshotAccessor,
     private val memberAccessor: MemberAccessor,
-    private val googleFaviconClient: GoogleFaviconClient,
+    private val faviconProvider: FaviconProvider,
     private val dnsResolver: DnsResolver,
-    /** 큐 기능을 끈 환경([CrawlQueueClient.ENABLED_PROPERTY])에서는 null 이고, 크롤링을 요청하는 기능은 거부함 */
-    private val crawlRequestProducerService: CrawlRequestProducerService?,
-    /** 스토리지 기능을 끈 환경([SnapshotStorageClient.ENABLED_PROPERTY])에서는 null 이고, 스크린샷 조회를 거부함 */
-    private val snapshotStorageClient: SnapshotStorageClient?,
+    private val crawlRequestProducerService: CrawlRequestProducerService,
+    private val objectStorage: ObjectStorage,
 ) {
     @Transactional
     fun createTower(memberId: Long, towerCreateRequestDto: TowerCreateRequestDto) {
@@ -55,7 +52,7 @@ class TowerService(
         checkIsTowerQuotaExceeded(memberId, member)
         newTower.throwIfConditionQuotaExceeded()
 
-        googleFaviconClient.buildFaviconUrl(newTower.url.value)?.let {
+        faviconProvider.findUrl(newTower.url.value)?.let {
             newTower.faviconUrl = it
         }
 
@@ -69,8 +66,7 @@ class TowerService(
     }
 
     private fun sendCrawlRequest(tower: Tower, triggeredBy: Member) {
-        val producer = crawlRequestProducerService ?: throw IllegalStateException("크롤링 큐를 끈 환경에서는 크롤링을 요청할 수 없음")
-        producer.requestCrawls(listOf(tower), triggeredBy)
+        crawlRequestProducerService.requestCrawls(listOf(tower), triggeredBy)
     }
 
     private fun validateIsExternalIp(towerUrl: TowerUrl) {
@@ -179,8 +175,6 @@ class TowerService(
         val objectName = snapshot.highlightedScreenshotObjectName
             .getOrThrowNotFound("변화를 표시한 스크린샷이 없어요.")
 
-        val storageClient = snapshotStorageClient
-            ?: throw IllegalStateException("스냅샷 저장소를 끈 환경에서는 스크린샷을 조회할 수 없음")
-        return storageClient.getScreenshotBytes(objectName)
+        return objectStorage.getObject(objectName)
     }
 }

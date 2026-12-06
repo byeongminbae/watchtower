@@ -2,7 +2,7 @@ package kr.byeongmin.watchtower.global.exception
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.servlet.http.HttpServletRequest
-import kr.byeongmin.watchtower.global.alert.AdminNotifier
+import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode

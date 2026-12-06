@@ -3,8 +3,8 @@ import { TimeProvider } from '../common/time-provider.js';
 import type { CrawlEnvironment } from './crawl-environment.js';
 import type { CrawlRequestMessage } from './dto/crawl-request-message.dto.js';
 import { CrawlResultMessage, type PageContentObjectNames } from './dto/crawl-result-message.dto.js';
+import type { ObjectStorage } from './interfaces/object-storage.js';
 import { type FetchedPage, PageFetcher } from './interfaces/page-fetcher.js';
-import type { PageContentStorage } from './interfaces/page-content-storage.js';
 import { ContentHashes } from './vo/content-hashes.js';
 
 @Injectable()
@@ -40,7 +40,7 @@ export class CrawlService {
       crawlingStartedAt,
       fetchResult,
       contentHashes,
-      environment.pageContentStorage,
+      environment.objectStorage,
     );
 
     return CrawlResultMessage.fetched(
@@ -58,21 +58,25 @@ export class CrawlService {
     crawlingStartedAt: Date,
     page: FetchedPage,
     contentHashes: ContentHashes,
-    pageContentStorage: PageContentStorage,
+    objectStorage: ObjectStorage,
   ): Promise<PageContentObjectNames | null> {
     if (request.hasSameContentAsPrevious(contentHashes)) {
       return null;
     }
     const textObjectName = request.toTextObjectName(crawlingStartedAt);
-    await pageContentStorage.saveText(textObjectName, page.text);
+    await objectStorage.putObject(textObjectName, Buffer.from(page.text, 'utf-8'), 'text/plain; charset=utf-8');
     if (page.screenshot === null) {
       return { textObjectName, screenshotObjectName: null, highlightableAreasObjectName: null };
     }
 
     const screenshotObjectName = request.toScreenshotObjectName(crawlingStartedAt);
     const highlightableAreasObjectName = request.toHighlightableAreasObjectName(crawlingStartedAt);
-    await pageContentStorage.saveScreenshot(screenshotObjectName, page.screenshot.png);
-    await pageContentStorage.saveHighlightableAreas(highlightableAreasObjectName, page.screenshot.highlightableAreas);
+    await objectStorage.putObject(screenshotObjectName, page.screenshot.png, 'image/png');
+    await objectStorage.putObject(
+      highlightableAreasObjectName,
+      Buffer.from(JSON.stringify(page.screenshot.highlightableAreas), 'utf-8'),
+      'application/json',
+    );
     return { textObjectName, screenshotObjectName, highlightableAreasObjectName };
   }
 }

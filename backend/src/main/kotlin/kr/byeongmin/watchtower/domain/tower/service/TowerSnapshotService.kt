@@ -3,30 +3,33 @@ package kr.byeongmin.watchtower.domain.tower.service
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
-import kr.byeongmin.watchtower.domain.tower.client.CrawlQueueClient
-import kr.byeongmin.watchtower.domain.tower.client.SnapshotStorageClient
-import kr.byeongmin.watchtower.domain.tower.client.TextDiffSummaryClient
 import kr.byeongmin.watchtower.domain.tower.dto.CrawlResultMessageDto.PageContent
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.entity.TowerRequestHistory
 import kr.byeongmin.watchtower.domain.tower.entity.TowerSnapshot
 import kr.byeongmin.watchtower.domain.tower.sender.TowerNotificationSender
+import kr.byeongmin.watchtower.domain.tower.summarizer.TextDiffSummarizer
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
+import kr.byeongmin.watchtower.domain.tower.vo.Screenshot
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
-import kr.byeongmin.watchtower.global.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.entity.persistedId
+import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
+import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import kr.byeongmin.watchtower.global.utils.isNull
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.module.kotlin.readValue
 
 @Service
-@ConditionalOnProperty(name = [CrawlQueueClient.ENABLED_PROPERTY], havingValue = "true", matchIfMissing = true)
 class TowerSnapshotService(
     private val towerSnapshotAccessor: TowerSnapshotAccessor,
     private val towerNotificationSender: TowerNotificationSender,
-    private val snapshotStorageClient: SnapshotStorageClient,
-    private val textDiffSummaryClient: TextDiffSummaryClient,
+    private val objectStorage: ObjectStorage,
+    private val objectMapper: ObjectMapper,
+    private val textDiffSummarizer: TextDiffSummarizer,
     private val adminNotifier: AdminNotifier,
 ) {
     private val logger = KotlinLogging.logger {}
@@ -40,10 +43,10 @@ class TowerSnapshotService(
         }
 
         val previousDetectionContent = previousSnapshot.to(tower.ignoreDateTime) {
-            snapshotStorageClient.getText(previousSnapshot.textObjectName)
+            getText(previousSnapshot.textObjectName)
         }
         val currentDetectionContent = pageContent.to(tower.ignoreDateTime) {
-            snapshotStorageClient.getText(textObjectName)
+            getText(textObjectName)
         }
         val hasDifferentText = previousDetectionContent.hasDifferentText(currentDetectionContent)
         val hasDifferentImage = previousDetectionContent.hasDifferentImage(currentDetectionContent)
@@ -93,7 +96,11 @@ class TowerSnapshotService(
     }
 
     fun deletePageContentObjects(pageContent: PageContent) {
-        pageContent.getAllObjectNames().forEach { snapshotStorageClient.deleteObject(it) }
+        pageContent.getAllObjectNames().forEach { objectStorage.deleteObject(it) }
+    }
+
+    private fun getText(objectName: TextObjectName): String {
+        return objectStorage.getObject(objectName).toString(Charsets.UTF_8)
     }
 
     private fun saveSnapshot(
@@ -136,7 +143,8 @@ class TowerSnapshotService(
         val currentScreenshotObjectName = pageContent.screenshotObjectName ?: return null
         val highlightableAreasObjectName = pageContent.highlightableAreasObjectName ?: return null
         return try {
-            val highlightableAreas = snapshotStorageClient.getHighlightableAreas(highlightableAreasObjectName)
+            val highlightableAreas =
+                objectMapper.readValue<HighlightableAreas>(objectStorage.getObject(highlightableAreasObjectName))
             val areasToHighlight = tower.findAreasToHighlight(
                 previous = previousDetectionContent,
                 current = currentDetectionContent,
@@ -146,13 +154,19 @@ class TowerSnapshotService(
                 return null
             }
 
-            val previousScreenshot = snapshotStorageClient.getScreenshot(previousScreenshotObjectName)
-            val currentScreenshot = snapshotStorageClient.getScreenshot(currentScreenshotObjectName)
+            val previousScreenshot =
+                Screenshot.from(previousScreenshotObjectName, objectStorage.getObject(previousScreenshotObjectName))
+            val currentScreenshot =
+                Screenshot.from(currentScreenshotObjectName, objectStorage.getObject(currentScreenshotObjectName))
             currentScreenshot
                 .toHighlightedChanges(previousScreenshot, areasToHighlight)
                 ?.let { highlightedScreenshot ->
                     val highlightedScreenshotObjectName = currentScreenshotObjectName.toHighlighted()
-                    snapshotStorageClient.saveScreenshot(highlightedScreenshotObjectName, highlightedScreenshot)
+                    objectStorage.putObject(
+                        highlightedScreenshotObjectName,
+                        highlightedScreenshot.toPng(),
+                        MediaType.IMAGE_PNG_VALUE,
+                    )
                     highlightedScreenshotObjectName
                 }
         } catch (exception: Exception) {
@@ -170,7 +184,7 @@ class TowerSnapshotService(
     ): String? {
         try {
             val textDiff = tower.findTextDiffToSummarize(previousDetectionContent, currentDetectionContent)
-            return textDiff?.let { textDiffSummaryClient.summarize(it) }
+            return textDiff?.let { textDiffSummarizer.summarize(it) }
         } catch (exception: Exception) {
             val failureMessage = "AI 변경 요약 생성 실패 towerId=${tower.id}"
             logger.error(exception) { failureMessage }

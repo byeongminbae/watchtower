@@ -4,18 +4,31 @@ import { ConfigModule } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { CrawlEnvironment, CrawlEnvironments } from '../src/crawl/crawl-environment.js';
 import { CrawlModule } from '../src/crawl/crawl.module.js';
+import { CrawlRequestMessage } from '../src/crawl/dto/crawl-request-message.dto.js';
+import type { CrawlResultMessage } from '../src/crawl/dto/crawl-result-message.dto.js';
+import type { ObjectStorage } from '../src/crawl/interfaces/object-storage.js';
 import { FetchedPage, PageFetcher } from '../src/crawl/interfaces/page-fetcher.js';
 import type { ReceivedMessage, RequestQueue, ResultQueue } from '../src/crawl/interfaces/queue.js';
-import type { PageContentStorage } from '../src/crawl/interfaces/page-content-storage.js';
 import { InternalNetworkIsolationCheck } from '../src/network/internal-network-isolation-check.js';
 
-class InMemoryRequestQueue implements RequestQueue {
-  readonly completedReceipts: string[] = [];
+const prodRequest = CrawlRequestMessage.from({
+  towerId: 7,
+  url: 'https://example.com',
+  extraction: { detectionAreaSelector: null, collectImageHashes: false, ignoreDateTime: false },
+  triggeredByMemberId: null,
+  previousTextHash: null,
+  previousImageHash: null,
+  jobStartedAt: '2026-10-30T00:00:00.123456Z',
+});
+assert.isNotNull(prodRequest);
+
+class InMemoryRequestQueue implements RequestQueue<CrawlRequestMessage> {
+  readonly deletedReceipts: string[] = [];
   receiveCount = 0;
 
-  constructor(private readonly messages: ReceivedMessage[]) {}
+  constructor(private readonly messages: ReceivedMessage<CrawlRequestMessage>[]) {}
 
-  async receive(limit: number): Promise<ReceivedMessage[]> {
+  async receiveMessages(limit: number): Promise<ReceivedMessage<CrawlRequestMessage>[]> {
     this.receiveCount++;
     if (this.messages.length === 0) {
       await sleep(10);
@@ -24,17 +37,17 @@ class InMemoryRequestQueue implements RequestQueue {
     return this.messages.splice(0, limit);
   }
 
-  completeAll(receipts: readonly string[]): Promise<void> {
-    this.completedReceipts.push(...receipts);
+  deleteMessages(receipts: readonly string[]): Promise<void> {
+    this.deletedReceipts.push(...receipts);
     return Promise.resolve();
   }
 }
 
-class InMemoryResultQueue implements ResultQueue {
-  readonly published: string[] = [];
+class InMemoryResultQueue implements ResultQueue<CrawlResultMessage> {
+  readonly sentMessages: CrawlResultMessage[] = [];
 
-  publishAll(contents: readonly string[]): Promise<void> {
-    this.published.push(...contents);
+  sendMessages(messages: readonly CrawlResultMessage[]): Promise<void> {
+    this.sentMessages.push(...messages);
     return Promise.resolve();
   }
 }
@@ -52,21 +65,7 @@ describe('크롤러 (e2e)', () => {
   beforeEach(async () => {
     vi.spyOn(Logger.prototype, 'error').mockReturnValue(undefined);
     devRequestQueue = new InMemoryRequestQueue([]);
-    prodRequestQueue = new InMemoryRequestQueue([
-      {
-        content: JSON.stringify({
-          towerId: 7,
-          url: 'https://example.com',
-          extraction: { detectionAreaSelector: null, collectImageHashes: false, ignoreDateTime: false },
-          triggeredByMemberId: null,
-          previousTextHash: null,
-          previousImageHash: null,
-          jobStartedAt: '2026-10-30T00:00:00.123456Z',
-        }),
-        receipt: 'prod-1',
-        deliveryCount: 1,
-      },
-    ]);
+    prodRequestQueue = new InMemoryRequestQueue([{ content: prodRequest, receipt: 'prod-1', deliveryCount: 1 }]);
     devResultQueue = new InMemoryResultQueue();
     prodResultQueue = new InMemoryResultQueue();
     savedBuckets = [];
@@ -74,14 +73,12 @@ describe('크롤러 (e2e)', () => {
     const pageFetcher: PageFetcher = {
       fetchPage: () => Promise.resolve(new FetchedPage('https://example.com', 200, '재입고 알림', null, null)),
     };
-    const pageContentStorageOf = (bucketName: string): PageContentStorage => {
+    const objectStorageOf = (bucketName: string): ObjectStorage => {
       return {
-        saveText: () => {
+        putObject: () => {
           savedBuckets.push(bucketName);
           return Promise.resolve();
         },
-        saveScreenshot: () => Promise.resolve(),
-        saveHighlightableAreas: () => Promise.resolve(),
       };
     };
 
@@ -97,17 +94,12 @@ describe('크롤러 (e2e)', () => {
         .overrideProvider(CrawlEnvironments)
         .useValue(
           new CrawlEnvironments([
-            new CrawlEnvironment(
-              'dev',
-              devRequestQueue,
-              devResultQueue,
-              pageContentStorageOf('watchtower-snapshot-dev'),
-            ),
+            new CrawlEnvironment('dev', devRequestQueue, devResultQueue, objectStorageOf('watchtower-snapshot-dev')),
             new CrawlEnvironment(
               'prod',
               prodRequestQueue,
               prodResultQueue,
-              pageContentStorageOf('watchtower-snapshot-prod'),
+              objectStorageOf('watchtower-snapshot-prod'),
             ),
           ]),
         )
@@ -127,11 +119,11 @@ describe('크롤러 (e2e)', () => {
 
     // then
     expect(savedBuckets).toEqual(['watchtower-snapshot-prod']);
-    expect(prodResultQueue.published.map((content): unknown => JSON.parse(content))).toEqual([
+    expect(prodResultQueue.sentMessages).toEqual([
       expect.objectContaining({ towerId: 7, crawlerResultCode: 'FETCHED', pageHttpStatusCode: 200 }),
     ]);
-    expect(devResultQueue.published).toEqual([]);
-    expect(prodRequestQueue.completedReceipts).toEqual(['prod-1']);
+    expect(devResultQueue.sentMessages).toEqual([]);
+    expect(prodRequestQueue.deletedReceipts).toEqual(['prod-1']);
   });
 
   it('호스트 방화벽 검사가 실패하면 기동을 멈추고 큐에서 요청을 하나도 받지 않음', async () => {

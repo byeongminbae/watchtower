@@ -3,7 +3,7 @@ package kr.byeongmin.watchtower.global.exception
 import jakarta.servlet.ServletException
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
-import kr.byeongmin.watchtower.global.alert.AdminNotifier
+import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.params.ParameterizedTest

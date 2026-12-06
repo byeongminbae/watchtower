@@ -41,20 +41,12 @@ export class CrawlRequestMessage implements Readonly<CrawlRequest> {
     Object.assign(this, request);
   }
 
-  static from(content: string): CrawlRequestMessage | null {
-    const parseResult = CRAWL_REQUEST_SCHEMA.safeParse(CrawlRequestMessage.parseJson(content));
+  static from(json: unknown): CrawlRequestMessage | null {
+    const parseResult = CRAWL_REQUEST_SCHEMA.safeParse(json);
     if (!parseResult.success) {
       return null;
     }
     return new CrawlRequestMessage(parseResult.data);
-  }
-
-  private static parseJson(content: string): unknown {
-    try {
-      return JSON.parse(content);
-    } catch {
-      return null;
-    }
   }
 
   hasSameContentAsPrevious(contentHashes: ContentHashes): boolean {

@@ -15,7 +15,7 @@ export const MAX_TEXT_BYTES = 5 * 1024 * 1024;
  */
 export const MESSAGE_VISIBILITY_SECONDS = 120;
 /**
- * 큐가 비어 있을 때 receive() 가 메시지를 기다리는 최대 시간(롱 폴링). 그 안에 하나라도 들어오면 바로 응답하고, 끝까지 없으면 빈 배열을 돌려줌
+ * 큐가 비어 있을 때 receiveMessages() 가 메시지를 기다리는 최대 시간(롱 폴링). 그 안에 하나라도 들어오면 바로 응답하고, 끝까지 없으면 빈 배열을 돌려줌
  * 짧으면 빈 큐에 대한 요청 수(비용)가 늘고, 길면 크롤러 종료가 그만큼 늦어짐
  */
 export const QUEUE_POLLING_TIMEOUT_SECONDS = 30;
