@@ -1,0 +1,49 @@
+# app 호스트의 컨테이너 OOM, 메모리 사용률, 중단을 Slack 으로 알림
+# 사용법: Slack Incoming Webhook 주소를 /etc/watchtower/slack-webhook 에 넣고(root:nogroup, 640) 이 폴더를 app 호스트에 올린 뒤 sudo docker compose up -d
+# 화면은 ssh -L 9090:127.0.0.1:9090 -L 9093:127.0.0.1:9093 app 으로 터널을 연 뒤 http://localhost:9090, http://localhost:9093 로 접속
+name: monitoring
+
+services:
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    command: [--docker_only=true, --store_container_labels=false]
+    privileged: true
+    devices: [/dev/kmsg]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    mem_limit: 256m
+    restart: unless-stopped
+
+  prometheus:
+    image: quay.io/prometheus/prometheus:v3.16.0
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=7d]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+    ports: [127.0.0.1:9090:9090]
+    networks: [default, watchtower-prod, watchtower-dev]
+    mem_limit: 512m
+    restart: unless-stopped
+
+  alertmanager:
+    image: quay.io/prometheus/alertmanager:v0.35.1
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - /etc/watchtower/slack-webhook:/etc/alertmanager/slack-webhook:ro
+    ports: [127.0.0.1:9093:9093]
+    mem_limit: 128m
+    restart: unless-stopped
+
+volumes:
+  prometheus:
+
+networks:
+  watchtower-prod:
+    external: true
+  watchtower-dev:
+    external: true

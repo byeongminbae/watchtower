@@ -63,6 +63,12 @@ spring:
             authorization-uri: https://discord.com/oauth2/authorize?prompt=none
             token-uri: https://discord.com/api/v10/oauth2/token
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, prometheus
+
 watchtower:
   snapshot-storage:
     namespace: ax7wkezrucld
