@@ -1,0 +1,25 @@
+groups:
+  - name: containers
+    rules:
+      - alert: ContainerOomKilled
+        expr: increase(container_oom_events_total{name!=""}[5m]) > 0
+        keep_firing_for: 10m
+        annotations:
+          summary: "{{ $labels.name }} OOM kill"
+          description: "{{ $labels.name }} 컨테이너({{ $labels.image }})가 메모리 제한을 넘어 커널이 프로세스를 종료함"
+
+      - alert: ContainerMemoryHigh
+        expr: container_memory_working_set_bytes{name!=""} / (container_spec_memory_limit_bytes{name!=""} > 0) > 0.9
+        for: 1m
+        annotations:
+          summary: "{{ $labels.name }} memory {{ $value | humanizePercentage }}"
+          description: "{{ $labels.name }} 컨테이너가 메모리 제한의 {{ $value | humanizePercentage }} 를 써서 OOM 으로 종료될 수 있음"
+
+      - alert: ContainerDown
+        expr: >-
+          absent(container_last_seen{name="back-prod.web.1"}) or absent(container_last_seen{name="back-dev.web.1"})
+          or absent(container_last_seen{name="front-prod.web.1"}) or absent(container_last_seen{name="front-dev.web.1"})
+        for: 1m
+        annotations:
+          summary: "{{ $labels.name }} down"
+          description: "{{ $labels.name }} 컨테이너가 1분 넘게 실행 중이 아님"
