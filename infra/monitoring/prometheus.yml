@@ -14,3 +14,8 @@ scrape_configs:
     honor_timestamps: false
     static_configs:
       - targets: [cadvisor:8080]
+
+  - job_name: backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: [back-prod.web:8080, back-dev.web:8080]

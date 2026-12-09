@@ -23,3 +23,14 @@ groups:
         annotations:
           summary: "{{ $labels.name }} down"
           description: "{{ $labels.name }} 컨테이너가 1분 넘게 실행 중이 아님"
+
+  - name: jvm
+    rules:
+      - alert: JvmNonHeapHigh
+        expr: >-
+          sum by (instance) (jvm_memory_used_bytes{job="backend", area="nonheap"})
+          / sum by (instance) (jvm_memory_max_bytes{job="backend", area="heap"}) > 0.8
+        for: 5m
+        annotations:
+          summary: "{{ $labels.instance }} non-heap {{ $value | humanizePercentage }}"
+          description: "{{ $labels.instance }} 의 힙 외 영역이 힙 상한의 {{ $value | humanizePercentage }} 라서 힙이 상한까지 차면 컨테이너 메모리 제한을 넘을 수 있음"

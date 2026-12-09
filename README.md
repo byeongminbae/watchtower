@@ -10,7 +10,7 @@
 |----------------|---------------------------------------------------------------------------------------------------------------------|
 | **기간**       | 2026.06 – 운영 중                                                                                                   |
 | **인원**       | 1인 (기획, 설계, 개발, 인프라, 배포, 운영)                                                                          |
-| **사용자**     | 2명 (본인과 친구 1명) |
+| **사용자**     | 2명 (본인과 친구 1명)                                                                                               |
 | **계기**       | 2026년 서울시 청년지원금 공고를 놓친 경험                                                                           |
 | **작업 방식**  | GitHub rulesets로 Git Flow를 강제하고 칸반 이슈마다 브랜치와 PR을 만들며 PR마다 lint, 테스트 CI와 Codex 리뷰를 거침 |
 | **백엔드**     | Kotlin 2.3, Spring Boot 4.1, Spring Data JPA, Querydsl, Flyway, Spring Session JDBC                                 |
@@ -20,6 +20,7 @@
 | **인프라**     | OCI (ARM 인스턴스, Queue, Vault), Dokku, GHCR, GitHub Actions                                                       |
 | **외부 연동**  | Discord (OAuth2, JDA), Cloudflare Workers AI, Slack                                                                 |
 | **코드 검사**  | detekt (ktlint 포함), oxlint, ESLint, Prettier                                                                      |
+| **모니터링**   | cAdvisor, Prometheus, Alertmanager, Spring Boot Actuator                                                            |
 
 ## 실제 화면
 
@@ -36,6 +37,7 @@ flowchart TB
 
     subgraph app [앱 서버]
         frontend[Next.js BFF] -->|API 호출| backend[Spring Boot API]
+        monitoring[cAdvisor, Prometheus, Alertmanager] -.->|컨테이너, JVM 지표 수집| backend
     end
 
     subgraph external [외부 서비스]
@@ -64,6 +66,7 @@ flowchart TB
     queue <--> crawler
     crawler -->|텍스트, 스크린샷 업로드| storage
     crawler -->|오류 알림| slack
+    monitoring -->|OOM, 메모리 알림| slack
 ```
 
 ## 변화 감지 사이클
@@ -91,6 +94,12 @@ sequenceDiagram
     B ->> B: 발송 성공 이벤트로 마지막 알림 시각 기록
     Note over B: 기한 안에 결과가 없으면 타워를 ERROR로 전환
 ```
+
+## 운영 트러블슈팅
+
+운영 중 겪은 장애의 원인을 찾고 재발을 막은 기록입니다.
+
+- [prod 백엔드가 앱 로그 없이 13~15분마다 종료되어, 힙 상한만 정하는 MaxRAMPercentage 75%가 1GiB 컨테이너에서 힙 외 메모리 몫을 남기지 못한 원인을 찾아 50%로 낮추고, 같은 조건의 로컬 재현으로 확인한 뒤 컨테이너별 OOM 알림 구축](https://github.com/byeongminbae/watchtower/issues/122)
 
 ## 설계 결정 기록
 
@@ -122,7 +131,7 @@ sequenceDiagram
 수익 모델이 없는 서비스가 감당하기 어려운 금액이라 고사양의 ARM 인스턴스를 Always Free로 주는 OCI로 옮겼습니다.  
 옮기면서 ECR은 GHCR로, Parameter Store는 OCI Vault로 바꾸고 이미지를 arm64로 빌드하게 했습니다.  
 ECS가 맡던 무중단 배포는 nginx 스위칭 스크립트를 직접 짜지 않고 Dokku로 대체했습니다.  
-직접 짠 스크립트보다 검증된 플랫폼이 유지보수에 낫다고 판단했습니다. 지금은 도메인 값을 빼면 **월 비용이 $0**입니다.
+직접 짠 스크립트보다 검증된 도구가 유지보수에 낫다고 판단했습니다. 지금은 도메인 값을 빼면 **월 비용이 $0**입니다.
 
 | OCI 월별 비용 (2026년 10월부터)                                                                                 | 운영 중인 ARM 인스턴스 세 대                                                                                           |
 |-----------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|

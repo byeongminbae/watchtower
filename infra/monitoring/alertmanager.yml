@@ -3,7 +3,7 @@ global:
 
 route:
   receiver: slack
-  group_by: [alertname, name]
+  group_by: [alertname, name, instance]
 
 receivers:
   - name: slack

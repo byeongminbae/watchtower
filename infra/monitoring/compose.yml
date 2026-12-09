@@ -26,6 +26,7 @@ services:
       - ./alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus:/prometheus
     ports: [127.0.0.1:9090:9090]
+    networks: [default, watchtower-prod, watchtower-dev]
     mem_limit: 512m
     restart: unless-stopped
 
@@ -40,3 +41,9 @@ services:
 
 volumes:
   prometheus:
+
+networks:
+  watchtower-prod:
+    external: true
+  watchtower-dev:
+    external: true
