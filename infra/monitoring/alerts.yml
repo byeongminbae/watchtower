@@ -17,12 +17,14 @@ groups:
 
       - alert: ContainerDown
         expr: >-
-          absent(container_last_seen{name="back-prod.web.1"}) or absent(container_last_seen{name="back-dev.web.1"})
-          or absent(container_last_seen{name="front-prod.web.1"}) or absent(container_last_seen{name="front-dev.web.1"})
+          absent(container_last_seen{container_label_com_dokku_app_name="back-prod"})
+          or absent(container_last_seen{container_label_com_dokku_app_name="back-dev"})
+          or absent(container_last_seen{container_label_com_dokku_app_name="front-prod"})
+          or absent(container_last_seen{container_label_com_dokku_app_name="front-dev"})
         for: 1m
         annotations:
-          summary: "{{ $labels.name }} down"
-          description: "{{ $labels.name }} 컨테이너가 1분 넘게 실행 중이 아님"
+          summary: "{{ $labels.container_label_com_dokku_app_name }} down"
+          description: "{{ $labels.container_label_com_dokku_app_name }} 앱의 컨테이너가 1분 넘게 실행 중이 아님"
 
   - name: jvm
     rules:

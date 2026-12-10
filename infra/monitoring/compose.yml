@@ -6,7 +6,7 @@ name: monitoring
 services:
   cadvisor:
     image: ghcr.io/google/cadvisor:v0.61.1
-    command: [--docker_only=true, --store_container_labels=false]
+    command: [--docker_only=true, --store_container_labels=false, --whitelisted_container_labels=com.dokku.app-name]
     privileged: true
     devices: [/dev/kmsg]
     volumes:
