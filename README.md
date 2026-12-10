@@ -99,7 +99,7 @@ sequenceDiagram
 
 운영 중 겪은 장애의 원인을 찾고 재발을 막은 기록입니다.
 
-- [prod 백엔드가 앱 로그 없이 13~15분마다 종료되어, 힙 상한만 정하는 MaxRAMPercentage 75%가 1GiB 컨테이너에서 힙 외 메모리 몫을 남기지 못한 원인을 찾아 50%로 낮추고, 같은 조건의 로컬 재현으로 확인한 뒤 컨테이너별 OOM 알림 구축](https://github.com/byeongminbae/watchtower/issues/122)
+- [prod 백엔드가 앱 로그 없이 13~15분마다 종료되어, 힙 상한만 정하는 MaxRAMPercentage 75%가 1GiB 컨테이너에서 힙 외 메모리 몫을 남기지 못한 원인을 찾아 50%로 낮추고 컨테이너별 OOM 알림을 구축한 뒤, 같은 조건의 로컬 재현으로 수정 효과를 확인](https://github.com/byeongminbae/watchtower/issues/122)
 
 ## 설계 결정 기록
 
