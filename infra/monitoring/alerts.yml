@@ -15,17 +15,6 @@ groups:
           summary: "{{ $labels.name }} memory {{ $value | humanizePercentage }}"
           description: "{{ $labels.name }} 컨테이너가 메모리 제한의 {{ $value | humanizePercentage }} 를 써서 OOM 으로 종료될 수 있음"
 
-      - alert: ContainerDown
-        expr: >-
-          absent(container_last_seen{container_label_com_dokku_app_name="back-prod"})
-          or absent(container_last_seen{container_label_com_dokku_app_name="back-dev"})
-          or absent(container_last_seen{container_label_com_dokku_app_name="front-prod"})
-          or absent(container_last_seen{container_label_com_dokku_app_name="front-dev"})
-        for: 1m
-        annotations:
-          summary: "{{ $labels.container_label_com_dokku_app_name }} down"
-          description: "{{ $labels.container_label_com_dokku_app_name }} 앱의 컨테이너가 1분 넘게 실행 중이 아님"
-
   - name: jvm
     rules:
       - alert: JvmNonHeapHigh
