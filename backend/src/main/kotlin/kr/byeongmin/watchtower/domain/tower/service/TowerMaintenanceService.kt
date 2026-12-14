@@ -26,30 +26,26 @@ class TowerMaintenanceService(
      * 객체를 먼저 지워서 DB 삭제가 실패해도 다음 실행에서 다시 지울 수 있게 함
      * 반대 순서면 객체 삭제가 실패했을 때 객체를 가리키는 스냅샷이 없어 영영 지우지 못함
      */
-    @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Seoul")
-    fun deleteExpiredSnapshots(): Long {
-        val now = timeProvider.now()
-        val createdBefore = now.minus(TowerPolicy.SNAPSHOT_RETENTION_PERIOD)
+    @Scheduled(cron = "0 0 * * * *", zone = "Asia/Seoul")
+    fun hardDeleteUnusedSnapshots(): Long {
+        val createdBefore = timeProvider.now().minus(TowerPolicy.SNAPSHOT_RETENTION_PERIOD)
 
         var deletedCount = 0L
         while (true) {
-            val expiredSnapshots = towerSnapshotAccessor.findExpiredSnapshotsExceptLatest(
+            val unusedSnapshots = towerSnapshotAccessor.findUnusedSnapshots(
                 createdBefore = createdBefore,
-                limit = TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE,
+                limit = TowerPolicy.UNUSED_SNAPSHOT_BATCH_SIZE,
             )
-            if (expiredSnapshots.isEmpty()) {
+            if (unusedSnapshots.isEmpty()) {
                 return deletedCount
             }
 
-            expiredSnapshots
+            unusedSnapshots
                 .flatMap { it.getAllObjectNames() }
                 .forEach { objectStorage.deleteObject(it) }
 
             deletedCount += transactionTemplate.execute {
-                towerSnapshotAccessor.deleteSnapshots(
-                    snapshotIds = expiredSnapshots.map { it.persistedId },
-                    deletedAt = now,
-                )
+                towerSnapshotAccessor.hardDeleteSnapshots(unusedSnapshots.map { it.persistedId })
             }
         }
     }

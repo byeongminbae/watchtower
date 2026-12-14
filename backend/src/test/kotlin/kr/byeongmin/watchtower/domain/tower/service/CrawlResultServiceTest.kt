@@ -132,7 +132,7 @@ class CrawlResultServiceTest {
     }
 
     @Test
-    fun `2xx 가 아닌 응답으로 받은 페이지는 다음 비교 대상이 되지 않도록 새 버전으로 기록하지 않음`() {
+    fun `2xx 가 아닌 응답으로 받은 페이지는 다음 비교 대상이 되지 않도록 새 버전으로 기록하지 않고 크롤러가 올린 텍스트와 스크린샷을 지움`() {
         // given
         whenever(towerAccessor.findTower(7L)).thenReturn(tower)
 
@@ -143,7 +143,8 @@ class CrawlResultServiceTest {
         val savedHistory = argumentCaptor<TowerRequestHistory>()
         verify(towerRequestHistoryAccessor).save(savedHistory.capture())
         assertEquals(503, savedHistory.firstValue.pageHttpStatusCode)
-        verifyNoInteractions(towerSnapshotService)
+        verify(towerSnapshotService).deletePageContentObjects(pageContent)
+        verify(towerSnapshotService, never()).recordSnapshot(any(), any(), any())
     }
 
     @Test
@@ -217,7 +218,7 @@ class CrawlResultServiceTest {
     }
 
     @Test
-    fun `삭제됐거나 없는 타워의 결과는 반영하지 않음`() {
+    fun `삭제됐거나 없는 타워의 결과는 반영하지 않고 크롤러가 올린 텍스트와 스크린샷을 지움`() {
         // given
         whenever(towerAccessor.findTower(7L)).thenReturn(null)
 
@@ -226,6 +227,7 @@ class CrawlResultServiceTest {
 
         // then
         verify(towerRequestHistoryAccessor, never()).save(any())
-        verifyNoInteractions(towerSnapshotService)
+        verify(towerSnapshotService).deletePageContentObjects(pageContent)
+        verify(towerSnapshotService, never()).recordSnapshot(any(), any(), any())
     }
 }

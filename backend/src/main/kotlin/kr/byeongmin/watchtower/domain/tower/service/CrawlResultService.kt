@@ -8,6 +8,7 @@ import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.entity.TowerRequestHistory
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.utils.forceNotNull
+import kr.byeongmin.watchtower.global.utils.isNull
 import org.springframework.stereotype.Service
 
 @Service
@@ -22,8 +23,8 @@ class CrawlResultService(
         if (towerRequestHistoryAccessor.isCrawlResultApplied(crawlResult.towerId, crawlResult.crawlingStartedAt)) {
             return
         }
-        val tower = towerAccessor.findTower(crawlResult.towerId) ?: return
-        if (crawlResult.isOutdated(tower.lastFetchedAt)) {
+        val tower = towerAccessor.findTower(crawlResult.towerId)
+        if (tower.isNull() || crawlResult.isOutdated(tower.lastFetchedAt)) {
             crawlResult.pageContent?.let { towerSnapshotService.deletePageContentObjects(it) }
             return
         }
@@ -31,6 +32,8 @@ class CrawlResultService(
         val requestHistory = recordCrawlResult(tower, crawlResult)
         if (crawlResult.isCrawlingSucceed()) {
             towerSnapshotService.recordSnapshot(tower, requestHistory, crawlResult.pageContent.forceNotNull())
+        } else {
+            crawlResult.pageContent?.let { towerSnapshotService.deletePageContentObjects(it) }
         }
     }
 

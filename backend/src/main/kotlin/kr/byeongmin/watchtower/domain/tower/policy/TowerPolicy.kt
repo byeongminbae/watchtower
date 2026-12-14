@@ -9,7 +9,7 @@ object TowerPolicy {
     val CREATION_LIMIT_PERIOD: Duration = Duration.ofHours(1)
     val CRAWL_RETRY_INTERVAL: Duration = Duration.ofMinutes(1)
     const val MAX_CREATION_QUANTITY_PER_PERIOD = 10L
-    const val EXPIRED_SNAPSHOT_BATCH_SIZE = 500L
+    const val UNUSED_SNAPSHOT_BATCH_SIZE = 500L
     const val MIN_FETCH_INTERVAL_MINUTES = 5L
     const val MAX_FETCH_INTERVAL_HOURS = 24L
     const val FETCH_INTERVAL_STEP_SECONDS = 300L
