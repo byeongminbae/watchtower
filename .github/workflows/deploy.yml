@@ -1,4 +1,4 @@
-name: watchtower-deploy
+name: deploy
 run-name: Deploy to ${{ inputs.environment }}
 
 on:
@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [backend, frontend, crawler]
+        service: [ backend, frontend, crawler ]
     env:
       SERVICE: ${{ matrix.service }}
       DEPLOY_ENV: ${{ inputs.environment }}
