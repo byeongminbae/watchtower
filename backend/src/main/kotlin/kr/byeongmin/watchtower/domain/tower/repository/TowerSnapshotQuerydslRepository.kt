@@ -85,13 +85,16 @@ class TowerSnapshotQuerydslRepository(private val queryFactory: JPAQueryFactory)
             .fetch()
     }
 
-    fun findExpiredExceptLatestOne(createdAt: LocalDateTime, limit: Long): List<TowerSnapshot> {
+    fun findAnyDeletedOrExpiredExceptLatestOne(createdAt: LocalDateTime, limit: Long): List<TowerSnapshot> {
         return queryFactory
             .selectFrom(towerSnapshot)
             .where(
-                towerSnapshot.createdAt.before(createdAt),
-                towerSnapshot.deletedAt.isNull,
-                towerSnapshot.createdAt.before(latestCreatedAtOfSameTower()),
+                towerSnapshot.deletedAt.isNotNull
+                    .or(towerSnapshot.tower.deletedAt.isNotNull)
+                    .or(
+                        towerSnapshot.createdAt.before(createdAt)
+                            .and(towerSnapshot.createdAt.before(latestCreatedAtOfSameTower())),
+                    ),
             )
             .orderBy(towerSnapshot.id.asc())
             .limit(limit)
@@ -109,15 +112,10 @@ class TowerSnapshotQuerydslRepository(private val queryFactory: JPAQueryFactory)
             )
     }
 
-    fun deleteByIds(towerSnapshotIds: Collection<Long>, deletedAt: LocalDateTime): Long {
+    fun hardDeleteByIds(towerSnapshotIds: Collection<Long>): Long {
         return queryFactory
-            .update(towerSnapshot)
-            .set(towerSnapshot.deletedAt, deletedAt)
-            .set(towerSnapshot.updatedAt, deletedAt)
-            .where(
-                towerSnapshot.id.`in`(towerSnapshotIds),
-                towerSnapshot.deletedAt.isNull,
-            )
+            .delete(towerSnapshot)
+            .where(towerSnapshot.id.`in`(towerSnapshotIds))
             .execute()
     }
 

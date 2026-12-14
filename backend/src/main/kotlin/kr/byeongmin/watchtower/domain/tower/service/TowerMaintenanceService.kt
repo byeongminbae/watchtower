@@ -27,29 +27,25 @@ class TowerMaintenanceService(
      * 반대 순서면 객체 삭제가 실패했을 때 객체를 가리키는 스냅샷이 없어 영영 지우지 못함
      */
     @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Seoul")
-    fun deleteExpiredSnapshots(): Long {
-        val now = timeProvider.now()
-        val createdBefore = now.minus(TowerPolicy.SNAPSHOT_RETENTION_PERIOD)
+    fun hardDeleteUnusedSnapshots(): Long {
+        val expiredBefore = timeProvider.now().minus(TowerPolicy.SNAPSHOT_RETENTION_PERIOD)
 
         var deletedCount = 0L
         while (true) {
-            val expiredSnapshots = towerSnapshotAccessor.findExpiredSnapshotsExceptLatest(
-                createdBefore = createdBefore,
-                limit = TowerPolicy.EXPIRED_SNAPSHOT_BATCH_SIZE,
+            val unusedSnapshots = towerSnapshotAccessor.findUnusedSnapshots(
+                expiredBefore = expiredBefore,
+                limit = TowerPolicy.UNUSED_SNAPSHOT_BATCH_SIZE,
             )
-            if (expiredSnapshots.isEmpty()) {
+            if (unusedSnapshots.isEmpty()) {
                 return deletedCount
             }
 
-            expiredSnapshots
+            unusedSnapshots
                 .flatMap { it.getAllObjectNames() }
                 .forEach { objectStorage.deleteObject(it) }
 
             deletedCount += transactionTemplate.execute {
-                towerSnapshotAccessor.deleteSnapshots(
-                    snapshotIds = expiredSnapshots.map { it.persistedId },
-                    deletedAt = now,
-                )
+                towerSnapshotAccessor.hardDeleteSnapshots(unusedSnapshots.map { it.persistedId })
             }
         }
     }
