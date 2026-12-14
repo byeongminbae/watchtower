@@ -5,10 +5,15 @@ import type { Browser, Page } from 'playwright';
 import { WebSocketServer } from 'ws';
 import * as Policy from '../../../src/config/policy.js';
 import type { Extraction } from '../../../src/crawl/dto/crawl-request-message.dto.js';
-import { FetchedPage, PageFetchFailure, type Rectangle } from '../../../src/crawl/interfaces/page-fetcher.js';
-import { PlaywrightPageFetcher } from '../../../src/external/playwright/playwright-page-fetcher.js';
+import { CrawlFailureError } from '../../../src/crawl/errors/crawl-failure-error.js';
+import { ScreenshotCaptureError } from '../../../src/crawl/errors/screenshot-capture-error.js';
+import type { PageResponse } from '../../../src/crawl/interfaces/page-response.js';
+import type { Rectangle } from '../../../src/crawl/interfaces/rectangle.js';
+import type { Screenshot } from '../../../src/crawl/interfaces/screenshot.js';
+import { PlaywrightWebBrowser } from '../../../src/external/playwright/playwright-web-browser.js';
 import { RequestFilter } from '../../../src/external/playwright/request-filter.js';
 import { DnsResolver } from '../../../src/network/dns-resolver.js';
+import { CrawlerResultCode } from '../../../src/crawl/types/crawler-result-code.js';
 
 /** 127.0.0.1 은 외부 주소로 조회되게 하고 localhost 는 그대로 두어, 같은 테스트 서버로 허용과 차단을 모두 재현함 */
 class TestDnsResolver extends DnsResolver {
@@ -17,7 +22,7 @@ class TestDnsResolver extends DnsResolver {
   }
 }
 
-const pageFetcher = new PlaywrightPageFetcher(new TestDnsResolver());
+const webBrowser = new PlaywrightWebBrowser(new TestDnsResolver());
 const wholePage: Extraction = {
   detectionAreaSelector: null,
   collectImageHashes: false,
@@ -72,6 +77,40 @@ beforeAll(async () => {
         response.end(
           `<html><body>처음 페이지<script>window.addEventListener('load', () => { location.href = '/redirect-to-blocked'; });</script></body></html>`,
         );
+        return;
+      case '/meta-refresh-to-page':
+        response.end(
+          '<html><head><meta http-equiv="refresh" content="0;url=/redirect-to-page"></head><body>이동 중</body></html>',
+        );
+        return;
+      case '/replace-location-while-loading':
+        response.end(`<html><body>이동 중<script>location.replace('/page');</script></body></html>`);
+        return;
+      case '/navigate-to-slow-page':
+        response.end(`<html><body>이동 중<script>location.replace('/slow-page');</script></body></html>`);
+        return;
+      case '/slow-page':
+        setTimeout(
+          () => response.end('<html><body>늦게 응답한 감시 대상</body></html>'),
+          Policy.CLIENT_RENDERING_WAIT_MILLIS + 1_000,
+        );
+        return;
+      case '/navigate-to-missing':
+        response.end(`<html><body>이동 중<script>location.replace('/missing');</script></body></html>`);
+        return;
+      case '/endless-image':
+        response.end(
+          `<html><body>글은 다 보임<img src="/image-a.png"><img src="/never-ending.png"><img src="/image-b.png"></body></html>`,
+        );
+        return;
+      case '/never-ending.png':
+        response.writeHead(200, { 'content-type': 'image/png' }).write('시작만 함');
+        return;
+      case '/redirected-image':
+        response.end('<html><body><img src="/redirect-to-image-b"><img src="/image-a.png"></body></html>');
+        return;
+      case '/redirect-to-image-b':
+        response.writeHead(302, { location: '/image-b.png' }).end();
         return;
       case '/web-socket-allowed':
         response.end(webSocketPage(allowedOrigin));
@@ -138,6 +177,14 @@ beforeAll(async () => {
           `<html><body style="margin:0; font-size:20px"><p style="margin:0; height:30px">재입고</p><div style="height:${String(Policy.MAX_SCREENSHOT_HEIGHT_PIXELS)}px"></div><p style="margin:0; height:30px">재입고</p></body></html>`,
         );
         return;
+      case '/too-many-keywords':
+        response.end(`<html><body>${'<b>재입고</b> '.repeat(Policy.MAX_RECTS_PER_KEYWORD + 1)}</body></html>`);
+        return;
+      case '/endless-script':
+        response.end(
+          `<html><body>무한 반복<script>window.addEventListener('load', () => setTimeout(() => { for (;;) {} }));</script></body></html>`,
+        );
+        return;
       case '/large':
         response.end(`<html><body>${'a'.repeat(Policy.MAX_TEXT_BYTES + 1)}</body></html>`);
         return;
@@ -182,6 +229,35 @@ function expectOneAreaInsideRow(
   expect(area.y + area.height).toBeLessThanOrEqual(row.top + row.height);
 }
 
+interface FetchedPage extends PageResponse {
+  readonly text: string;
+  readonly imageHashes: string[] | null;
+  readonly screenshot: Screenshot | null;
+}
+
+async function fetchPage(
+  url: string,
+  extraction: Extraction,
+  deadline = AbortSignal.timeout(Policy.PROCESSING_TIMEOUT_MILLIS),
+): Promise<FetchedPage | CrawlFailureError> {
+  await using tab = await webBrowser.openTab(extraction, deadline);
+  try {
+    const pageResponse = await tab.navigate(url);
+    const detectionArea = await tab.readDetectionArea();
+    return {
+      ...pageResponse,
+      text: detectionArea.text,
+      imageHashes: await tab.findImageHashes(detectionArea.imageUrls),
+      screenshot: await tab.takeScreenshot(detectionArea),
+    };
+  } catch (error) {
+    if (error instanceof CrawlFailureError) {
+      return error;
+    }
+    throw error;
+  }
+}
+
 function replaceScreenshotOfOpenedPage(takeScreenshot: (page: Page) => Promise<Buffer>): void {
   const openFilteredPage = RequestFilter.prototype.openFilteredPage;
   vi.spyOn(RequestFilter.prototype, 'openFilteredPage').mockImplementation(async function (
@@ -194,17 +270,17 @@ function replaceScreenshotOfOpenedPage(takeScreenshot: (page: Page) => Promise<B
   });
 }
 
-describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
+describe('PlaywrightWebBrowser', { timeout: 30_000 }, () => {
   it('허용된 주소의 페이지를 받아오고 내부 주소를 가리키는 하위 리소스는 막음', async () => {
     // given
     const url = `${allowedOrigin}/page`;
     secretRequestCount = 0;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, wholePage);
+    const outcome = await fetchPage(url, wholePage);
 
     // then
-    assert.instanceOf(outcome, FetchedPage);
+    assert.notInstanceOf(outcome, CrawlFailureError);
     expect(outcome).toMatchObject({ finalUrl: url, httpStatusCode: 200, imageHashes: null });
     expect(outcome.text).toContain('감시 대상');
     expect(secretRequestCount).toBe(0);
@@ -215,7 +291,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/areas`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, { ...wholePage, detectionAreaSelector: '.notice' });
+    const outcome = await fetchPage(url, { ...wholePage, detectionAreaSelector: '.notice' });
 
     // then
     expect(outcome).toMatchObject({ text: '공지 1\n공지 2 중첩' });
@@ -226,10 +302,11 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/areas`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, { ...wholePage, detectionAreaSelector: '>>>' });
+    const outcome = await fetchPage(url, { ...wholePage, detectionAreaSelector: '>>>' });
 
     // then
-    expect(outcome).toEqual(new PageFetchFailure('INVALID_SELECTOR'));
+    expect(outcome).toMatchObject({ code: CrawlerResultCode.INVALID_SELECTOR });
+    assert.instanceOf(outcome, CrawlFailureError);
   });
 
   it('이미지를 수집하면 지연 로딩 이미지까지 받아 img 요소 순서대로 해시를 담고 내부 주소 이미지는 막음', async () => {
@@ -238,7 +315,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     secretRequestCount = 0;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, { ...wholePage, collectImageHashes: true });
+    const outcome = await fetchPage(url, { ...wholePage, collectImageHashes: true });
 
     // then
     expect(outcome).toMatchObject({
@@ -252,7 +329,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/images`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, {
+    const outcome = await fetchPage(url, {
       ...wholePage,
       detectionAreaSelector: '.area',
       collectImageHashes: true,
@@ -269,7 +346,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/hidden-elements`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, wholePage);
+    const outcome = await fetchPage(url, wholePage);
 
     // then
     expect(outcome).toMatchObject({ text: '보이는 공지' });
@@ -280,26 +357,84 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/client-rendered`;
 
     // when
-    const result = await pageFetcher.fetchPage(url, wholePage);
+    const result = await fetchPage(url, wholePage);
 
     // then
-    assert.instanceOf(result, FetchedPage);
+    assert.notInstanceOf(result, CrawlFailureError);
     expect(result.text).toContain('나중에 그려진 감시 대상');
   });
 
-  it('load 이후 스크립트가 내부 주소로 리다이렉트되는 주소로 이동하려 하면 막고 처음 페이지를 수집함', async () => {
+  it('load 이후 스크립트가 내부 주소로 리다이렉트되는 주소로 이동하면 허용되지 않은 주소로 실패함', async () => {
     // given
     const url = `${allowedOrigin}/navigate-to-blocked-after-load`;
-    secretRequestCount = 0;
 
     // when
-    const result = await pageFetcher.fetchPage(url, wholePage);
+    const outcome = await fetchPage(url, wholePage);
 
     // then
-    assert.instanceOf(result, FetchedPage);
-    expect(result.text).toContain('처음 페이지');
-    expect(result.text).not.toContain('내부 비밀');
-    expect(secretRequestCount).toBe(0);
+    expect(outcome).toMatchObject({ code: CrawlerResultCode.URL_NOT_ALLOWED });
+    assert.instanceOf(outcome, CrawlFailureError);
+  });
+
+  it.each(['/meta-refresh-to-page', '/replace-location-while-loading'])(
+    '페이지가 스스로 다른 페이지로 이동하면 이동한 페이지를 수집함: %s',
+    async (path) => {
+      // given
+      const url = `${allowedOrigin}${path}`;
+
+      // when
+      const outcome = await fetchPage(url, wholePage);
+
+      // then
+      expect(outcome).toMatchObject({ finalUrl: `${allowedOrigin}/page`, httpStatusCode: 200, text: '감시 대상' });
+    },
+  );
+
+  it('페이지가 이동한 주소가 렌더링 대기 시간보다 늦게 응답해도 이동한 페이지를 수집함', async () => {
+    // given
+    const url = `${allowedOrigin}/navigate-to-slow-page`;
+
+    // when
+    const outcome = await fetchPage(url, wholePage);
+
+    // then
+    expect(outcome).toMatchObject({ finalUrl: `${allowedOrigin}/slow-page`, text: '늦게 응답한 감시 대상' });
+  });
+
+  it('페이지가 스스로 이동하면 이동한 페이지의 응답 코드를 담음', async () => {
+    // given
+    const url = `${allowedOrigin}/navigate-to-missing`;
+
+    // when
+    const outcome = await fetchPage(url, wholePage);
+
+    // then
+    expect(outcome).toMatchObject({ finalUrl: `${allowedOrigin}/missing`, httpStatusCode: 404 });
+  });
+
+  it('이미지 하나의 응답이 끝나지 않아도 본문과 나머지 이미지의 해시를 수집함', async () => {
+    // given
+    const url = `${allowedOrigin}/endless-image`;
+
+    // when
+    const outcome = await fetchPage(url, { ...wholePage, collectImageHashes: true });
+
+    // then
+    expect(outcome).toMatchObject({
+      text: '글은 다 보임',
+      imageHashes: [hash('sha256', IMAGE_A), hash('sha256', IMAGE_B)],
+    });
+  });
+
+  it('이미지 주소가 리다이렉트되어도 마지막에 받은 이미지의 해시를 담음', async () => {
+    // given
+    const url = `${allowedOrigin}/redirected-image`;
+
+    // when
+    const outcome = await fetchPage(url, { ...wholePage, collectImageHashes: true });
+
+    // then
+    expect(outcome).toMatchObject({ imageHashes: [hash('sha256', IMAGE_B), hash('sha256', IMAGE_A)] });
   });
 
   it('페이지가 공인 주소의 WebSocket 으로 받아 그린 내용도 함께 수집함', async () => {
@@ -307,10 +442,10 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/web-socket-allowed`;
 
     // when
-    const result = await pageFetcher.fetchPage(url, wholePage);
+    const result = await fetchPage(url, wholePage);
 
     // then
-    assert.instanceOf(result, FetchedPage);
+    assert.notInstanceOf(result, CrawlFailureError);
     expect(result.text).toContain('WebSocket 으로 받은 감시 대상');
   });
 
@@ -320,10 +455,10 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     webSocketConnectionCount = 0;
 
     // when
-    const result = await pageFetcher.fetchPage(url, wholePage);
+    const result = await fetchPage(url, wholePage);
 
     // then
-    assert.instanceOf(result, FetchedPage);
+    assert.notInstanceOf(result, CrawlFailureError);
     expect(result.text).toContain('처음 페이지');
     expect(result.text).not.toContain('WebSocket 으로 받은 감시 대상');
     expect(webSocketConnectionCount).toBe(0);
@@ -334,7 +469,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/missing`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, wholePage);
+    const outcome = await fetchPage(url, wholePage);
 
     // then
     expect(outcome).toMatchObject({ httpStatusCode: 404 });
@@ -345,10 +480,11 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${blockedOrigin}/secret`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, wholePage);
+    const outcome = await fetchPage(url, wholePage);
 
     // then
-    expect(outcome).toEqual(new PageFetchFailure('URL_NOT_ALLOWED'));
+    expect(outcome).toMatchObject({ code: CrawlerResultCode.URL_NOT_ALLOWED });
+    assert.instanceOf(outcome, CrawlFailureError);
   });
 
   it('허용된 주소로 리다이렉트하면 리다이렉트를 따라간 뒤 페이지를 응답한 URL 을 최종 URL 로 담음', async () => {
@@ -356,7 +492,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/redirect-to-page`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, wholePage);
+    const outcome = await fetchPage(url, wholePage);
 
     // then
     expect(outcome).toMatchObject({ finalUrl: `${allowedOrigin}/page`, httpStatusCode: 200 });
@@ -367,10 +503,11 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/redirect-to-blocked`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, wholePage);
+    const outcome = await fetchPage(url, wholePage);
 
     // then
-    expect(outcome).toEqual(new PageFetchFailure('URL_NOT_ALLOWED'));
+    expect(outcome).toMatchObject({ code: CrawlerResultCode.URL_NOT_ALLOWED });
+    assert.instanceOf(outcome, CrawlFailureError);
   });
 
   it('감시 영역이 없으면 페이지 전체를 PNG 스크린샷으로 찍음', async () => {
@@ -378,10 +515,10 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/screenshot`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, wholePage);
+    const outcome = await fetchPage(url, wholePage);
 
     // then
-    assert.instanceOf(outcome, FetchedPage);
+    assert.notInstanceOf(outcome, CrawlFailureError);
     assert.isNotNull(outcome.screenshot);
     expect(pngSize(outcome.screenshot.png)).toEqual({ width: 1280, height: 2030 });
   });
@@ -391,10 +528,10 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/screenshot`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, { ...wholePage, detectionAreaSelector: '.price' });
+    const outcome = await fetchPage(url, { ...wholePage, detectionAreaSelector: '.price' });
 
     // then
-    assert.instanceOf(outcome, FetchedPage);
+    assert.notInstanceOf(outcome, CrawlFailureError);
     assert.isNotNull(outcome.screenshot);
     expect(pngSize(outcome.screenshot.png)).toEqual({ width: 120, height: 30 });
   });
@@ -404,7 +541,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/screenshot`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, { ...wholePage, detectionAreaSelector: '.sold-out' });
+    const outcome = await fetchPage(url, { ...wholePage, detectionAreaSelector: '.sold-out' });
 
     // then
     expect(outcome).toMatchObject({ screenshot: null });
@@ -415,10 +552,10 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/highlightable-areas`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, { ...wholePage, keywords: ['재입고', '품절'] });
+    const outcome = await fetchPage(url, { ...wholePage, keywords: ['재입고', '품절'] });
 
     // then
-    assert.instanceOf(outcome, FetchedPage);
+    assert.notInstanceOf(outcome, CrawlFailureError);
     assert.isNotNull(outcome.screenshot);
     const highlightableAreas = outcome.screenshot.highlightableAreas;
     expect(highlightableAreas.textAreas).toHaveLength(3);
@@ -435,10 +572,10 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/split-keyword`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, { ...wholePage, keywords: ['재입고'] });
+    const outcome = await fetchPage(url, { ...wholePage, keywords: ['재입고'] });
 
     // then
-    assert.instanceOf(outcome, FetchedPage);
+    assert.notInstanceOf(outcome, CrawlFailureError);
     assert.isNotNull(outcome.screenshot);
     expectOneAreaInsideRow(outcome.screenshot.highlightableAreas.keywordAreas['재입고'], { x: 0, top: 0, height: 30 });
   });
@@ -448,14 +585,14 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/highlightable-areas`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, {
+    const outcome = await fetchPage(url, {
       ...wholePage,
       detectionAreaSelector: '.stock',
       keywords: ['재입고', '품절'],
     });
 
     // then
-    assert.instanceOf(outcome, FetchedPage);
+    assert.notInstanceOf(outcome, CrawlFailureError);
     assert.isNotNull(outcome.screenshot);
     const highlightableAreas = outcome.screenshot.highlightableAreas;
     expect(highlightableAreas.imageAreas).toEqual([{ x: 0, y: 0, width: 50, height: 50 }]);
@@ -468,10 +605,10 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/scrolled-highlightable-areas`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, { ...wholePage, keywords: ['재입고'] });
+    const outcome = await fetchPage(url, { ...wholePage, keywords: ['재입고'] });
 
     // then
-    assert.instanceOf(outcome, FetchedPage);
+    assert.notInstanceOf(outcome, CrawlFailureError);
     assert.isNotNull(outcome.screenshot);
     const highlightableAreas = outcome.screenshot.highlightableAreas;
     expectOneAreaInsideRow(highlightableAreas.keywordAreas['재입고'], { x: 0, top: 2000, height: 30 });
@@ -482,10 +619,10 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/too-large`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, wholePage);
+    const outcome = await fetchPage(url, wholePage);
 
     // then
-    assert.instanceOf(outcome, FetchedPage);
+    assert.notInstanceOf(outcome, CrawlFailureError);
     assert.isNotNull(outcome.screenshot);
     expect(pngSize(outcome.screenshot.png)).toEqual({
       width: Policy.MAX_SCREENSHOT_WIDTH_PIXELS,
@@ -498,27 +635,39 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/keyword-beyond-max-size`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, { ...wholePage, keywords: ['재입고'] });
+    const outcome = await fetchPage(url, { ...wholePage, keywords: ['재입고'] });
 
     // then
-    assert.instanceOf(outcome, FetchedPage);
+    assert.notInstanceOf(outcome, CrawlFailureError);
     assert.isNotNull(outcome.screenshot);
     expectOneAreaInsideRow(outcome.screenshot.highlightableAreas.keywordAreas['재입고'], { x: 0, top: 0, height: 30 });
   });
 
-  it('스크린샷 캡처가 실패하면 스크린샷 없이 텍스트와 캡처 오류를 담아 돌려줌', async () => {
+  it('키워드가 든 요소가 최대 개수보다 많으면 최대 개수까지만 위치를 잼', async () => {
+    // given
+    const url = `${allowedOrigin}/too-many-keywords`;
+
+    // when
+    const outcome = await fetchPage(url, { ...wholePage, keywords: ['재입고'] });
+
+    // then
+    assert.notInstanceOf(outcome, CrawlFailureError);
+    assert.isNotNull(outcome.screenshot);
+    expect(outcome.screenshot.highlightableAreas.keywordAreas['재입고']).toHaveLength(Policy.MAX_RECTS_PER_KEYWORD);
+  });
+
+  it('브라우저는 살아 있는데 스크린샷 캡처가 실패하면 원인을 담은 스크린샷 캡처 오류를 던짐', async () => {
     // given
     const url = `${allowedOrigin}/screenshot`;
     const captureError = new Error('캡처 실패');
     replaceScreenshotOfOpenedPage(() => Promise.reject(captureError));
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, wholePage);
+    const fetching = fetchPage(url, wholePage);
 
     // then
-    assert.instanceOf(outcome, FetchedPage);
-    expect(outcome).toMatchObject({ screenshot: null, screenshotCaptureError: captureError });
-    expect(outcome.text).toContain('긴 페이지');
+    await expect(fetching).rejects.toThrow(ScreenshotCaptureError);
+    await expect(fetching).rejects.toHaveProperty('cause', captureError);
   });
 
   it('스크린샷을 찍다가 브라우저 연결이 끊기면 예외를 던져 요청을 다시 전달받음', async () => {
@@ -530,7 +679,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     });
 
     // when
-    const fetching = pageFetcher.fetchPage(url, wholePage);
+    const fetching = fetchPage(url, wholePage);
 
     // then
     await expect(fetching).rejects.toThrow('브라우저 종료');
@@ -541,7 +690,7 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/rendered-resources`;
 
     // when
-    await pageFetcher.fetchPage(url, wholePage);
+    await fetchPage(url, wholePage);
 
     // then
     expect([...requestedPaths]).toEqual(
@@ -554,10 +703,22 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     const url = `${allowedOrigin}/large`;
 
     // when
-    const outcome = await pageFetcher.fetchPage(url, wholePage);
+    const outcome = await fetchPage(url, wholePage);
 
     // then
-    expect(outcome).toEqual(new PageFetchFailure('TEXT_TOO_LARGE'));
+    expect(outcome).toMatchObject({ code: CrawlerResultCode.TEXT_TOO_LARGE });
+    assert.instanceOf(outcome, CrawlFailureError);
+  });
+
+  it('페이지 스크립트가 끝나지 않아도 처리 기한이 지나면 브라우저를 닫아 멈춘 작업을 예외로 끝냄', async () => {
+    // given
+    const url = `${allowedOrigin}/endless-script`;
+
+    // when
+    const fetching = fetchPage(url, wholePage, AbortSignal.timeout(3_000));
+
+    // then
+    await expect(fetching).rejects.toThrow('has been closed');
   });
 
   it('연결할 수 없는 주소는 탐색 실패로 돌려줌', async () => {
@@ -572,9 +733,10 @@ describe('PlaywrightPageFetcher', { timeout: 30_000 }, () => {
     });
 
     // when
-    const outcome = await pageFetcher.fetchPage(`http://127.0.0.1:${String(port)}/`, wholePage);
+    const outcome = await fetchPage(`http://127.0.0.1:${String(port)}/`, wholePage);
 
     // then
-    expect(outcome).toEqual(new PageFetchFailure('NAVIGATION_FAILED'));
+    expect(outcome).toMatchObject({ code: CrawlerResultCode.NAVIGATION_FAILED });
+    assert.instanceOf(outcome, CrawlFailureError);
   });
 });

@@ -1,5 +1,5 @@
-import type { CrawlerResultCode, CrawlFailureCode } from '../type/crawler-result-code.js';
-import type { FetchedPage } from '../interfaces/page-fetcher.js';
+import { CrawlerResultCode, type CrawlFailureCode } from '../types/crawler-result-code.js';
+import type { PageResponse } from '../interfaces/page-response.js';
 import type { ContentHashes } from '../vo/content-hashes.js';
 import type { CrawlRequestMessage } from './crawl-request-message.dto.js';
 
@@ -20,7 +20,7 @@ export interface PageContentObjectNames {
 }
 
 /**
- * 크롤러가 결과 큐에 넣는 크롤링 결과. 필드가 그대로 JSON 으로 직렬화됨
+ * 크롤러가 결과 큐에 넣는 크롤링 결과. 결과 코드는 이름으로, 나머지 필드는 그대로 JSON 으로 직렬화됨
  *
  * @property pageHttpStatusCode 감시 대상 페이지가 돌려준 HTTP 상태 코드. 응답을 받지 못했으면 null
  */
@@ -49,7 +49,7 @@ export class CrawlResultMessage {
     request: CrawlRequestMessage,
     crawlingStartedAt: Date,
     crawlingEndedAt: Date,
-    page: FetchedPage,
+    pageResponse: PageResponse,
     contentHashes: ContentHashes,
     pageContentObjectNames: PageContentObjectNames | null,
   ): CrawlResultMessage {
@@ -57,9 +57,9 @@ export class CrawlResultMessage {
       request,
       crawlingStartedAt,
       crawlingEndedAt,
-      'FETCHED',
-      page.finalUrl,
-      page.httpStatusCode,
+      CrawlerResultCode.FETCHED,
+      pageResponse.finalUrl,
+      pageResponse.httpStatusCode,
       {
         textHash: contentHashes.textHash,
         dateTimeIgnoredTextHash: contentHashes.dateTimeIgnoredTextHash,
@@ -79,5 +79,9 @@ export class CrawlResultMessage {
     failureCode: CrawlFailureCode,
   ): CrawlResultMessage {
     return new CrawlResultMessage(request, crawlingStartedAt, crawlingEndedAt, failureCode, null, null, null);
+  }
+
+  toJSON(): object {
+    return Object.assign({}, this, { crawlerResultCode: CrawlerResultCode[this.crawlerResultCode] });
   }
 }

@@ -18,6 +18,9 @@ RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
 COPY app.json ./
 
+ARG CRAWLER_RUN_MODE
+ENV CRAWLER_RUN_MODE=${CRAWLER_RUN_MODE}
+
 USER pwuser
 
 CMD ["node", "dist/main.js"]

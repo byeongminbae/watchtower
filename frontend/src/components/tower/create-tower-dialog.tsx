@@ -10,7 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import type { CreateTowerRequest } from "@/lib/api/tower";
 import type { TowerDetectionInput } from "@/types/tower";
-import { ApiError } from "@/lib/api/errors";
+import { useApiAction } from "@/hooks/use-api-action";
 import { EMPTY_CONDITION, isDetectionValid, MAX_TOWER_NAME_LENGTH, toDetectionRequest } from "@/lib/tower";
 import { DetectionFields } from "./detection-fields";
 
@@ -36,8 +36,7 @@ export function CreateTowerDialog({
   });
   const [minutes, setMinutes] = React.useState(5);
   const [includeInStat, setIncludeInStat] = React.useState(true);
-  const [submitting, setSubmitting] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const { busy, error, run } = useApiAction();
   const valid =
     name.trim().length > 0 &&
     name.length <= 255 &&
@@ -47,14 +46,12 @@ export function CreateTowerDialog({
     minutes % 5 === 0 &&
     isDetectionValid(detection);
   const close = () => {
-    if (!submitting) onClose();
+    if (!busy) onClose();
   };
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!valid || submitting) return;
-    setSubmitting(true);
-    setError(null);
-    try {
+    if (!valid) return;
+    await run(async () => {
       await onSubmit({
         name,
         url,
@@ -63,12 +60,7 @@ export function CreateTowerDialog({
         ...toDetectionRequest(detection),
       });
       onClose();
-    } catch (reason) {
-      if (!(reason instanceof Error)) throw reason;
-      setError(reason instanceof ApiError ? reason.message : "타워 등록에 실패했어요.");
-    } finally {
-      setSubmitting(false);
-    }
+    });
   }
   return (
     <Dialog
@@ -77,7 +69,7 @@ export function CreateTowerDialog({
         if (!nextOpen) close();
       }}
     >
-      <DialogContent className="sm:max-w-lg" showCloseButton={!submitting}>
+      <DialogContent className="sm:max-w-lg" showCloseButton={!busy}>
         <form
           onSubmit={(event) => {
             void submit(event);
@@ -144,11 +136,11 @@ export function CreateTowerDialog({
               <Switch id={`${id}-statistics`} checked={includeInStat} onCheckedChange={setIncludeInStat} />
               <FieldLabel htmlFor={`${id}-statistics`}>인기 URL 통계에 포함</FieldLabel>
             </Field>
-            <Button variant="outline" onClick={close} disabled={submitting}>
+            <Button variant="outline" onClick={close} disabled={busy}>
               취소
             </Button>
-            <Button type="submit" disabled={!valid || submitting}>
-              {submitting ? "등록 중" : "등록"}
+            <Button type="submit" disabled={!valid || busy}>
+              {busy ? "등록 중" : "등록"}
             </Button>
           </DialogFooter>
         </form>

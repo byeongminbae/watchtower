@@ -24,7 +24,7 @@ sealed interface DetectionConditionResponseDto {
             if (condition is KeywordCondition) {
                 return KeywordConditionResponseDto.from(condition)
             }
-            throw IllegalStateException("응답으로 바꿀 수 없는 감지 조건 id=${condition.id}")
+            error("응답으로 바꿀 수 없는 감지 조건 id=${condition.id}")
         }
     }
 }

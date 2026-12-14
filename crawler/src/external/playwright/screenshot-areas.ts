@@ -1,8 +1,9 @@
 import * as Policy from '../../config/policy.js';
-import type { HighlightableAreas, Rectangle } from '../../crawl/interfaces/page-fetcher.js';
-import type { HighlightableRects } from './detection-area-extraction.js';
+import type { DetectionArea } from '../../crawl/interfaces/detection-area.js';
+import type { HighlightableAreas } from '../../crawl/interfaces/highlightable-areas.js';
+import type { Rectangle } from '../../crawl/interfaces/rectangle.js';
 
-export function findScreenshotRect(areaRects: Rectangle[]): Rectangle | null {
+export function findScreenshotRect(areaRects: readonly Rectangle[]): Rectangle | null {
   const enclosingArea = encloseRectangles(alignVisibleRectsToPixels(areaRects));
   if (enclosingArea === null) {
     return null;
@@ -15,10 +16,11 @@ export function findScreenshotRect(areaRects: Rectangle[]): Rectangle | null {
 }
 
 export function placeOnScreenshot(
-  { textRects, imageRects, keywordRects }: HighlightableRects,
+  { textRects, imageRects }: DetectionArea,
+  keywordRects: ReadonlyMap<string, Rectangle[]>,
   screenshotRect: Rectangle,
 ): HighlightableAreas {
-  const placeRectsOnScreenshot = (rects: Rectangle[]): Rectangle[] =>
+  const placeRectsOnScreenshot = (rects: readonly Rectangle[]): Rectangle[] =>
     alignVisibleRectsToPixels(rects)
       .filter((rectangle) => isOverlapping(screenshotRect, rectangle))
       .map((rectangle) => ({ ...rectangle, x: rectangle.x - screenshotRect.x, y: rectangle.y - screenshotRect.y }));
@@ -31,7 +33,7 @@ export function placeOnScreenshot(
   };
 }
 
-function alignVisibleRectsToPixels(rects: Rectangle[]): Rectangle[] {
+function alignVisibleRectsToPixels(rects: readonly Rectangle[]): Rectangle[] {
   return rects
     .filter((rect) => rect.width > 0 && rect.height > 0)
     .map((rect) => {

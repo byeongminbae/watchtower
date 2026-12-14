@@ -1,3 +1,4 @@
+import { ZodError } from 'zod';
 import { CrawlRequestMessage } from '../../../src/crawl/dto/crawl-request-message.dto.js';
 import { ContentHashes } from '../../../src/crawl/vo/content-hashes.js';
 
@@ -24,7 +25,7 @@ function requestJson(overrides: Record<string, unknown>): Record<string, unknown
   };
 }
 
-describe('CrawlRequestMessage.from', () => {
+describe('CrawlRequestMessage', () => {
   it('타워 ID, http(s) URL, 추출 대상, 요청한 회원, 직전 버전의 해시, 작업 시작 시각이 모두 올바르면 요청으로 인정함', () => {
     // given
     const json = requestJson({});
@@ -74,7 +75,7 @@ describe('CrawlRequestMessage.from', () => {
     const request = CrawlRequestMessage.from(json);
 
     // then
-    expect(request?.extraction.keywords).toEqual([]);
+    expect(request.extraction.keywords).toEqual([]);
   });
 
   it('요청한 회원이 null 인 자동 요청도 요청으로 인정함', () => {
@@ -103,7 +104,6 @@ describe('CrawlRequestMessage.from', () => {
   it('텍스트 저장 위치는 같은 텍스트라도 크롤링 시작 시각마다 다름', () => {
     // given
     const request = CrawlRequestMessage.from(requestJson({}));
-    assert.isNotNull(request);
 
     // when
     const objectNames = [
@@ -118,7 +118,6 @@ describe('CrawlRequestMessage.from', () => {
   it('스크린샷은 같은 크롤링의 텍스트와 같은 위치에 PNG 확장자로 저장함', () => {
     // given
     const request = CrawlRequestMessage.from(requestJson({}));
-    assert.isNotNull(request);
     const crawlingStartedAt = new Date('2026-10-30T00:00:01.000Z');
 
     // when
@@ -131,7 +130,6 @@ describe('CrawlRequestMessage.from', () => {
   it('칠할 수 있는 영역은 같은 크롤링의 스크린샷과 같은 위치에 영역 표시와 JSON 확장자를 붙여 저장함', () => {
     // given
     const request = CrawlRequestMessage.from(requestJson({}));
-    assert.isNotNull(request);
     const crawlingStartedAt = new Date('2026-10-30T00:00:01.000Z');
 
     // when
@@ -144,7 +142,6 @@ describe('CrawlRequestMessage.from', () => {
   it('날짜와 시간을 무시하면 날짜와 시간을 뺀 해시로 텍스트와 이미지가 모두 같아야 같은 내용으로 판단함', () => {
     // given
     const request = CrawlRequestMessage.from(requestJson({}));
-    assert.isNotNull(request);
 
     // when
     const results = [
@@ -160,7 +157,6 @@ describe('CrawlRequestMessage.from', () => {
   it('날짜와 시간을 무시하지 않으면 원문 해시로 비교함', () => {
     // given
     const request = CrawlRequestMessage.from(requestJson({ extraction: { ...extraction, ignoreDateTime: false } }));
-    assert.isNotNull(request);
     const contentHashes = new ContentHashes(TEXT_HASH, 'd'.repeat(64), IMAGE_HASH);
 
     // when
@@ -176,10 +172,10 @@ describe('CrawlRequestMessage.from', () => {
       const json = requestJson({ url });
 
       // when
-      const request = CrawlRequestMessage.from(json);
+      const reading = () => CrawlRequestMessage.from(json);
 
       // then
-      expect(request, url).toBeNull();
+      expect(reading, url).toThrow(ZodError);
     }
   });
 
@@ -212,10 +208,10 @@ describe('CrawlRequestMessage.from', () => {
       requestJson({ jobStartedAt: 'not datetime' }),
     ]) {
       // given, when
-      const request = CrawlRequestMessage.from(json);
+      const reading = () => CrawlRequestMessage.from(json);
 
       // then
-      expect(request, JSON.stringify(json)).toBeNull();
+      expect(reading, JSON.stringify(json)).toThrow(ZodError);
     }
   });
 });

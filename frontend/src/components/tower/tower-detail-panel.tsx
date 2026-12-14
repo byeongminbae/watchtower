@@ -38,6 +38,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { Tower, TowerCondition, TowerSnapshot } from "@/types/tower";
 import { towerApi } from "@/lib/api";
 import { describeCrawlFailure, textDetectionOf } from "@/lib/tower";
+import { useApiAction } from "@/hooks/use-api-action";
 import { useApiData, type UseApiDataResult } from "@/hooks/use-api-data";
 import { SnapshotHeatmap } from "./snapshot-heatmap";
 import { TowerStats } from "./tower-stats";
@@ -104,8 +105,7 @@ export function TowerDetailView({
 }) {
   const [editOpen, setEditOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const { busy, error, clearError, run } = useApiAction();
   const suspended = tower.status === "SUSPENDED";
   const paused = tower.status === "PAUSED";
   const crawlFailed = tower.status === "ERROR";
@@ -114,47 +114,25 @@ export function TowerDetailView({
   const Heading = headingLevel === 1 ? "h1" : "h2";
 
   async function toggleStatus() {
-    if (suspended || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
+    if (suspended) return;
+    await run(async () => {
       if (paused) await towerApi.resumeTower(tower.id);
       else await towerApi.pauseTower(tower.id);
       onChanged?.();
-    } catch (reason) {
-      if (!(reason instanceof Error)) throw reason;
-      setError(reason.message);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
   async function retryCrawl() {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
+    await run(async () => {
       await towerApi.retryCrawl(tower.id);
       onChanged?.();
-    } catch (reason) {
-      if (!(reason instanceof Error)) throw reason;
-      setError(reason.message);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
   async function deleteTower() {
-    setBusy(true);
-    setError(null);
-    try {
+    await run(async () => {
       await towerApi.deleteTower(tower.id);
       setDeleteOpen(false);
       onDeleted?.();
-    } catch (reason) {
-      if (!(reason instanceof Error)) throw reason;
-      setError(reason.message);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -265,14 +243,7 @@ export function TowerDetailView({
           <CircleAlert />
           <AlertDescription>{error}</AlertDescription>
           <AlertAction>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="오류 닫기"
-              onClick={() => {
-                setError(null);
-              }}
-            >
+            <Button variant="ghost" size="icon-sm" aria-label="오류 닫기" onClick={clearError}>
               <X />
             </Button>
           </AlertAction>

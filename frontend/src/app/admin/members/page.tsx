@@ -23,6 +23,7 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime } from "@/lib/date-time";
 import { adminApi } from "@/lib/api";
+import { useApiAction } from "@/hooks/use-api-action";
 import { useApiData } from "@/hooks/use-api-data";
 import type { AdminMember } from "@/types/admin";
 import type { MemberRole } from "@/types/member";
@@ -43,18 +44,15 @@ export default function AdminMembersPage() {
   );
   const [role, setRole] = React.useState<MemberRole>("NORMAL");
   const [reason, setReason] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [actionError, setActionError] = React.useState<string | null>(null);
+  const { busy, error: actionError, clearError, run } = useApiAction();
   const { data, loading, error, refetch } = useApiData(
     () => adminApi.getMembers({ ...criteria, page }),
     [criteria, page],
   );
 
   async function update() {
-    if (target === null || busy) return;
-    setBusy(true);
-    setActionError(null);
-    try {
+    if (target === null) return;
+    await run(async () => {
       if (target.action === "role") await adminApi.updateMemberRole(target.member.id, role);
       else
         await adminApi.updateMemberStatus(target.member.id, {
@@ -63,12 +61,7 @@ export default function AdminMembersPage() {
         });
       setTarget(null);
       refetch();
-    } catch (failure) {
-      if (!(failure instanceof Error)) throw failure;
-      setActionError(failure.message);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   return (
@@ -160,7 +153,7 @@ export default function AdminMembersPage() {
                           disabled={busy || member.deletedAt !== null}
                           onClick={() => {
                             setRole(member.role);
-                            setActionError(null);
+                            clearError();
                             setTarget({ member, action: "role" });
                           }}
                         >
@@ -172,7 +165,7 @@ export default function AdminMembersPage() {
                           disabled={busy || member.deletedAt !== null}
                           onClick={() => {
                             setReason("");
-                            setActionError(null);
+                            clearError();
                             setTarget({ member, action: "ban" });
                           }}
                         >
