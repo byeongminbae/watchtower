@@ -75,6 +75,10 @@ class DiscordAuthService(
     }
 
     private fun signUpWithDiscord(providerAccount: ProviderAccount): Member {
+        if (!discordAccountAccessor.isMemberJoinable(providerAccount.id)) {
+            throw OAuth2AuthenticationException(OAuth2Error(LoginErrorCode.REJOIN_RESTRICTED.toString()))
+        }
+
         val freePlan = planAccessor.findPlan(PlanType.FREE)
             ?: error("DB 에 무료 플랜이 존재하지 않음")
 

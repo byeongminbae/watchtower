@@ -67,6 +67,17 @@ it("회원 탈퇴를 확인하면 계정을 삭제하고 홈으로 이동할 것
   });
   expect(mocks.remove).toHaveBeenCalledWith(7);
 });
+it("회원 탈퇴를 누르면 탈퇴하기 전에 데이터 삭제와 재가입 제한을 안내할 것이다", () => {
+  // given
+  render(<MyPage />);
+  // when
+  fireEvent.click(screen.getByRole("button", { name: "회원 탈퇴" }));
+  // then
+  expect(screen.getByText("등록한 타워와 감지 조건, 변화 기록이 모두 삭제돼요.")).toBeVisible();
+  expect(screen.getByText("다시 가입해도 기존 데이터는 복구되지 않아요.")).toBeVisible();
+  expect(screen.getByText("탈퇴하고 24시간이 지나야 다시 가입할 수 있어요.")).toBeVisible();
+  expect(mocks.remove).not.toHaveBeenCalled();
+});
 it("프로필 저장이 실패하면 오류를 표시하고 수정 상태를 유지할 것이다", async () => {
   // given
   mocks.update.mockRejectedValue(new ApiError("저장 실패", 500));

@@ -7,6 +7,7 @@ import kr.byeongmin.watchtower.global.repository.BaseRepository
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.Lock
+import java.time.LocalDateTime
 
 interface TowerRepository : BaseRepository<Tower, Long> {
     fun findByIdAndCreatedByIdAndDeletedAtIsNull(id: Long, memberId: Long): Tower?
@@ -15,6 +16,8 @@ interface TowerRepository : BaseRepository<Tower, Long> {
     fun findTowerForUpdateByIdAndCreatedByIdAndDeletedAtIsNull(id: Long, memberId: Long): Tower?
 
     fun countByCreatedByIdAndDeletedAtIsNull(memberId: Long): Long
+
+    fun countByCreatedByIdAndCreatedAtAfter(memberId: Long, createdAfter: LocalDateTime): Long
 
     fun countByStatusAndDeletedAtIsNull(status: TowerStatus): Long
 

@@ -93,6 +93,7 @@ class DiscordAuthServiceTest {
     @BeforeEach
     fun setUpProviderAccount() {
         whenever(accountProvider.fetchAccount(accessToken)).thenReturn(providerAccount)
+        whenever(discordAccountAccessor.isMemberJoinable(providerAccount.id)).thenReturn(true)
     }
 
     @AfterEach
@@ -166,6 +167,24 @@ class DiscordAuthServiceTest {
             // then
             assertSame(rejection, exception)
             verify(member, never()).lastSignInAt = any()
+        }
+
+        @Test
+        fun `탈퇴하고 재가입 제한 기간이 지나지 않은 Discord 계정은 다시 가입할 수 없음`() {
+            // given
+            whenever(discordAccountAccessor.findDiscordAccount(providerAccount.id)).thenReturn(null)
+            whenever(discordAccountAccessor.isMemberJoinable(providerAccount.id)).thenReturn(false)
+
+            // when
+            val exception = assertFailsWith<OAuth2AuthenticationException> {
+                discordAuthService.loadUser(userRequest)
+            }
+
+            // then
+            assertEquals(LoginErrorCode.REJOIN_RESTRICTED.toString(), exception.error.errorCode)
+            verifyNoInteractions(memberAccessor)
+            verify(accountProvider, never()).allowDirectMessages(any(), any())
+            verify(discordAccountAccessor, never()).save(any())
         }
 
         @Test

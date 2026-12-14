@@ -209,9 +209,15 @@ class Tower private constructor(
         this.status = TowerStatus.RUNNING
     }
 
-    fun markCrawlRetryRequested() {
+    fun markCrawlRetryRequested(now: LocalDateTime) {
         if (status != TowerStatus.ERROR) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "크롤링에 실패한 타워만 다시 시도할 수 있어요.")
+        }
+        if (lastFetchedAt?.isAfter(now.minus(TowerPolicy.CRAWL_RETRY_INTERVAL)) == true) {
+            throw ResponseStatusException(
+                HttpStatus.TOO_MANY_REQUESTS,
+                "마지막 확인이 끝나고 ${TowerPolicy.CRAWL_RETRY_INTERVAL.toMinutes()}분 뒤에 다시 시도할 수 있어요.",
+            )
         }
         this.status = TowerStatus.RUNNING
     }
