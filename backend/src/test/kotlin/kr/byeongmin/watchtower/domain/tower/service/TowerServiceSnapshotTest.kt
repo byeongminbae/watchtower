@@ -34,6 +34,7 @@ class TowerServiceSnapshotTest {
         dnsResolver = mock(),
         crawlRequestProducerService = mock(),
         objectStorage = objectStorage,
+        timeProvider = mock(),
     )
 
     private val ownerId = 21L

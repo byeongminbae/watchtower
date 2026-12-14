@@ -1,8 +1,8 @@
 "use client";
 
 import React from "react";
-import { BellRing, CheckCircle2, CircleAlert, UserRound } from "lucide-react";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
+import { BellRing, CheckCircle2, CircleAlert, TriangleAlert, UserRound } from "lucide-react";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -219,10 +219,19 @@ export default function MyPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>회원 탈퇴</AlertDialogTitle>
-            <AlertDialogDescription>
-              탈퇴하면 계정과 등록한 타워, 감지 조건이 삭제돼요. 계속하시겠어요?
-            </AlertDialogDescription>
+            <AlertDialogDescription>아래 내용을 확인하고 탈퇴를 결정해 주세요.</AlertDialogDescription>
           </AlertDialogHeader>
+          <Alert variant="destructive">
+            <TriangleAlert />
+            <AlertTitle>탈퇴하면 되돌릴 수 없어요</AlertTitle>
+            <AlertDescription>
+              <ul className="flex list-disc flex-col gap-1 pl-4 break-keep">
+                <li>등록한 타워와 감지 조건, 변화 기록이 모두 삭제돼요.</li>
+                <li>다시 가입해도 기존 데이터는 복구되지 않아요.</li>
+                <li>탈퇴하고 24시간이 지나야 다시 가입할 수 있어요.</li>
+              </ul>
+            </AlertDescription>
+          </Alert>
           {error && (
             <Alert variant="destructive">
               <CircleAlert />

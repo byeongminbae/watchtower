@@ -103,6 +103,7 @@ describe("OAuthCallbackPage", () => {
     ["ALREADY_DELETED_ACCOUNT", "탈퇴한 계정이에요."],
     ["BANNED_ACCOUNT", "이용이 정지된 계정이에요."],
     ["LINKED_TO_OTHER_MEMBER", "다른 회원에 연결된 Discord 계정이에요."],
+    ["REJOIN_RESTRICTED", "탈퇴하고 24시간이 지나야 다시 가입할 수 있어요."],
     ["PROVIDER_ALREADY_LINKED", "이미 Discord 계정이 연결되어 있어요."],
     ["server_error", "로그인을 완료할 수 없어요. 다시 시도해 주세요."],
   ])(
