@@ -16,10 +16,12 @@ import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
+import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
 import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
+import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.port.dns.DnsResolver
 import kr.byeongmin.watchtower.global.port.favicon.FaviconProvider
 import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
@@ -62,6 +64,9 @@ class TowerServiceTest {
     private val crawlRequestProducerService = mock<CrawlRequestProducerService>()
     private val objectStorage = mock<ObjectStorage>()
     private val now = LocalDateTime.of(2026, 11, 3, 1, 0)
+    private val timeProvider = mock<TimeProvider> {
+        on { now() } doReturn now
+    }
 
     private val towerService = TowerService(
         towerAccessor = towerAccessor,
@@ -72,6 +77,7 @@ class TowerServiceTest {
         dnsResolver = dnsResolver,
         crawlRequestProducerService = crawlRequestProducerService,
         objectStorage = objectStorage,
+        timeProvider = timeProvider,
     )
 
     private val ownerId = 21L
@@ -113,6 +119,7 @@ class TowerServiceTest {
             crawlerResultCode = CrawlerResultCode.FETCHED,
             isCrawlingSucceed = true,
         )
+        whenever(towerAccessor.isWithinCreationLimit(ownerId)).thenReturn(true)
         whenever(towerAccessor.saveTower(any(), any())).thenReturn(tower)
         whenever(memberAccessor.getMemberForUpdate(ownerId))
             .thenReturn(owner)
@@ -182,7 +189,7 @@ class TowerServiceTest {
             on { id } doReturn towerId
         }
         failedTower.recordCrawlResult(
-            crawlingEndedAt = now,
+            crawlingEndedAt = now.minus(TowerPolicy.CRAWL_RETRY_INTERVAL),
             crawlerResultCode = CrawlerResultCode.NAVIGATION_TIMEOUT,
             isCrawlingSucceed = false,
         )
@@ -194,6 +201,26 @@ class TowerServiceTest {
         // then
         assertEquals(TowerStatus.RUNNING, response.status)
         verify(crawlRequestProducerService).requestCrawls(listOf(failedTower), owner)
+    }
+
+    @Test
+    fun `크롤링에 실패한 직후 재시도하면 크롤링을 요청하지 않음`() {
+        // given
+        tower.markCrawlRequested()
+        tower.recordCrawlResult(
+            crawlingEndedAt = now,
+            crawlerResultCode = CrawlerResultCode.INVALID_SELECTOR,
+            isCrawlingSucceed = false,
+        )
+
+        // when
+        val exception = assertFailsWith<ResponseStatusException> {
+            towerService.retryCrawl(ownerId, towerId)
+        }
+
+        // then
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, exception.statusCode)
+        verify(crawlRequestProducerService, never()).requestCrawls(any(), anyOrNull())
     }
 
     @Test
@@ -312,6 +339,22 @@ class TowerServiceTest {
         assertEquals("등록할 수 있는 타워 수를 넘었어요.", exception.reason)
         verify(towerAccessor, never()).saveTower(any(), any())
         verifyNoInteractions(detectionConditionAccessor)
+    }
+
+    @Test
+    fun `제한 기간 동안 등록할 수 있는 수를 채우면 더 등록하거나 크롤링을 요청할 수 없음`() {
+        // given
+        whenever(towerAccessor.isWithinCreationLimit(ownerId)).thenReturn(false)
+
+        // when
+        val exception = assertFailsWith<ResponseStatusException> {
+            towerService.createTower(ownerId, towerCreateRequest)
+        }
+
+        // then
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, exception.statusCode)
+        verify(towerAccessor, never()).saveTower(any(), any())
+        verify(crawlRequestProducerService, never()).requestCrawls(any(), anyOrNull())
     }
 
     @Test

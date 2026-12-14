@@ -6,6 +6,7 @@ import kr.byeongmin.watchtower.domain.tower.dto.TowerCreateRequestDto
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.enums.PresenceChange
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
+import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
@@ -45,6 +46,7 @@ class TowerTest {
         includeInStat = true,
     )
     private val tower = request.to(owner)
+    private val now = LocalDateTime.of(2026, 11, 3, 1, 0)
     private val textArea = Rectangle(0, 0, 300, 20)
     private val imageArea = Rectangle(0, 40, 120, 80)
     private val restockArea = Rectangle(40, 0, 30, 20)
@@ -136,16 +138,35 @@ class TowerTest {
     fun `크롤링에 실패한 타워를 재시도하면 크롤링 중으로 바뀜`() {
         // given
         tower.recordCrawlResult(
-            crawlingEndedAt = LocalDateTime.of(2026, 11, 3, 1, 0),
+            crawlingEndedAt = now.minus(TowerPolicy.CRAWL_RETRY_INTERVAL),
             crawlerResultCode = CrawlerResultCode.NAVIGATION_TIMEOUT,
             isCrawlingSucceed = false,
         )
 
         // when
-        tower.markCrawlRetryRequested()
+        tower.markCrawlRetryRequested(now)
 
         // then
         assertEquals(TowerStatus.RUNNING, tower.status)
+    }
+
+    @Test
+    fun `마지막 크롤링이 끝나고 재시도 간격이 지나지 않은 타워는 재시도할 수 없음`() {
+        // given
+        tower.recordCrawlResult(
+            crawlingEndedAt = now.minus(TowerPolicy.CRAWL_RETRY_INTERVAL).plusSeconds(1),
+            crawlerResultCode = CrawlerResultCode.INVALID_SELECTOR,
+            isCrawlingSucceed = false,
+        )
+
+        // when
+        val exception = assertFailsWith<ResponseStatusException> {
+            tower.markCrawlRetryRequested(now)
+        }
+
+        // then
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, exception.statusCode)
+        assertEquals(TowerStatus.ERROR, tower.status)
     }
 
     @ParameterizedTest
@@ -156,7 +177,7 @@ class TowerTest {
 
         // when
         val exception = assertFailsWith<ResponseStatusException> {
-            tower.markCrawlRetryRequested()
+            tower.markCrawlRetryRequested(now)
         }
 
         // then
@@ -169,7 +190,7 @@ class TowerTest {
     fun `크롤링 중인 타워는 재시도해 크롤링 요청을 또 넣을 수 없음`() {
         // when
         val exception = assertFailsWith<ResponseStatusException> {
-            tower.markCrawlRetryRequested()
+            tower.markCrawlRetryRequested(now)
         }
 
         // then

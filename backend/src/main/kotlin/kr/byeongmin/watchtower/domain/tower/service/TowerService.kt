@@ -11,7 +11,9 @@ import kr.byeongmin.watchtower.domain.tower.dto.TowerResponseDto
 import kr.byeongmin.watchtower.domain.tower.dto.TowerSnapshotResponseDto
 import kr.byeongmin.watchtower.domain.tower.dto.TowerUpdateRequestDto
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
+import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
+import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.entity.persistedId
 import kr.byeongmin.watchtower.global.port.dns.DnsResolver
 import kr.byeongmin.watchtower.global.port.favicon.FaviconProvider
@@ -35,6 +37,7 @@ class TowerService(
     private val dnsResolver: DnsResolver,
     private val crawlRequestProducerService: CrawlRequestProducerService,
     private val objectStorage: ObjectStorage,
+    private val timeProvider: TimeProvider,
 ) {
     @Transactional
     fun createTower(memberId: Long, towerCreateRequestDto: TowerCreateRequestDto) {
@@ -50,6 +53,7 @@ class TowerService(
         newTower.throwIfNothingToDetect()
         newTower.throwIfTextChangeWithKeywords()
         checkIsTowerQuotaExceeded(memberId, member)
+        throwIfCreationLimitExceeded(memberId)
         newTower.throwIfConditionQuotaExceeded()
 
         faviconProvider.findUrl(newTower.url.value)?.let {
@@ -77,6 +81,16 @@ class TowerService(
         val creatorTowerCount = towerAccessor.countOwnedTowers(memberId)
         if (!member.isTowerAddable(creatorTowerCount)) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "등록할 수 있는 타워 수를 넘었어요.")
+        }
+    }
+
+    private fun throwIfCreationLimitExceeded(memberId: Long) {
+        if (!towerAccessor.isWithinCreationLimit(memberId)) {
+            throw ResponseStatusException(
+                HttpStatus.TOO_MANY_REQUESTS,
+                "타워는 ${TowerPolicy.CREATION_LIMIT_PERIOD.toHours()}시간에 " +
+                    "${TowerPolicy.MAX_CREATION_QUANTITY_PER_PERIOD}개까지 등록할 수 있어요. 나중에 다시 등록해 주세요.",
+            )
         }
     }
 
@@ -126,7 +140,7 @@ class TowerService(
     fun retryCrawl(memberId: Long, towerId: Long): TowerResponseDto {
         val existTower = towerAccessor.getOwnedTowerForUpdate(towerId = towerId, memberId = memberId)
 
-        existTower.markCrawlRetryRequested()
+        existTower.markCrawlRetryRequested(timeProvider.now())
         sendCrawlRequest(existTower, existTower.createdBy)
 
         return toTowerResponse(existTower)

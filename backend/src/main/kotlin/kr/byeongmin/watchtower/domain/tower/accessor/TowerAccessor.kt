@@ -3,11 +3,13 @@ package kr.byeongmin.watchtower.domain.tower.accessor
 import kr.byeongmin.watchtower.domain.tower.entity.DetectionCondition
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
 import kr.byeongmin.watchtower.domain.tower.enums.TowerStatus
+import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.domain.tower.repository.DetectionConditionQuerydslRepository
 import kr.byeongmin.watchtower.domain.tower.repository.DetectionConditionRepository
 import kr.byeongmin.watchtower.domain.tower.repository.TowerQuerydslRepository
 import kr.byeongmin.watchtower.domain.tower.repository.TowerRepository
 import kr.byeongmin.watchtower.domain.tower.repository.TowerSnapshotQuerydslRepository
+import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.pagination.BaseSortField
 import kr.byeongmin.watchtower.global.pagination.CursorPaginationRequestDto
 import kr.byeongmin.watchtower.global.pagination.OffsetPaginationRequestDto
@@ -23,6 +25,7 @@ class TowerAccessor(
     private val detectionConditionRepository: DetectionConditionRepository,
     private val towerSnapshotQuerydslRepository: TowerSnapshotQuerydslRepository,
     private val detectionConditionQuerydslRepository: DetectionConditionQuerydslRepository,
+    private val timeProvider: TimeProvider,
 ) {
     fun getTower(towerId: Long): Tower {
         return towerRepository.get(towerId)
@@ -59,6 +62,12 @@ class TowerAccessor(
 
     fun countOwnedTowers(memberId: Long): Long {
         return towerRepository.countByCreatedByIdAndDeletedAtIsNull(memberId)
+    }
+
+    fun isWithinCreationLimit(memberId: Long): Boolean {
+        val createdAfter = timeProvider.now().minus(TowerPolicy.CREATION_LIMIT_PERIOD)
+        val createdTowerCount = towerRepository.countByCreatedByIdAndCreatedAtAfter(memberId, createdAfter)
+        return createdTowerCount < TowerPolicy.MAX_CREATION_QUANTITY_PER_PERIOD
     }
 
     fun countTowers(status: TowerStatus): Long {

@@ -2,12 +2,17 @@ package kr.byeongmin.watchtower.domain.tower.accessor
 
 import kr.byeongmin.watchtower.domain.tower.entity.DetectionCondition
 import kr.byeongmin.watchtower.domain.tower.entity.Tower
+import kr.byeongmin.watchtower.domain.tower.policy.TowerPolicy
 import kr.byeongmin.watchtower.domain.tower.repository.DetectionConditionQuerydslRepository
 import kr.byeongmin.watchtower.domain.tower.repository.DetectionConditionRepository
 import kr.byeongmin.watchtower.domain.tower.repository.TowerQuerydslRepository
 import kr.byeongmin.watchtower.domain.tower.repository.TowerRepository
 import kr.byeongmin.watchtower.domain.tower.repository.TowerSnapshotQuerydslRepository
+import kr.byeongmin.watchtower.global.config.TimeProvider
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -26,12 +31,17 @@ class TowerAccessorTest {
     private val detectionConditionRepository = mock<DetectionConditionRepository>()
     private val towerSnapshotQuerydslRepository = mock<TowerSnapshotQuerydslRepository>()
     private val detectionConditionQuerydslRepository = mock<DetectionConditionQuerydslRepository>()
+    private val now = LocalDateTime.of(2026, 12, 15, 12, 0)
+    private val timeProvider = mock<TimeProvider> {
+        on { now() } doReturn now
+    }
     private val accessor = TowerAccessor(
         towerRepository = towerRepository,
         towerQuerydslRepository = towerQuerydslRepository,
         detectionConditionRepository = detectionConditionRepository,
         towerSnapshotQuerydslRepository = towerSnapshotQuerydslRepository,
         detectionConditionQuerydslRepository = detectionConditionQuerydslRepository,
+        timeProvider = timeProvider,
     )
 
     @Test
@@ -79,6 +89,24 @@ class TowerAccessorTest {
         // then
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verify(towerRepository).findTowerForUpdateByIdAndCreatedByIdAndDeletedAtIsNull(7L, 21L)
+    }
+
+    @ParameterizedTest
+    @CsvSource("1, true", "0, false")
+    fun `제한 기간 동안 만든 타워가 등록할 수 있는 수보다 적을 때만 더 등록할 수 있음`(remainingQuantity: Long, expected: Boolean) {
+        // given
+        whenever(
+            towerRepository.countByCreatedByIdAndCreatedAtAfter(
+                21L,
+                now.minus(TowerPolicy.CREATION_LIMIT_PERIOD),
+            ),
+        ).thenReturn(TowerPolicy.MAX_CREATION_QUANTITY_PER_PERIOD - remainingQuantity)
+
+        // when
+        val result = accessor.isWithinCreationLimit(21L)
+
+        // then
+        assertEquals(expected, result)
     }
 
     @Test
