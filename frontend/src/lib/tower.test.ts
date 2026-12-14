@@ -7,7 +7,7 @@ import {
   textDetectionOf,
   toDetectionRequest,
 } from "./tower";
-import type { TowerConditionInput, TowerDetectionInput } from "@/types/tower";
+import type { CrawlerResultCode, TowerConditionInput, TowerDetectionInput } from "@/types/tower";
 
 describe("감시 영역 선택자 검사", () => {
   it("쉼표로 묶은 여러 선택자는 크롤러가 찾을 수 있으므로 올바른 값으로 볼 것이다", () => {
@@ -42,6 +42,15 @@ describe("크롤링 실패 안내", () => {
     const result = describeCrawlFailure("TEXT_TOO_LARGE");
     // then
     expect(result).toBe("확인할 글자가 너무 많아요. 타워 수정에서 감시할 영역을 지정해 범위를 줄여 주세요.");
+  });
+
+  it("화면이 아직 모르는 결과 코드가 오면 기본 실패 안내를 보여줄 것이다", () => {
+    // given
+    const newResultCode = "NEW_RESULT_CODE" as CrawlerResultCode;
+    // when
+    const result = describeCrawlFailure(newResultCode);
+    // then
+    expect(result).toBe(describeCrawlFailure("UNKNOWN"));
   });
 
   it("크롤링 결과가 없으면 결과를 받지 못했다고 안내할 것이다", () => {

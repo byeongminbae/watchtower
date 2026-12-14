@@ -16,7 +16,7 @@ it("회원 수정과 탈퇴는 실제 회원 경로와 HTTP 방식으로 연결�
   await memberApi.updateMember(7, profile);
   await memberApi.deleteMember(7);
   // then
-  expect(apiClient.put).toHaveBeenCalledWith("/bff/member/7", profile, expect.any(Function));
+  expect(apiClient.put).toHaveBeenCalledWith("/bff/member/7", profile);
   expect(apiClient.deleteEmpty).toHaveBeenCalledWith("/bff/member/7");
 });
 it("타워 생성과 수정은 Duration과 모든 필수 필드를 전송할 것이다", async () => {
@@ -47,15 +47,15 @@ it("타워 생성과 수정은 Duration과 모든 필수 필드를 전송할 것
   await towerApi.updateTower(9, update);
   // then
   expect(apiClient.postEmpty).toHaveBeenCalledWith("/bff/towers", create);
-  expect(apiClient.put).toHaveBeenCalledWith("/bff/towers/9", update, expect.any(Function));
+  expect(apiClient.put).toHaveBeenCalledWith("/bff/towers/9", update);
 });
 it("감시 일시정지와 다시 시작은 각자의 POST 경로를 사용할 것이다", async () => {
   // when
   await towerApi.pauseTower(9);
   await towerApi.resumeTower(9);
   // then
-  expect(apiClient.post).toHaveBeenCalledWith("/bff/towers/9/pause", undefined, expect.any(Function));
-  expect(apiClient.post).toHaveBeenCalledWith("/bff/towers/9/resume", undefined, expect.any(Function));
+  expect(apiClient.post).toHaveBeenCalledWith("/bff/towers/9/pause");
+  expect(apiClient.post).toHaveBeenCalledWith("/bff/towers/9/resume");
 });
 it("목록의 커서 값과 검색 및 정렬은 서버에 전달될 것이다", async () => {
   // given
@@ -83,8 +83,8 @@ it("관리자 정지는 불리언과 사유를 함께 전송하고 권한은 별
   await adminApi.updateMemberStatus(7, status);
   await adminApi.updateMemberRole(7, "ADMIN");
   // then
-  expect(apiClient.put).toHaveBeenCalledWith("/bff/admin/members/7/status", status, expect.any(Function));
-  expect(apiClient.put).toHaveBeenCalledWith("/bff/admin/members/7/roles", { role: "ADMIN" }, expect.any(Function));
+  expect(apiClient.put).toHaveBeenCalledWith("/bff/admin/members/7/status", status);
+  expect(apiClient.put).toHaveBeenCalledWith("/bff/admin/members/7/roles", { role: "ADMIN" });
 });
 it("관리자 목록은 오프셋 페이지와 서버 검색을 요청할 것이다", async () => {
   // given

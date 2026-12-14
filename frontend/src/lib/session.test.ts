@@ -8,9 +8,8 @@ describe("서버 세션 상태", () => {
     const listener = vi.fn();
     const unsubscribe = subscribeToSessionChanges(listener);
     // when
-    const accepted = commitSession({ memberId: 7, role: "ADMIN" });
+    commitSession({ memberId: 7, role: "ADMIN" });
     // then
-    expect(accepted).toBe(true);
     expect(readSession()).toEqual({ memberId: 7, role: "ADMIN" });
     expect(listener).toHaveBeenCalledOnce();
     unsubscribe();

@@ -80,10 +80,7 @@ export default function OAuthCallbackPage(): React.JSX.Element {
         void authApi.getSession().then(
           (response) => {
             if (!mounted.current) return;
-            if (!acceptSession(response)) {
-              setStatus({ kind: "failure", errorCode: null });
-              return;
-            }
+            acceptSession(response);
             setStatus({ kind: "success" });
             router.replace(returnPath);
           },

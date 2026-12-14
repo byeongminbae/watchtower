@@ -18,7 +18,7 @@ it("Given a legacy public API origin, when the browser calls the API, then it st
   const { apiClient } = await import("./client");
 
   // When
-  await apiClient.get("/bff/member/7", (data): data is string => typeof data === "string");
+  await apiClient.get("/bff/member/7");
 
   // Then
   expect(fetchSpy).toHaveBeenCalledWith("/bff/member/7", expect.objectContaining({ credentials: "include" }));

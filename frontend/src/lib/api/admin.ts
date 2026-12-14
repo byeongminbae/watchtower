@@ -1,8 +1,8 @@
 import { apiClient } from "./client";
-import { isAdminMember, isAuthStats, isMemberStats, isTowerStats, isTower, offsetOf } from "./guards";
+import type { AdminMember, AuthStats, MemberStats, TowerStats } from "@/types/admin";
 import type { MemberRole } from "@/types/member";
-import type { TowerStatus } from "@/types/tower";
-import type { SearchCriteria } from "@/types/pagination";
+import type { Tower, TowerStatus } from "@/types/tower";
+import type { OffsetPage, SearchCriteria } from "@/types/pagination";
 
 function params(options?: SearchCriteria & { readonly page: number }): string {
   return new URLSearchParams(
@@ -19,16 +19,16 @@ function params(options?: SearchCriteria & { readonly page: number }): string {
 }
 export const adminApi = {
   getTowers: (options?: SearchCriteria & { readonly page: number }) =>
-    apiClient.get(`/bff/admin/towers?${params(options)}`, offsetOf(isTower)),
+    apiClient.get<OffsetPage<Tower>>(`/bff/admin/towers?${params(options)}`),
   updateTowerStatus: (id: number, status: TowerStatus) =>
-    apiClient.put(`/bff/admin/towers/${String(id)}`, { status }, isTower),
+    apiClient.put<Tower>(`/bff/admin/towers/${String(id)}`, { status }),
   getMembers: (options?: SearchCriteria & { readonly page: number }) =>
-    apiClient.get(`/bff/admin/members?${params(options)}`, offsetOf(isAdminMember)),
+    apiClient.get<OffsetPage<AdminMember>>(`/bff/admin/members?${params(options)}`),
   updateMemberRole: (id: number, role: MemberRole) =>
-    apiClient.put(`/bff/admin/members/${String(id)}/roles`, { role }, isAdminMember),
+    apiClient.put<AdminMember>(`/bff/admin/members/${String(id)}/roles`, { role }),
   updateMemberStatus: (id: number, body: { readonly banned: boolean; readonly banReason: string }) =>
-    apiClient.put(`/bff/admin/members/${String(id)}/status`, body, isAdminMember),
-  getTowerStats: () => apiClient.get("/bff/admin/stats/towers", isTowerStats),
-  getMemberStats: () => apiClient.get("/bff/admin/stats/members", isMemberStats),
-  getAuthStats: () => apiClient.get("/bff/admin/stats/auth", isAuthStats),
+    apiClient.put<AdminMember>(`/bff/admin/members/${String(id)}/status`, body),
+  getTowerStats: () => apiClient.get<TowerStats>("/bff/admin/stats/towers"),
+  getMemberStats: () => apiClient.get<MemberStats>("/bff/admin/stats/members"),
+  getAuthStats: () => apiClient.get<AuthStats>("/bff/admin/stats/auth"),
 };

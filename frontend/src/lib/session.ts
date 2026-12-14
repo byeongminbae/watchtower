@@ -21,13 +21,11 @@ export function isSessionPrincipal(value: unknown): value is SessionPrincipal {
   );
 }
 
-export function commitSession(session: SessionPrincipal): boolean {
-  if (!isSessionPrincipal(session)) return false;
+export function commitSession(session: SessionPrincipal): void {
   principal = session;
   listeners.forEach((listener) => {
     listener();
   });
-  return true;
 }
 
 export function readSession(): SessionPrincipal | null {
