@@ -5,29 +5,25 @@ import com.oracle.bmc.queue.model.GetMessage
 import com.oracle.bmc.queue.model.GetMessages
 import com.oracle.bmc.queue.requests.PutMessagesRequest
 import com.oracle.bmc.queue.responses.GetMessagesResponse
-import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
-import kr.byeongmin.watchtower.global.port.queue.ReceivedMessage
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 
 class OciMessageQueueTest {
     private data class TestMessage(val id: Long, val text: String)
 
     private val queueClient = mock<QueueClient>()
-    private val adminNotifier = mock<AdminNotifier>()
     private val ociMessageQueue = OciMessageQueue(
         queueClient = queueClient,
         queueId = "queue-id",
         messageType = TestMessage::class.java,
         objectMapper = jacksonObjectMapper(),
-        adminNotifier = adminNotifier,
     )
 
     private fun respondWithMessages(vararg receiptToContent: Pair<String, String>) {
@@ -60,17 +56,16 @@ class OciMessageQueueTest {
         respondWithMessages("receipt" to """{"id":1,"text":"첫째"}""")
 
         // when
-        val receivedMessages = ociMessageQueue.receiveMessages()
+        val receivedMessage = ociMessageQueue.receiveMessages().single()
 
         // then
-        assertEquals(
-            listOf(ReceivedMessage("receipt", TestMessage(1L, "첫째"), """{"id":1,"text":"첫째"}""")),
-            receivedMessages,
-        )
+        assertEquals("receipt", receivedMessage.receipt)
+        assertEquals("""{"id":1,"text":"첫째"}""", receivedMessage.rawContent)
+        assertEquals(TestMessage(1L, "첫째"), receivedMessage.readContent())
     }
 
     @Test
-    fun `읽을 수 없는 메시지는 지우지 못하도록 빼고 돌려줘 다시 전달받게 하고 운영자에게 원문을 알림`() {
+    fun `형식이 잘못된 메시지가 섞여 있어도 모두 돌려주고 그 메시지를 읽을 때만 예외를 던짐`() {
         // given
         respondWithMessages(
             "malformed" to "형식이 잘못된 메시지",
@@ -81,7 +76,8 @@ class OciMessageQueueTest {
         val receivedMessages = ociMessageQueue.receiveMessages()
 
         // then
-        assertEquals(listOf("receipt"), receivedMessages.map { it.receipt })
-        verify(adminNotifier).sendErrorAlert(argThat { contains("형식이 잘못된 메시지") }, any())
+        assertEquals(listOf("malformed", "receipt"), receivedMessages.map { it.receipt })
+        assertFails { receivedMessages.first().readContent() }
+        assertEquals(TestMessage(1L, "첫째"), receivedMessages.last().readContent())
     }
 }

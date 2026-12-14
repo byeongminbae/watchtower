@@ -1,18 +1,18 @@
-export interface ReceivedMessage<T> {
-  readonly content: T;
+export interface ReceivedMessage {
+  readonly content: string;
   readonly receipt: string;
   readonly deliveryCount: number;
 }
 
-export interface RequestQueue<T> {
+export abstract class RequestQueue {
   /** 메시지가 없으면 최대 폴링 대기 시간만큼 기다린 뒤 빈 배열을 돌려줌 */
-  receiveMessages(limit: number): Promise<ReceivedMessage<T>[]>;
+  abstract receiveMessages(limit: number): Promise<ReceivedMessage[]>;
 
   /** 지우지 못한 메시지는 visibility 시간이 지나면 다시 전달됨 */
-  deleteMessages(receipts: readonly string[]): Promise<void>;
+  abstract deleteMessages(receipts: readonly string[]): Promise<void>;
 }
 
-export interface ResultQueue<T> {
+export abstract class ResultQueue<T> {
   /** 전부 넣거나 전부 실패함 */
-  sendMessages(messages: readonly T[]): Promise<void>;
+  abstract sendMessages(messages: readonly T[]): Promise<void>;
 }

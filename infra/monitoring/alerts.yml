@@ -15,15 +15,6 @@ groups:
           summary: "{{ $labels.name }} memory {{ $value | humanizePercentage }}"
           description: "{{ $labels.name }} 컨테이너가 메모리 제한의 {{ $value | humanizePercentage }} 를 써서 OOM 으로 종료될 수 있음"
 
-      - alert: ContainerDown
-        expr: >-
-          absent(container_last_seen{name="back-prod.web.1"}) or absent(container_last_seen{name="back-dev.web.1"})
-          or absent(container_last_seen{name="front-prod.web.1"}) or absent(container_last_seen{name="front-dev.web.1"})
-        for: 1m
-        annotations:
-          summary: "{{ $labels.name }} down"
-          description: "{{ $labels.name }} 컨테이너가 1분 넘게 실행 중이 아님"
-
   - name: jvm
     rules:
       - alert: JvmNonHeapHigh

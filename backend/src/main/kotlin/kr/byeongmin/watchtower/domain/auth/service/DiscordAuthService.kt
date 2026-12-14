@@ -76,7 +76,7 @@ class DiscordAuthService(
 
     private fun signUpWithDiscord(providerAccount: ProviderAccount): Member {
         val freePlan = planAccessor.findPlan(PlanType.FREE)
-            ?: throw IllegalStateException("DB 에 무료 플랜이 존재하지 않음")
+            ?: error("DB 에 무료 플랜이 존재하지 않음")
 
         return memberAccessor.save(
             Member.of(

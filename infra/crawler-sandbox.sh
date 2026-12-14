@@ -10,9 +10,11 @@
 set -euo pipefail
 
 seccomp_option="--security-opt seccomp=unconfined"
-if ! dokku docker-options:report crawler --docker-options-deploy | grep -qF -- "$seccomp_option"; then
-  dokku docker-options:add crawler deploy "$seccomp_option"
-fi
+for app in crawler-dev crawler-prod; do
+  if ! dokku docker-options:report "$app" --docker-options-deploy | grep -qF -- "$seccomp_option"; then
+    dokku docker-options:add "$app" deploy "$seccomp_option"
+  fi
+done
 
 restrict_userns=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
 if [ -f "$restrict_userns" ]; then

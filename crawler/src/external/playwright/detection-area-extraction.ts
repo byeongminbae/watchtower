@@ -1,25 +1,12 @@
-import type { Rectangle } from '../../crawl/interfaces/page-fetcher.js';
-
-export interface HighlightableRects {
-  readonly textRects: Rectangle[];
-  readonly imageRects: Rectangle[];
-  readonly keywordRects: ReadonlyMap<string, Rectangle[]>;
-}
-
-export interface ExtractedDetectionArea {
-  readonly text: string;
-  readonly imageUrls: string[];
-  readonly areaRects: Rectangle[];
-  readonly textRects: Rectangle[];
-  readonly imageRects: Rectangle[];
-}
+import type { DetectionArea } from '../../crawl/interfaces/detection-area.js';
+import type { Rectangle } from '../../crawl/interfaces/rectangle.js';
 
 /**
  * page.evaluate 는 함수를 브라우저로 직렬화해 보내므로 바깥의 함수를 부를 수 없어서 안에서 정의함
  *
  * @return 선택자 문법이 틀렸으면 null
  */
-export function extractDetectionArea(selector: string | null): ExtractedDetectionArea | null {
+export function extractDetectionArea(selector: string | null): DetectionArea | null {
   const outermostAreas = findOutermostAreas(selector ?? 'body');
   if (outermostAreas === null) {
     return null;
@@ -67,7 +54,10 @@ export function extractDetectionArea(selector: string | null): ExtractedDetectio
   }
 
   function collectImageUrls(images: HTMLImageElement[]): string[] {
-    return images.map((image) => image.currentSrc).filter((imageUrl) => imageUrl !== '');
+    return images
+      .filter((image) => image.complete)
+      .map((image) => image.currentSrc)
+      .filter((imageUrl) => imageUrl !== '');
   }
 
   function measureWholePageRect(): Rectangle {
@@ -89,16 +79,4 @@ export function extractDetectionArea(selector: string | null): ExtractedDetectio
       height: rectInViewport.height,
     };
   }
-}
-
-export function measureElementRects(elements: Element[]): Rectangle[] {
-  return elements.map((element) => {
-    const boundingRect = element.getBoundingClientRect();
-    return {
-      x: boundingRect.x + window.scrollX,
-      y: boundingRect.y + window.scrollY,
-      width: boundingRect.width,
-      height: boundingRect.height,
-    };
-  });
 }

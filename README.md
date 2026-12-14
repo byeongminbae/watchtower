@@ -29,6 +29,10 @@
 | <img alt="타워 목록, 최근 AI 요약, 시간대별 변화 기록을 보여 주는 웹 대시보드" src="docs/images/web-dashboard.png" /> | <img alt="키워드가 나타난 곳을 칠한 스크린샷과 AI 요약이 담긴 Discord DM" src="docs/images/discord-dm.png" /> |
 | 타워마다 최근 AI 요약과 시간대별 변화 기록을 한눈에 봐요                                                              | 감지 조건에 해당하는 곳만 칠한 스크린샷과 AI 요약을 DM으로 받아요                                             |
 
+| 백엔드 메모리 모니터링                                                                                                                                                      |
+|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| <img alt="dev, prod 백엔드의 힙, 힙 외 영역, 커널 기준 사용량, 컨테이너 메모리 제한을 한 그래프로 보여 주는 Prometheus 화면" src="docs/images/jvm-memory-monitoring.png" /> |
+
 ## 아키텍처
 
 ```mermaid
@@ -145,7 +149,7 @@ GitHub Actions에서 서비스와 환경을 골라 수동으로 실행합니다.
 4. Dokku가 `git:from-image`로 새 컨테이너를 띄우고 헬스 체크를 통과하면 트래픽을 넘깁니다.
 5. 러너 IP 규칙은 배포가 실패해도 지웁니다.
 
-backend, frontend는 dev와 prod를 나눠 배포하고 crawler는 두 환경이 함께 씁니다.
+backend, frontend, crawler 모두 dev와 prod를 나눠 배포합니다.
 
 ## 문서
 

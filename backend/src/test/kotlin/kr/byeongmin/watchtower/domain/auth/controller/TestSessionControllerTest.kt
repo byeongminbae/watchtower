@@ -4,7 +4,6 @@ import kr.byeongmin.watchtower.domain.member.accessor.MemberAccessor
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.member.enums.MemberRole
 import kr.byeongmin.watchtower.global.exception.GlobalExceptionHandler
-import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.security.SecurityConfig
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -182,11 +181,6 @@ class TestSessionControllerTest {
     )
     class TestConfig {
         private val objectMapper = jacksonObjectMapper()
-
-        @Bean
-        fun adminNotifier(): AdminNotifier {
-            return mock()
-        }
 
         @Bean
         fun memberAccessor(): MemberAccessor {

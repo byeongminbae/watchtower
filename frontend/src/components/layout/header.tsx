@@ -27,6 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useApiAction } from "@/hooks/use-api-action";
 import { useAuth } from "@/lib/auth-context";
 import { isRouteOf } from "@/lib/navigation";
 
@@ -68,18 +69,14 @@ export function Header() {
   const router = useRouter();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const { error, clearError, run } = useApiAction();
   const name = member?.nickname.trim() || "회원";
   async function signOut() {
     setMenuOpen(false);
-    setError(null);
-    try {
+    await run(async () => {
       await logout();
       router.push("/");
-    } catch (reason) {
-      if (!(reason instanceof Error)) throw reason;
-      setError(reason.message);
-    }
+    });
   }
   return (
     <>
@@ -155,14 +152,7 @@ export function Header() {
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
           <AlertAction>
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label="오류 닫기"
-              onClick={() => {
-                setError(null);
-              }}
-            >
+            <Button size="icon" variant="ghost" aria-label="오류 닫기" onClick={clearError}>
               <X />
             </Button>
           </AlertAction>

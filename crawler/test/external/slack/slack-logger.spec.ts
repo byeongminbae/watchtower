@@ -1,18 +1,11 @@
 import { ConsoleLogger, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { IncomingWebhook } from '@slack/webhook';
-import { TimeProvider } from '../../../src/common/time-provider.js';
-import type { RuntimeConfig } from '../../../src/config/profile.js';
-import * as Policy from '../../../src/config/policy.js';
 import { SlackLogger } from '../../../src/external/slack/slack-logger.js';
 
 const slackWebhookUrl = 'https://hooks.slack.com/services/test';
 
-function createSlackLogger(timeProvider = new TimeProvider()): SlackLogger {
-  return new SlackLogger(
-    new ConfigService<RuntimeConfig, true>({ slackWebhookUrl, runModeName: 'server' }),
-    timeProvider,
-  );
+function createSlackLogger(): SlackLogger {
+  return new SlackLogger(slackWebhookUrl, 'prod');
 }
 
 function sentTexts(): string[] {
@@ -34,14 +27,14 @@ describe('SlackLogger', () => {
     const error = new Error('큐 연결 끊김');
 
     // when
-    slackLogger.error('[dev] 크롤링 요청 수신 실패', error, 'CrawlRequestConsumer');
+    slackLogger.error('크롤링 요청 수신 실패', error, 'CrawlRequestConsumer');
     await slackLogger.onApplicationShutdown();
 
     // then
     const [text] = sentTexts();
-    expect(text).toContain('[crawler:server] ERROR');
+    expect(text).toContain('[crawler:prod] ERROR');
     expect(text).toContain('CrawlRequestConsumer');
-    expect(text).toContain('[dev] 크롤링 요청 수신 실패');
+    expect(text).toContain('크롤링 요청 수신 실패');
     expect(text).toContain('Error: 큐 연결 끊김');
     expect(text).toContain('slack-logger.spec.ts');
   });
@@ -50,7 +43,7 @@ describe('SlackLogger', () => {
     // given
     const slackLogger = createSlackLogger();
     Logger.overrideLogger(slackLogger);
-    const classLogger = new Logger('CrawlResultBatchProducer');
+    const classLogger = new Logger('CrawlRequestConsumer');
 
     // when
     classLogger.error('결과 3건 발행 실패. 요청을 다시 전달받아 처리함', new Error('큐 응답 없음'));
@@ -59,7 +52,7 @@ describe('SlackLogger', () => {
 
     // then
     const [text] = sentTexts();
-    expect(text).toContain('CrawlResultBatchProducer');
+    expect(text).toContain('CrawlRequestConsumer');
     expect(text).toContain('결과 3건 발행 실패');
     expect(text).toContain('Error: 큐 응답 없음');
   });
@@ -95,42 +88,6 @@ describe('SlackLogger', () => {
     expect(text).toContain('towerId: 7');
     expect(text).toContain('Error: 브라우저 종료');
     expect(text).toContain('slack-logger.spec.ts');
-  });
-
-  it('같은 로그가 억제 시간 안에 다시 남으면 Slack 으로 한 번만 보냄', async () => {
-    // given
-    const timeProvider = new TimeProvider();
-    const startedAt = new Date('2026-11-02T00:00:00.000Z');
-    vi.spyOn(timeProvider, 'now')
-      .mockReturnValueOnce(startedAt)
-      .mockReturnValue(new Date(startedAt.getTime() + Policy.SLACK_DUPLICATE_SUPPRESSION_MILLIS - 1));
-    const slackLogger = createSlackLogger(timeProvider);
-
-    // when
-    slackLogger.error('[dev] 크롤링 요청 수신 실패', new Error('첫 번째'), 'CrawlRequestConsumer');
-    slackLogger.error('[dev] 크롤링 요청 수신 실패', new Error('두 번째'), 'CrawlRequestConsumer');
-    await slackLogger.onApplicationShutdown();
-
-    // then
-    expect(IncomingWebhook.prototype.send).toHaveBeenCalledTimes(1);
-  });
-
-  it('억제 시간이 지나면 같은 로그도 다시 Slack 으로 보냄', async () => {
-    // given
-    const timeProvider = new TimeProvider();
-    const startedAt = new Date('2026-11-02T00:00:00.000Z');
-    vi.spyOn(timeProvider, 'now')
-      .mockReturnValueOnce(startedAt)
-      .mockReturnValue(new Date(startedAt.getTime() + Policy.SLACK_DUPLICATE_SUPPRESSION_MILLIS));
-    const slackLogger = createSlackLogger(timeProvider);
-
-    // when
-    slackLogger.error('[dev] 크롤링 요청 수신 실패', new Error('첫 번째'), 'CrawlRequestConsumer');
-    slackLogger.error('[dev] 크롤링 요청 수신 실패', new Error('두 번째'), 'CrawlRequestConsumer');
-    await slackLogger.onApplicationShutdown();
-
-    // then
-    expect(IncomingWebhook.prototype.send).toHaveBeenCalledTimes(2);
   });
 
   it('log 레벨 로그는 Slack 으로 보내지 않음', async () => {

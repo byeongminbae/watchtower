@@ -1,13 +1,15 @@
 package kr.byeongmin.watchtower.domain.tower.service
 
+import ch.qos.logback.classic.Level
+import kr.byeongmin.watchtower.LogRecorder
 import kr.byeongmin.watchtower.domain.tower.dto.CrawlResultMessageDto
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
 import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
-import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.port.queue.MessageQueue
 import kr.byeongmin.watchtower.global.port.queue.ReceivedMessage
 import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
@@ -16,20 +18,23 @@ import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionStatus
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import tools.jackson.module.kotlin.readValue
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
 class CrawlResultConsumerServiceTest {
+    @JvmField
+    @RegisterExtension
+    val logRecorder = LogRecorder(CrawlResultConsumerService::class)
+
     private val crawlResultQueue = mock<MessageQueue<CrawlResultMessageDto>>()
     private val crawlResultService = mock<CrawlResultService>()
     private val objectStorage = mock<ObjectStorage>()
-    private val adminNotifier = mock<AdminNotifier>()
     private val transactionManager = mock<PlatformTransactionManager> {
         on { getTransaction(any()) } doReturn mock<TransactionStatus>()
     }
@@ -39,7 +44,6 @@ class CrawlResultConsumerServiceTest {
         crawlResultService = crawlResultService,
         objectStorage = objectStorage,
         transactionTemplate = TransactionTemplate(transactionManager),
-        adminNotifier = adminNotifier,
     )
 
     private val highlightableAreasObjectName = "towers/7/2026-11-03T01:00:01.000Z-highlightable-areas.json"
@@ -61,7 +65,7 @@ class CrawlResultConsumerServiceTest {
             "crawlingStartedAt":"2026-11-03T01:00:01.000Z","crawlingEndedAt":"2026-11-03T01:00:31.000Z",
             "triggeredByMemberId":null,"crawlerResultCode":"$crawlerResultCode","finalUrl":null,"pageHttpStatusCode":null,"pageContent":$pageContentJson}
         """.trimIndent()
-        return ReceivedMessage(receipt = receipt, content = objectMapper.readValue(resultJson), rawContent = resultJson)
+        return ReceivedMessage(receipt, resultJson) { objectMapper.readValue(it) }
     }
 
     @Test
@@ -81,7 +85,7 @@ class CrawlResultConsumerServiceTest {
     }
 
     @Test
-    fun `백엔드가 모르는 결과 코드는 UNKNOWN 으로 반영해 큐에서 지우고 운영자에게 받은 내용을 알림`() {
+    fun `백엔드가 모르는 결과 코드는 UNKNOWN 으로 반영해 큐에서 지우고 받은 내용을 로그로 남김`() {
         // given
         whenever(crawlResultQueue.receiveMessages())
             .thenReturn(listOf(resultMessage("receipt", towerId = 7L, crawlerResultCode = "ADDED_LATER")))
@@ -93,7 +97,7 @@ class CrawlResultConsumerServiceTest {
         val appliedCrawlResult = argumentCaptor<CrawlResultMessageDto>()
         verify(crawlResultService).applyCrawlResult(appliedCrawlResult.capture())
         assertEquals(CrawlerResultCode.UNKNOWN, appliedCrawlResult.firstValue.crawlerResultCode)
-        verify(adminNotifier).sendWarningAlert(argThat { contains("ADDED_LATER") })
+        assertContains(logRecorder.findMessages(Level.WARN).single(), "ADDED_LATER")
         verify(crawlResultQueue).deleteMessages(listOf("receipt"))
     }
 
@@ -117,7 +121,7 @@ class CrawlResultConsumerServiceTest {
     }
 
     @Test
-    fun `반영하지 못한 결과가 있으면 결과마다 운영자에게 받은 내용을 알림`() {
+    fun `반영하지 못한 결과가 있으면 결과마다 받은 내용을 로그로 남김`() {
         // given
         whenever(crawlResultQueue.receiveMessages()).thenReturn(
             listOf(
@@ -132,8 +136,26 @@ class CrawlResultConsumerServiceTest {
         crawlResultConsumerService.applyCrawlResults()
 
         // then
-        verify(adminNotifier).sendErrorAlert(argThat { contains("\"towerId\":8") }, any())
-        verifyNoMoreInteractions(adminNotifier)
+        assertContains(logRecorder.findMessages(Level.ERROR).single(), "\"towerId\":8")
+    }
+
+    @Test
+    fun `읽을 수 없는 결과는 큐에 남겨 다시 전달받고 받은 내용을 로그로 남긴 뒤 나머지 결과만 반영함`() {
+        // given
+        whenever(crawlResultQueue.receiveMessages()).thenReturn(
+            listOf(
+                ReceivedMessage("malformed", "형식이 잘못된 메시지") { objectMapper.readValue(it) },
+                resultMessage("applied", towerId = 7L),
+            ),
+        )
+
+        // when
+        crawlResultConsumerService.applyCrawlResults()
+
+        // then
+        verify(crawlResultService).applyCrawlResult(argThat { towerId == 7L })
+        assertContains(logRecorder.findMessages(Level.ERROR).single(), "형식이 잘못된 메시지")
+        verify(crawlResultQueue).deleteMessages(listOf("applied"))
     }
 
     @Test

@@ -23,9 +23,7 @@ class DurationMultipleOfValidator : ConstraintValidator<DurationMultipleOf, Dura
 
     override fun initialize(constraintAnnotation: DurationMultipleOf) {
         multipleSeconds = constraintAnnotation.seconds
-        if (multipleSeconds <= 0) {
-            throw IllegalStateException("DurationMultipleOf 의 seconds 는 양수여야 함 seconds=$multipleSeconds")
-        }
+        check(multipleSeconds > 0) { "DurationMultipleOf 의 seconds 는 양수여야 함 seconds=$multipleSeconds" }
     }
 
     override fun isValid(value: Duration?, context: ConstraintValidatorContext): Boolean {

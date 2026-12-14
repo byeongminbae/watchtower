@@ -1,5 +1,7 @@
 package kr.byeongmin.watchtower.domain.notification.service
 
+import ch.qos.logback.classic.Level
+import kr.byeongmin.watchtower.LogRecorder
 import kr.byeongmin.watchtower.domain.auth.accessor.SocialAccountAccessor
 import kr.byeongmin.watchtower.domain.auth.entity.SocialAccount
 import kr.byeongmin.watchtower.domain.auth.notifier.SocialAccountNotifier
@@ -11,16 +13,15 @@ import kr.byeongmin.watchtower.domain.notification.entity.NotificationDelivery
 import kr.byeongmin.watchtower.domain.notification.event.NotificationDeliverySucceededEvent
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.global.config.TimeProvider
-import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.port.messenger.RecipientUnreachableException
 import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.capture
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.times
@@ -38,13 +39,16 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class NotificationServiceTest {
+    @JvmField
+    @RegisterExtension
+    val logRecorder = LogRecorder(NotificationService::class)
+
     private val notificationAccessor = mock<NotificationAccessor>()
     private val notificationDeliveryAccessor = mock<NotificationDeliveryAccessor>()
     private val socialAccountAccessor = mock<SocialAccountAccessor>()
     private val socialAccountNotifier = mock<SocialAccountNotifier>()
     private val objectStorage = mock<ObjectStorage>()
     private val eventPublisher = mock<ApplicationEventPublisher>()
-    private val adminNotifier = mock<AdminNotifier>()
     private val transactionManager = mock<PlatformTransactionManager> {
         on { getTransaction(any()) } doReturn mock<TransactionStatus>()
     }
@@ -60,7 +64,6 @@ class NotificationServiceTest {
         objectStorage = objectStorage,
         transactionTemplate = TransactionTemplate(transactionManager),
         eventPublisher = eventPublisher,
-        adminNotifier = adminNotifier,
         timeProvider = timeProvider,
     )
 
@@ -209,7 +212,8 @@ class NotificationServiceTest {
         // then
         assertEquals(now, notificationDelivery.abandonedAt)
         assertEquals(0, notificationDelivery.failedAttemptCount)
-        verifyNoInteractions(adminNotifier, eventPublisher)
+        verifyNoInteractions(eventPublisher)
+        assertEquals(emptyList(), logRecorder.findMessages(Level.ERROR))
     }
 
     @Test
@@ -234,11 +238,12 @@ class NotificationServiceTest {
         )
         assertNull(notificationDelivery.succeededAt)
         assertNull(notificationDelivery.abandonedAt)
-        verifyNoInteractions(adminNotifier, eventPublisher)
+        verifyNoInteractions(eventPublisher)
+        assertEquals(emptyList(), logRecorder.findMessages(Level.ERROR))
     }
 
     @Test
-    fun `재시도 한도를 넘겨도 보내지 못한 발송은 포기하고 운영자에게 알림`() {
+    fun `재시도 한도를 넘겨도 보내지 못한 발송은 포기하고 오류 로그를 남김`() {
         // given
         stubSendableUntilProcessed()
         val exception = RuntimeException("외부 서비스 실패")
@@ -252,6 +257,6 @@ class NotificationServiceTest {
         assertEquals(NotificationDelivery.MAX_RETRY_COUNT.toInt() + 1, notificationDelivery.failedAttemptCount)
         verify(socialAccount, times(NotificationDelivery.MAX_RETRY_COUNT.toInt() + 1))
             .sendNotification(socialAccountNotifier, content, null)
-        verify(adminNotifier).sendErrorAlert(any(), eq(exception))
+        assertEquals(listOf(exception), logRecorder.findLoggedExceptions())
     }
 }

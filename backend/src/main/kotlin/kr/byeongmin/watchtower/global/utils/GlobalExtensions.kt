@@ -16,7 +16,7 @@ import kotlin.contracts.contract
  * 예: 영속화되어 ID가 할당된 엔티티의 id
  */
 fun <T> T?.forceNotNull(): T {
-    return this ?: throw IllegalStateException("not null 캐스팅 오류")
+    return this ?: error("not null 캐스팅 오류")
 }
 
 fun <T : Any> T?.getOrThrowNotFound(message: String): T {

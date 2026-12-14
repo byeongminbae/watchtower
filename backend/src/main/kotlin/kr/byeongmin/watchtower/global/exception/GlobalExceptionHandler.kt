@@ -2,7 +2,6 @@ package kr.byeongmin.watchtower.global.exception
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.servlet.http.HttpServletRequest
-import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
@@ -22,7 +21,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  * 검증 실패, 깨진 JSON, 없는 경로처럼 Spring MVC 가 던지는 예외는 [ResponseEntityExceptionHandler] 가 처리함
  * */
 @RestControllerAdvice
-class GlobalExceptionHandler(private val adminNotifier: AdminNotifier) : ResponseEntityExceptionHandler() {
+class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
     private val logger = KotlinLogging.logger {}
 
     @ExceptionHandler(AccessDeniedException::class, AuthenticationException::class)
@@ -45,14 +44,9 @@ class GlobalExceptionHandler(private val adminNotifier: AdminNotifier) : Respons
         request: WebRequest,
     ): ResponseEntity<Any>? {
         if (statusCode.is5xxServerError) {
-            reportServerError(ex, summarizeRequest((request as ServletWebRequest).request))
+            logger.error(ex) { "요청 처리 실패${summarizeRequest((request as ServletWebRequest).request)}" }
         }
         return super.handleExceptionInternal(ex, body, headers, statusCode, request)
-    }
-
-    private fun reportServerError(exception: Exception, requestSummary: String) {
-        logger.error(exception) { requestSummary }
-        adminNotifier.sendErrorAlert("요청 처리 실패$requestSummary", exception)
     }
 
     private fun summarizeRequest(request: HttpServletRequest): String {

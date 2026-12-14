@@ -3,14 +3,11 @@ package kr.byeongmin.watchtower.external.oci
 import com.oracle.bmc.queue.QueueClient
 import com.oracle.bmc.queue.model.DeleteMessagesDetails
 import com.oracle.bmc.queue.model.DeleteMessagesDetailsEntry
-import com.oracle.bmc.queue.model.GetMessage
 import com.oracle.bmc.queue.model.PutMessagesDetails
 import com.oracle.bmc.queue.model.PutMessagesDetailsEntry
 import com.oracle.bmc.queue.requests.DeleteMessagesRequest
 import com.oracle.bmc.queue.requests.GetMessagesRequest
 import com.oracle.bmc.queue.requests.PutMessagesRequest
-import io.github.oshai.kotlinlogging.KotlinLogging
-import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.port.queue.MessageQueue
 import kr.byeongmin.watchtower.global.port.queue.ReceivedMessage
 import tools.jackson.databind.ObjectMapper
@@ -20,15 +17,10 @@ class OciMessageQueue<T : Any>(
     private val queueId: String,
     private val messageType: Class<T>,
     private val objectMapper: ObjectMapper,
-    private val adminNotifier: AdminNotifier,
 ) : MessageQueue<T> {
-    private val logger = KotlinLogging.logger {}
-
     /** 메시지를 한 번에 넣음. OCI Queue 는 일부만 넣지 않고, 실패하면 모두 넣지 않음 */
     override fun sendMessages(messages: List<T>) {
-        if (messages.size > MessageQueue.MAX_BATCH_SIZE) {
-            throw IllegalStateException("한 번에 넣을 수 있는 메시지 수를 넘음 size=${messages.size}")
-        }
+        check(messages.size <= MessageQueue.MAX_BATCH_SIZE) { "한 번에 넣을 수 있는 메시지 수를 넘음 size=${messages.size}" }
 
         val putMessagesRequest = PutMessagesRequest.builder()
             .queueId(queueId)
@@ -54,7 +46,11 @@ class OciMessageQueue<T : Any>(
             .limit(MessageQueue.MAX_BATCH_SIZE)
             .build()
 
-        return queueClient.getMessages(getMessagesRequest).getMessages.messages.mapNotNull { tryReadMessage(it) }
+        return queueClient.getMessages(getMessagesRequest).getMessages.messages.map { message ->
+            ReceivedMessage(receipt = message.receipt, rawContent = message.content) {
+                objectMapper.readValue(it, messageType)
+            }
+        }
     }
 
     /** 지우지 못한 메시지는 visibility 시간이 지나면 다시 전달됨 */
@@ -69,21 +65,6 @@ class OciMessageQueue<T : Any>(
             .build()
 
         queueClient.deleteMessages(deleteMessagesRequest)
-    }
-
-    private fun tryReadMessage(message: GetMessage): ReceivedMessage<T>? {
-        try {
-            return ReceivedMessage(
-                receipt = message.receipt,
-                content = objectMapper.readValue(message.content, messageType),
-                rawContent = message.content,
-            )
-        } catch (exception: Exception) {
-            val failureMessage = "큐 메시지 변환 실패 content=${message.content}"
-            logger.error(exception) { failureMessage }
-            adminNotifier.sendErrorAlert(failureMessage, exception)
-            return null
-        }
     }
 
     companion object {

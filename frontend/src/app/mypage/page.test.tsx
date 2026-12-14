@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api/errors";
 import MyPage from "./page";
 const mocks = vi.hoisted(() => ({
   update: vi.fn(),
@@ -68,7 +69,7 @@ it("회원 탈퇴를 확인하면 계정을 삭제하고 홈으로 이동할 것
 });
 it("프로필 저장이 실패하면 오류를 표시하고 수정 상태를 유지할 것이다", async () => {
   // given
-  mocks.update.mockRejectedValue(new Error("저장 실패"));
+  mocks.update.mockRejectedValue(new ApiError("저장 실패", 500));
   render(<MyPage />);
   fireEvent.click(screen.getByRole("button", { name: "프로필 수정" }));
   // when
@@ -91,7 +92,7 @@ it("테스트 알림을 누르면 회원에게 발송을 요청하고 보냈다�
 it("테스트 알림을 보낼 수 없으면 서버가 알려준 이유를 표시할 것이다", async () => {
   // given
   mocks.sendTestNotification.mockRejectedValue(
-    new Error("Discord 개인정보 설정에서 서버 멤버의 다이렉트 메시지를 허용해야 알림을 받을 수 있습니다."),
+    new ApiError("Discord 개인정보 설정에서 서버 멤버의 다이렉트 메시지를 허용해야 알림을 받을 수 있습니다.", 409),
   );
   render(<MyPage />);
   // when
