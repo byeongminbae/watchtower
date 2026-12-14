@@ -27,7 +27,8 @@ const CRAWL_FAILURE_DESCRIPTIONS: Record<CrawlerResultCode, string> = {
 };
 
 export function describeCrawlFailure(crawlerResultCode: CrawlerResultCode | null): string {
-  return crawlerResultCode === null ? MISSING_CRAWL_RESULT : CRAWL_FAILURE_DESCRIPTIONS[crawlerResultCode];
+  if (crawlerResultCode === null) return MISSING_CRAWL_RESULT;
+  return CRAWL_FAILURE_DESCRIPTIONS[crawlerResultCode in CRAWL_FAILURE_DESCRIPTIONS ? crawlerResultCode : "UNKNOWN"];
 }
 
 export function isDetectionAreaSelectorValid(selector: string | null): boolean {

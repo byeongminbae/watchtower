@@ -61,7 +61,9 @@ it("다른 회원으로 전환하면 이전 회원의 지연된 응답을 표시
     expect(mocks.profile).toHaveBeenCalledWith(7);
   });
   // when
-  await act(async () => commitSession({ memberId: 8, role: "NORMAL" }));
+  await act(async () => {
+    commitSession({ memberId: 8, role: "NORMAL" });
+  });
   await screen.findByText("현재 회원");
   await act(async () => {
     resolve({ id: 7, nickname: "이전 회원", profileImageUrl: "", lastSignInAt: "2026-10-26T10:00:00" });

@@ -3,7 +3,6 @@ import { apiClient } from "./client";
 import { clearSession, commitSession, readSession } from "@/lib/session";
 
 const csrf = { token: "csrf-fixture", headerName: "X-CSRF-TOKEN" };
-const isText = (data: unknown): data is string => typeof data === "string";
 const problem = (status: number, detail: string) =>
   Response.json(
     { type: "about:blank", status, detail },
@@ -13,30 +12,20 @@ beforeEach(clearSession);
 afterEach(() => vi.restoreAllMocks());
 
 describe("API 응답 경계", () => {
-  it("성공 응답 본문을 검증한 뒤 그대로 반환할 것이다", async () => {
+  it("성공 응답 본문을 그대로 반환할 것이다", async () => {
     // given
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json("완료"));
+    const tower = { id: 1, lastCrawlerResultCode: "NEW_RESULT_CODE" };
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(tower));
     // when
-    const result = await apiClient.get("/bff/test", isText);
+    const result = await apiClient.get("/bff/test");
     // then
-    expect(result).toBe("완료");
+    expect(result).toEqual(tower);
   });
-  it.each([{ data: "이전 계약" }, null, 7])(
-    "형식이 다른 응답 %j를 성공 데이터로 반환하지 않을 것이다",
-    async (value) => {
-      // given
-      vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(value));
-      // when
-      const request = apiClient.get("/bff/test", isText);
-      // then
-      await expect(request).rejects.toMatchObject({ message: "서버 응답 형식이 올바르지 않아요." });
-    },
-  );
   it.each([400, 404, 409])("HTTP %s 오류는 ProblemDetail 의 detail 을 메시지로 보존할 것이다", async (status) => {
     // given
     vi.spyOn(globalThis, "fetch").mockResolvedValue(problem(status, "타워 없음"));
     // when
-    const request = apiClient.get("/bff/test", isText);
+    const request = apiClient.get("/bff/test");
     // then
     await expect(request).rejects.toMatchObject({ status, message: "타워 없음" });
   });
@@ -44,7 +33,7 @@ describe("API 응답 경계", () => {
     // given
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("Bad Gateway", { status: 502 }));
     // when
-    const request = apiClient.get("/bff/test", isText);
+    const request = apiClient.get("/bff/test");
     // then
     await expect(request).rejects.toMatchObject({ status: 502, message: "요청에 실패했어요. (502)" });
   });
@@ -55,7 +44,7 @@ describe("API 응답 경계", () => {
     // given
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(body));
     // when
-    const request = apiClient.get("/bff/test", isText);
+    const request = apiClient.get("/bff/test");
     // then
     await expect(request).rejects.toMatchObject({ message });
   });
@@ -73,7 +62,7 @@ describe("API 응답 경계", () => {
     // given
     const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("연결 실패"));
     // when
-    const request = apiClient.get("/bff/test", isText);
+    const request = apiClient.get("/bff/test");
     // then
     await expect(request).rejects.toMatchObject({ message: "네트워크 요청에 실패했어요." });
     expect(fetch).toHaveBeenCalledOnce();
@@ -83,7 +72,7 @@ describe("API 응답 경계", () => {
     commitSession({ memberId: 7, role: "NORMAL" });
     vi.spyOn(globalThis, "fetch").mockResolvedValue(problem(401, "로그인이 필요해요."));
     // when
-    const request = apiClient.get("/bff/test", isText);
+    const request = apiClient.get("/bff/test");
     // then
     await expect(request).rejects.toMatchObject({ status: 401, message: "로그인이 필요해요." });
     expect(readSession()).toBeNull();
@@ -94,7 +83,7 @@ describe("API 응답 경계", () => {
       // given
       const fetch = vi.spyOn(globalThis, "fetch");
       // when
-      const request = apiClient.get(path, isText);
+      const request = apiClient.get(path);
       // then
       await expect(request).rejects.toMatchObject({ message: "요청 경로가 올바르지 않아요." });
       expect(fetch).not.toHaveBeenCalled();

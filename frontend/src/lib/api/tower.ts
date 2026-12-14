@@ -1,7 +1,6 @@
 import { apiClient } from "./client";
-import { arrayOf, cursorOf, isCondition, isHotUrl, isSnapshot, isTower } from "./guards";
-import type { SearchCriteria } from "@/types/pagination";
-import type { TowerConditionInput, TowerDetection } from "@/types/tower";
+import type { CursorPage, SearchCriteria } from "@/types/pagination";
+import type { HotUrl, Tower, TowerCondition, TowerConditionInput, TowerDetection, TowerSnapshot } from "@/types/tower";
 
 export interface CreateTowerRequest extends TowerDetection {
   readonly name: string;
@@ -30,21 +29,19 @@ export const towerApi = {
     if (options.cursorId !== undefined) query.set("cursorId", String(options.cursorId));
     if (options.cursorValue !== undefined) query.set("cursorValue", options.cursorValue);
     if (options.query) query.set("query", options.query);
-    return apiClient.get(`/bff/member/${String(memberId)}/towers?${query}`, cursorOf(isTower));
+    return apiClient.get<CursorPage<Tower>>(`/bff/member/${String(memberId)}/towers?${query}`);
   },
   createTower: (body: CreateTowerRequest) => apiClient.postEmpty(basePath, body),
-  getTrendingTowers: () => apiClient.get(`${basePath}/trending`, arrayOf(isHotUrl)),
-  getTower: (towerId: number) => apiClient.get(`${basePath}/${String(towerId)}`, isTower),
+  getTrendingTowers: () => apiClient.get<HotUrl[]>(`${basePath}/trending`),
+  getTower: (towerId: number) => apiClient.get<Tower>(`${basePath}/${String(towerId)}`),
   updateTower: (towerId: number, body: UpdateTowerRequest) =>
-    apiClient.put(`${basePath}/${String(towerId)}`, body, isTower),
+    apiClient.put<Tower>(`${basePath}/${String(towerId)}`, body),
   deleteTower: (towerId: number) => apiClient.deleteEmpty(`${basePath}/${String(towerId)}`),
-  retryCrawl: (towerId: number) => apiClient.post(`${basePath}/${String(towerId)}/crawl-retry`, undefined, isTower),
-  pauseTower: (towerId: number) => apiClient.post(`${basePath}/${String(towerId)}/pause`, undefined, isTower),
-  resumeTower: (towerId: number) => apiClient.post(`${basePath}/${String(towerId)}/resume`, undefined, isTower),
-  getTowerConditions: (towerId: number) =>
-    apiClient.get(`${basePath}/${String(towerId)}/conditions`, arrayOf(isCondition)),
-  listTowerSnapshots: (towerId: number) =>
-    apiClient.get(`${basePath}/${String(towerId)}/snapshots`, arrayOf(isSnapshot)),
+  retryCrawl: (towerId: number) => apiClient.post<Tower>(`${basePath}/${String(towerId)}/crawl-retry`),
+  pauseTower: (towerId: number) => apiClient.post<Tower>(`${basePath}/${String(towerId)}/pause`),
+  resumeTower: (towerId: number) => apiClient.post<Tower>(`${basePath}/${String(towerId)}/resume`),
+  getTowerConditions: (towerId: number) => apiClient.get<TowerCondition[]>(`${basePath}/${String(towerId)}/conditions`),
+  listTowerSnapshots: (towerId: number) => apiClient.get<TowerSnapshot[]>(`${basePath}/${String(towerId)}/snapshots`),
   highlightedScreenshotUrlOf: (towerId: number, snapshotId: number) =>
     `${basePath}/${String(towerId)}/snapshots/${String(snapshotId)}/screenshot`,
 };

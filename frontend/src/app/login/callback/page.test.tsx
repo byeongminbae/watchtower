@@ -47,7 +47,6 @@ describe("OAuthCallbackPage", () => {
     // Given
     createOAuthTransaction("/towers?tab=mine");
     mocks.getSession.mockResolvedValue(validSession);
-    mocks.acceptSession.mockReturnValue(true);
 
     // When
     render(
@@ -68,7 +67,6 @@ describe("OAuthCallbackPage", () => {
   it("Given no stored return target, when the session is valid, then returns to the root page", async () => {
     // Given
     mocks.getSession.mockResolvedValue(validSession);
-    mocks.acceptSession.mockReturnValue(true);
 
     // When
     render(<OAuthCallbackPage />);
@@ -86,7 +84,6 @@ describe("OAuthCallbackPage", () => {
       JSON.stringify({ returnPath: "https://attacker.example", createdAt: Date.now() }),
     );
     mocks.getSession.mockResolvedValue(validSession);
-    mocks.acceptSession.mockReturnValue(true);
 
     // When
     render(<OAuthCallbackPage />);
@@ -145,18 +142,4 @@ describe("OAuthCallbackPage", () => {
       expect(mocks.replace).not.toHaveBeenCalled();
     },
   );
-
-  it("Given an invalid session, when session acceptance fails, then leaves the user in a retry state", async () => {
-    // Given
-    mocks.getSession.mockResolvedValue(validSession);
-    mocks.acceptSession.mockReturnValue(false);
-
-    // When
-    render(<OAuthCallbackPage />);
-
-    // Then
-    expect(await screen.findByRole("alert")).toBeVisible();
-    expect(mocks.acceptSession).toHaveBeenCalledOnce();
-    expect(mocks.replace).not.toHaveBeenCalled();
-  });
 });

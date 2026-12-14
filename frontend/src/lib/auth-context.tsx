@@ -20,7 +20,7 @@ interface AuthContextValue {
   readonly member: Member | null;
   readonly memberStatus: MemberProfileStatus;
   readonly sessionError: string | null;
-  readonly acceptSession: (session: SessionPrincipal) => boolean;
+  readonly acceptSession: (session: SessionPrincipal) => void;
   readonly logout: () => Promise<void>;
   readonly refreshMember: () => Promise<void>;
 }
@@ -96,7 +96,7 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
 
   const acceptSession = React.useCallback((next: SessionPrincipal) => {
     setSessionError(null);
-    return commitSession(next);
+    commitSession(next);
   }, []);
   const logout = React.useCallback(async () => {
     await authApi.logout();

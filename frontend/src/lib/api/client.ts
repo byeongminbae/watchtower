@@ -1,8 +1,6 @@
 import { logError, logRequest, logResponse, safeParseForLog } from "@/lib/api-logger";
 import { clearSession, readSessionSnapshot } from "@/lib/session";
 import { ApiError } from "./errors";
-import { invalidResponse } from "./types";
-import type { ApiDataGuard } from "./types";
 
 interface RequestOptions {
   readonly method?: "GET" | "POST" | "DELETE" | "PUT";
@@ -13,33 +11,16 @@ interface CsrfToken {
   readonly token: string;
   readonly headerName: string;
 }
-function isCsrfToken(value: unknown): value is CsrfToken {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "token" in value &&
-    typeof value.token === "string" &&
-    value.token.length > 0 &&
-    "headerName" in value &&
-    value.headerName === "X-CSRF-TOKEN"
-  );
+function decodeData(rawText: string, status: number): unknown {
+  try {
+    return JSON.parse(rawText);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new ApiError(rawText.length ? "서버 응답을 처리할 수 없어요." : "서버 응답이 비어 있어요.", status);
+  }
 }
-function decodeData<T>(guard: ApiDataGuard<T>): ResponseDecoder<T> {
-  return (rawText, status) => {
-    let value: unknown;
-    try {
-      value = JSON.parse(rawText);
-    } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error;
-      throw new ApiError(rawText.length ? "서버 응답을 처리할 수 없어요." : "서버 응답이 비어 있어요.", status);
-    }
-    if (!guard(value)) throw invalidResponse(status);
-    return value;
-  };
-}
-const decodeCsrfToken = decodeData(isCsrfToken);
 function decodeEmpty(rawText: string, status: number): void {
-  if (rawText.length) throw invalidResponse(status);
+  if (rawText.length) throw new ApiError("서버 응답 형식이 올바르지 않아요.", status);
 }
 async function rawFetch<T>(path: string, options: RequestOptions, decode: ResponseDecoder<T>): Promise<T> {
   if (!path.startsWith("/bff/")) throw new ApiError("요청 경로가 올바르지 않아요.", 0);
@@ -50,7 +31,7 @@ async function rawFetch<T>(path: string, options: RequestOptions, decode: Respon
   const { method = "GET", body } = options;
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (method !== "GET") {
-    const csrf = await rawFetch("/bff/auth/csrf", { method: "GET" }, decodeCsrfToken);
+    const csrf = (await rawFetch("/bff/auth/csrf", { method: "GET" }, decodeData)) as CsrfToken;
     headers[csrf.headerName] = csrf.token;
   }
   logRequest({ method, url: path, headers, body });
@@ -91,11 +72,9 @@ async function rawFetch<T>(path: string, options: RequestOptions, decode: Respon
   return decode(rawText, response.status);
 }
 export const apiClient = {
-  get: <T>(path: string, guard: ApiDataGuard<T>) => rawFetch(path, { method: "GET" }, decodeData(guard)),
-  post: <T>(path: string, body: unknown, guard: ApiDataGuard<T>) =>
-    rawFetch(path, { method: "POST", body }, decodeData(guard)),
-  put: <T>(path: string, body: unknown, guard: ApiDataGuard<T>) =>
-    rawFetch(path, { method: "PUT", body }, decodeData(guard)),
+  get: <T>(path: string) => rawFetch(path, { method: "GET" }, decodeData) as Promise<T>,
+  post: <T>(path: string, body?: unknown) => rawFetch(path, { method: "POST", body }, decodeData) as Promise<T>,
+  put: <T>(path: string, body: unknown) => rawFetch(path, { method: "PUT", body }, decodeData) as Promise<T>,
   postEmpty: (path: string, body?: unknown) => rawFetch(path, { method: "POST", body }, decodeEmpty),
   deleteEmpty: (path: string, body?: unknown) => rawFetch(path, { method: "DELETE", body }, decodeEmpty),
 };
