@@ -41,6 +41,7 @@ export function isTower(value: unknown): value is Tower {
           "FETCHED",
           "URL_NOT_ALLOWED",
           "NAVIGATION_TIMEOUT",
+          "PROCESSING_TIMEOUT",
           "TEXT_TOO_LARGE",
           "NAVIGATION_FAILED",
           "INVALID_SELECTOR",

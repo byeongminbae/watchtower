@@ -1,5 +1,6 @@
 package kr.byeongmin.watchtower.global.security
 
+import kr.byeongmin.watchtower.LogRecorder
 import kr.byeongmin.watchtower.domain.auth.accessor.DiscordAccountAccessor
 import kr.byeongmin.watchtower.domain.auth.controller.AuthController
 import kr.byeongmin.watchtower.domain.auth.entity.DiscordAccount
@@ -13,11 +14,11 @@ import kr.byeongmin.watchtower.global.config.WebMvcConfig
 import kr.byeongmin.watchtower.global.exception.GlobalExceptionHandler
 import kr.byeongmin.watchtower.global.port.account.AccountProvider
 import kr.byeongmin.watchtower.global.port.account.ProviderAccount
-import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.utils.forceNotNull
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
@@ -82,6 +83,7 @@ import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.nio.charset.StandardCharsets
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -96,11 +98,12 @@ private const val AUTHORIZATION_REQUEST_NOT_FOUND = "authorization_request_not_f
 @WebAppConfiguration
 @TestPropertySource(properties = ["watchtower.frontend-url=$FRONTEND_URL"])
 class SessionAuthenticationTest {
-    @Autowired
-    private lateinit var context: WebApplicationContext
+    @JvmField
+    @RegisterExtension
+    val logRecorder = LogRecorder(SecurityConfig::class)
 
     @Autowired
-    private lateinit var adminNotifier: AdminNotifier
+    private lateinit var context: WebApplicationContext
 
     @Autowired
     private lateinit var accountProvider: AccountProvider
@@ -126,7 +129,7 @@ class SessionAuthenticationTest {
 
     @BeforeEach
     fun setUp() {
-        reset(adminNotifier, accountProvider, discordAccountAccessor, timeProvider, accessTokenResponseClient)
+        reset(accountProvider, discordAccountAccessor, timeProvider, accessTokenResponseClient)
         whenever(accessTokenResponseClient.getTokenResponse(any())).thenReturn(
             OAuth2AccessTokenResponse.withToken("access")
                 .tokenType(OAuth2AccessToken.TokenType.BEARER)
@@ -222,7 +225,7 @@ class SessionAuthenticationTest {
     }
 
     @Test
-    fun `로그인 처리 중 예상하지 못한 오류가 나면 프론트 로그인 콜백 화면으로 보내고 운영자에게 알림`() {
+    fun `로그인 처리 중 예상하지 못한 오류가 나면 프론트 로그인 콜백 화면으로 보내고 오류 로그를 남김`() {
         // given
         whenever(accountProvider.fetchAccount("access")).thenThrow(RestClientException("Discord 응답 실패"))
         val session = MockHttpSession()
@@ -233,7 +236,7 @@ class SessionAuthenticationTest {
 
         // then
         callbackResult.andExpect(redirectedUrl("$LOGIN_CALLBACK_URL?error=${OAuth2ErrorCodes.SERVER_ERROR}"))
-        verify(adminNotifier).sendErrorAlert(any(), any<InternalAuthenticationServiceException>())
+        assertIs<InternalAuthenticationServiceException>(logRecorder.findLoggedExceptions().single())
     }
 
     @Test
@@ -472,11 +475,6 @@ class SessionAuthenticationTest {
     )
     class TestConfig {
         private val objectMapper = jacksonObjectMapper()
-
-        @Bean
-        fun adminNotifier(): AdminNotifier {
-            return mock()
-        }
 
         @Bean
         fun accountProvider(): AccountProvider {

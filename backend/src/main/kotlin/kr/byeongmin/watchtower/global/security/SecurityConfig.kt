@@ -1,6 +1,6 @@
 package kr.byeongmin.watchtower.global.security
 
-import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -31,12 +31,13 @@ import org.springframework.web.util.UriComponentsBuilder
 @EnableWebSecurity
 @EnableMethodSecurity
 class SecurityConfig(@Value("\${watchtower.frontend-url}") private val frontendUrl: String) {
+    private val logger = KotlinLogging.logger {}
+
     @Bean
     fun securityFilterChain(
         http: HttpSecurity,
         oauth2UserService: OAuth2UserService<OAuth2UserRequest, OAuth2User>,
         handlerExceptionResolver: HandlerExceptionResolver,
-        adminNotifier: AdminNotifier,
     ): SecurityFilterChain {
         val securityExceptionHandlerFilter = SecurityExceptionHandlerFilter(handlerExceptionResolver)
 
@@ -55,7 +56,7 @@ class SecurityConfig(@Value("\${watchtower.frontend-url}") private val frontendU
                 defaultSuccessUrl("$frontendUrl$LOGIN_CALLBACK_PATH", true)
                 authenticationFailureHandler = AuthenticationFailureHandler { _, response, exception ->
                     if (exception is InternalAuthenticationServiceException) {
-                        adminNotifier.sendErrorAlert("로그인 처리 실패", exception)
+                        logger.error(exception) { "로그인 처리 실패" }
                     }
                     response.sendRedirect(toLoginFailureUrl(toLoginErrorCode(exception)))
                 }

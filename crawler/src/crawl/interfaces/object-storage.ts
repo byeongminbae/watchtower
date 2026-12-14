@@ -1,3 +1,3 @@
-export interface ObjectStorage {
-  putObject(objectName: string, body: Buffer, contentType: string): Promise<void>;
+export abstract class ObjectStorage {
+  abstract putObject(objectName: string, body: Buffer, contentType: string): Promise<void>;
 }

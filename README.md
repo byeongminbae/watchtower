@@ -149,7 +149,7 @@ GitHub Actions에서 서비스와 환경을 골라 수동으로 실행합니다.
 4. Dokku가 `git:from-image`로 새 컨테이너를 띄우고 헬스 체크를 통과하면 트래픽을 넘깁니다.
 5. 러너 IP 규칙은 배포가 실패해도 지웁니다.
 
-backend, frontend는 dev와 prod를 나눠 배포하고 crawler는 두 환경이 함께 씁니다.
+backend, frontend, crawler 모두 dev와 prod를 나눠 배포합니다.
 
 ## 문서
 

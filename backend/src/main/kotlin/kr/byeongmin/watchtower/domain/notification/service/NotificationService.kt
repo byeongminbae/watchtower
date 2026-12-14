@@ -1,5 +1,6 @@
 package kr.byeongmin.watchtower.domain.notification.service
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kr.byeongmin.watchtower.domain.auth.accessor.SocialAccountAccessor
 import kr.byeongmin.watchtower.domain.auth.notifier.SocialAccountNotifier
 import kr.byeongmin.watchtower.domain.member.entity.Member
@@ -11,7 +12,6 @@ import kr.byeongmin.watchtower.domain.notification.event.NotificationDeliverySuc
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.global.config.TimeProvider
 import kr.byeongmin.watchtower.global.entity.persistedId
-import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.port.messenger.RecipientUnreachableException
 import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import org.springframework.context.ApplicationEventPublisher
@@ -29,9 +29,10 @@ class NotificationService(
     private val objectStorage: ObjectStorage,
     private val transactionTemplate: TransactionTemplate,
     private val eventPublisher: ApplicationEventPublisher,
-    private val adminNotifier: AdminNotifier,
     private val timeProvider: TimeProvider,
 ) {
+    private val logger = KotlinLogging.logger {}
+
     fun enqueueNotification(
         recipient: Member,
         content: String,
@@ -74,10 +75,7 @@ class NotificationService(
         } catch (exception: Exception) {
             notificationDelivery.scheduleRetry(now)
             if (notificationDelivery.isAbandoned()) {
-                adminNotifier.sendErrorAlert(
-                    "알림 재시도 한도 초과 notificationDeliveryId=${notificationDelivery.id}",
-                    exception,
-                )
+                logger.error(exception) { "알림 재시도 한도 초과 notificationDeliveryId=${notificationDelivery.id}" }
             }
             false
         }

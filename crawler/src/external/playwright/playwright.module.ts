@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
-import { PageFetcher } from '../../crawl/interfaces/page-fetcher.js';
-import { DnsResolver } from '../../network/dns-resolver.js';
-import { PlaywrightPageFetcher } from './playwright-page-fetcher.js';
+import { WebBrowser } from '../../crawl/interfaces/web-browser.js';
+import { NetworkModule } from '../../network/network.module.js';
+import { PlaywrightWebBrowser } from './playwright-web-browser.js';
 
 @Module({
-  providers: [DnsResolver, { provide: PageFetcher, useClass: PlaywrightPageFetcher }],
-  exports: [PageFetcher],
+  imports: [NetworkModule],
+  providers: [{ provide: WebBrowser, useClass: PlaywrightWebBrowser }],
+  exports: [WebBrowser],
 })
 export class PlaywrightModule {}

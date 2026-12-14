@@ -1,17 +1,15 @@
 import { Logger } from '@nestjs/common';
 import { TimeProvider } from '../../src/common/time-provider.js';
-import { CrawlEnvironment } from '../../src/crawl/crawl-environment.js';
 import { CrawlService } from '../../src/crawl/crawl.service.js';
 import { CrawlRequestMessage } from '../../src/crawl/dto/crawl-request-message.dto.js';
-import type { CrawlResultMessage } from '../../src/crawl/dto/crawl-result-message.dto.js';
 import type { ObjectStorage } from '../../src/crawl/interfaces/object-storage.js';
-import {
-  FetchedPage,
-  type PageFetcher,
-  PageFetchFailure,
-  type Screenshot,
-} from '../../src/crawl/interfaces/page-fetcher.js';
-import type { RequestQueue, ResultQueue } from '../../src/crawl/interfaces/queue.js';
+import type { BrowserTab } from '../../src/crawl/interfaces/browser-tab.js';
+import { CrawlFailureError } from '../../src/crawl/errors/crawl-failure-error.js';
+import { ResultDeliveryError } from '../../src/crawl/errors/result-delivery-error.js';
+import { ScreenshotCaptureError } from '../../src/crawl/errors/screenshot-capture-error.js';
+import type { Screenshot } from '../../src/crawl/interfaces/screenshot.js';
+import type { WebBrowser } from '../../src/crawl/interfaces/web-browser.js';
+import { CrawlerResultCode } from '../../src/crawl/types/crawler-result-code.js';
 
 const extraction = {
   detectionAreaSelector: null,
@@ -21,7 +19,7 @@ const extraction = {
 };
 
 function createRequest(overrides: Record<string, unknown> = {}): CrawlRequestMessage {
-  const request = CrawlRequestMessage.from({
+  return CrawlRequestMessage.from({
     towerId: 7,
     url: 'https://example.com',
     extraction,
@@ -31,8 +29,6 @@ function createRequest(overrides: Record<string, unknown> = {}): CrawlRequestMes
     jobStartedAt: JOB_STARTED_AT,
     ...overrides,
   });
-  assert.isNotNull(request);
-  return request;
 }
 
 const TEXT_HASH = 'cc9d0c783b40ec911451311539bb98451925f5be4fe1492b50d8820c37d0af83';
@@ -57,16 +53,26 @@ const SCREENSHOT: Screenshot = {
 
 function createTimeProvider(): TimeProvider {
   const timeProvider = new TimeProvider();
-  vi.spyOn(timeProvider, 'now').mockReturnValueOnce(crawlingStartedAt).mockReturnValue(crawlingEndedAt);
+  vi.spyOn(timeProvider, 'now').mockReturnValue(crawlingEndedAt);
   return timeProvider;
 }
 
-function fetcherReturning(text: string, screenshot: Screenshot | null = SCREENSHOT): PageFetcher {
+function tabShowing(text: string, screenshot: Screenshot | null = SCREENSHOT): BrowserTab {
   return {
-    fetchPage: vi
-      .fn<PageFetcher['fetchPage']>()
-      .mockResolvedValue(new FetchedPage('https://example.com/moved', 404, text, ['b'.repeat(64)], screenshot)),
+    navigate: vi
+      .fn<BrowserTab['navigate']>()
+      .mockResolvedValue({ finalUrl: 'https://example.com/moved', httpStatusCode: 404 }),
+    readDetectionArea: vi
+      .fn<BrowserTab['readDetectionArea']>()
+      .mockResolvedValue({ text, imageUrls: [], areaRects: [], textRects: [], imageRects: [] }),
+    findImageHashes: vi.fn<BrowserTab['findImageHashes']>().mockResolvedValue(['b'.repeat(64)]),
+    takeScreenshot: vi.fn<BrowserTab['takeScreenshot']>().mockResolvedValue(screenshot),
+    [Symbol.asyncDispose]: vi.fn<BrowserTab[typeof Symbol.asyncDispose]>().mockResolvedValue(undefined),
   };
+}
+
+function browserOpening(tab: BrowserTab): WebBrowser {
+  return { openTab: vi.fn<WebBrowser['openTab']>().mockResolvedValue(tab) };
 }
 
 interface StoredObject {
@@ -91,30 +97,19 @@ class InMemoryObjectStorage implements ObjectStorage {
   }
 }
 
-function devEnvironmentStoringIn(objectStorage: ObjectStorage): CrawlEnvironment {
-  const requestQueue: RequestQueue<CrawlRequestMessage> = {
-    receiveMessages: vi.fn<RequestQueue<CrawlRequestMessage>['receiveMessages']>().mockResolvedValue([]),
-    deleteMessages: vi.fn<RequestQueue<CrawlRequestMessage>['deleteMessages']>().mockResolvedValue(undefined),
-  };
-  const resultQueue: ResultQueue<CrawlResultMessage> = {
-    sendMessages: vi.fn<ResultQueue<CrawlResultMessage>['sendMessages']>().mockResolvedValue(undefined),
-  };
-  return new CrawlEnvironment('dev', requestQueue, resultQueue, objectStorage);
-}
-
 describe('CrawlService', () => {
   it('직전 버전이 없는 페이지를 받아오면 크롤링 시작 시각으로 텍스트와 스크린샷과 칠할 수 있는 영역을 저장하고 받아온 내용을 담은 결과를 돌려줌', async () => {
     // given
     const request = createRequest();
-    const pageFetcher = fetcherReturning('재입고 알림');
+    const tab = tabShowing('재입고 알림');
     const objectStorage = new InMemoryObjectStorage();
-    const crawlService = new CrawlService(pageFetcher, createTimeProvider());
+    const crawlService = new CrawlService(browserOpening(tab), objectStorage, createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, devEnvironmentStoringIn(objectStorage));
+    const result = await crawlService.crawl(request, crawlingStartedAt);
 
     // then
-    expect(pageFetcher.fetchPage).toHaveBeenCalledWith('https://example.com', extraction);
+    expect(tab.navigate).toHaveBeenCalledWith('https://example.com');
     expect(objectStorage.objects.get(TEXT_OBJECT_NAME)).toEqual({
       body: Buffer.from('재입고 알림', 'utf-8'),
       contentType: 'text/plain; charset=utf-8',
@@ -135,7 +130,7 @@ describe('CrawlService', () => {
       crawlingStartedAt,
       crawlingEndedAt,
       triggeredByMemberId: 21,
-      crawlerResultCode: 'FETCHED',
+      crawlerResultCode: CrawlerResultCode.FETCHED,
       pageHttpStatusCode: 404,
       pageContent: {
         textHash: TEXT_HASH,
@@ -152,10 +147,14 @@ describe('CrawlService', () => {
   it('스크린샷을 찍지 못한 페이지는 텍스트만 저장하고 스크린샷과 칠할 수 있는 영역 저장 위치 없이 결과를 돌려줌', async () => {
     // given
     const objectStorage = new InMemoryObjectStorage();
-    const crawlService = new CrawlService(fetcherReturning('재입고 알림', null), createTimeProvider());
+    const crawlService = new CrawlService(
+      browserOpening(tabShowing('재입고 알림', null)),
+      objectStorage,
+      createTimeProvider(),
+    );
 
     // when
-    const result = await crawlService.crawl(createRequest(), devEnvironmentStoringIn(objectStorage));
+    const result = await crawlService.crawl(createRequest(), crawlingStartedAt);
 
     // then
     expect(objectStorage.objectNames()).toEqual([TEXT_OBJECT_NAME]);
@@ -168,17 +167,17 @@ describe('CrawlService', () => {
   it('요청받은 감시 영역으로 페이지를 받아오고 결과에 그 영역을 그대로 돌려줌', async () => {
     // given
     const request = createRequest({ extraction: { ...extraction, detectionAreaSelector: '.stock' } });
-    const pageFetcher = fetcherReturning('재고 3개');
-    const crawlService = new CrawlService(pageFetcher, createTimeProvider());
+    const webBrowser = browserOpening(tabShowing('재고 3개'));
+    const crawlService = new CrawlService(webBrowser, new InMemoryObjectStorage(), createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(request, devEnvironmentStoringIn(new InMemoryObjectStorage()));
+    const result = await crawlService.crawl(request, crawlingStartedAt);
 
     // then
-    expect(pageFetcher.fetchPage).toHaveBeenCalledWith('https://example.com', {
-      ...extraction,
-      detectionAreaSelector: '.stock',
-    });
+    expect(webBrowser.openTab).toHaveBeenCalledWith(
+      { ...extraction, detectionAreaSelector: '.stock' },
+      expect.any(AbortSignal),
+    );
     expect(result.pageContent?.detectionAreaSelector).toBe('.stock');
   });
 
@@ -186,15 +185,19 @@ describe('CrawlService', () => {
     // given
     const request = createRequest({ previousTextHash: TEXT_HASH, previousImageHash: IMAGE_HASH });
     const objectStorage = new InMemoryObjectStorage();
-    const crawlService = new CrawlService(fetcherReturning('재입고 알림'), createTimeProvider());
+    const crawlService = new CrawlService(
+      browserOpening(tabShowing('재입고 알림')),
+      objectStorage,
+      createTimeProvider(),
+    );
 
     // when
-    const result = await crawlService.crawl(request, devEnvironmentStoringIn(objectStorage));
+    const result = await crawlService.crawl(request, crawlingStartedAt);
 
     // then
     expect(objectStorage.objectNames()).toEqual([]);
     expect(result).toMatchObject({
-      crawlerResultCode: 'FETCHED',
+      crawlerResultCode: CrawlerResultCode.FETCHED,
       pageContent: {
         textHash: TEXT_HASH,
         textObjectName: null,
@@ -209,10 +212,14 @@ describe('CrawlService', () => {
     // given
     const request = createRequest({ previousTextHash: TEXT_HASH, previousImageHash: 'd'.repeat(64) });
     const objectStorage = new InMemoryObjectStorage();
-    const crawlService = new CrawlService(fetcherReturning('재입고 알림'), createTimeProvider());
+    const crawlService = new CrawlService(
+      browserOpening(tabShowing('재입고 알림')),
+      objectStorage,
+      createTimeProvider(),
+    );
 
     // when
-    const result = await crawlService.crawl(request, devEnvironmentStoringIn(objectStorage));
+    const result = await crawlService.crawl(request, crawlingStartedAt);
 
     // then
     expect(objectStorage.textOf(TEXT_OBJECT_NAME)).toBe('재입고 알림');
@@ -229,10 +236,14 @@ describe('CrawlService', () => {
       previousImageHash: IMAGE_HASH,
     });
     const objectStorage = new InMemoryObjectStorage();
-    const crawlService = new CrawlService(fetcherReturning(TEXT_WITH_DATE_TIME), createTimeProvider());
+    const crawlService = new CrawlService(
+      browserOpening(tabShowing(TEXT_WITH_DATE_TIME)),
+      objectStorage,
+      createTimeProvider(),
+    );
 
     // when
-    const result = await crawlService.crawl(request, devEnvironmentStoringIn(objectStorage));
+    const result = await crawlService.crawl(request, crawlingStartedAt);
 
     // then
     expect(objectStorage.objectNames()).toEqual([]);
@@ -252,10 +263,14 @@ describe('CrawlService', () => {
       previousImageHash: IMAGE_HASH,
     });
     const objectStorage = new InMemoryObjectStorage();
-    const crawlService = new CrawlService(fetcherReturning(TEXT_WITH_DATE_TIME), createTimeProvider());
+    const crawlService = new CrawlService(
+      browserOpening(tabShowing(TEXT_WITH_DATE_TIME)),
+      objectStorage,
+      createTimeProvider(),
+    );
 
     // when
-    const result = await crawlService.crawl(request, devEnvironmentStoringIn(objectStorage));
+    const result = await crawlService.crawl(request, crawlingStartedAt);
 
     // then
     expect(objectStorage.textOf(TEXT_OBJECT_NAME)).toBe(TEXT_WITH_DATE_TIME);
@@ -272,61 +287,125 @@ describe('CrawlService', () => {
     // given
     const request = createRequest({ extraction: { ...extraction, ignoreDateTime: true } });
     const objectStorage = new InMemoryObjectStorage();
-    const crawlService = new CrawlService(fetcherReturning(TEXT_WITH_DATE_TIME), createTimeProvider());
+    const crawlService = new CrawlService(
+      browserOpening(tabShowing(TEXT_WITH_DATE_TIME)),
+      objectStorage,
+      createTimeProvider(),
+    );
 
     // when
-    await crawlService.crawl(request, devEnvironmentStoringIn(objectStorage));
+    await crawlService.crawl(request, crawlingStartedAt);
 
     // then
     expect(objectStorage.textOf(TEXT_OBJECT_NAME)).toBe(TEXT_WITH_DATE_TIME);
   });
 
-  it('스크린샷을 찍지 못한 페이지는 요청을 받은 환경과 타워를 붙여 관리자에게 알리고 스크린샷 없이 결과를 돌려줌', async () => {
+  it('스크린샷을 찍지 못한 페이지는 타워를 붙여 관리자에게 알리고 스크린샷 없이 결과를 돌려줌', async () => {
     // given
     const captureError = new Error('캡처 실패');
-    const pageFetcher: PageFetcher = {
-      fetchPage: vi
-        .fn<PageFetcher['fetchPage']>()
-        .mockResolvedValue(new FetchedPage('https://example.com/moved', 200, '재입고 알림', null, null, captureError)),
+    const tab: BrowserTab = {
+      ...tabShowing('재입고 알림'),
+      takeScreenshot: vi.fn<BrowserTab['takeScreenshot']>().mockRejectedValue(new ScreenshotCaptureError(captureError)),
     };
     const objectStorage = new InMemoryObjectStorage();
     const loggedError = vi.spyOn(Logger.prototype, 'error').mockReturnValue(undefined);
-    const crawlService = new CrawlService(pageFetcher, createTimeProvider());
+    const crawlService = new CrawlService(browserOpening(tab), objectStorage, createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(createRequest(), devEnvironmentStoringIn(objectStorage));
+    const result = await crawlService.crawl(createRequest(), crawlingStartedAt);
 
     // then
     expect(loggedError).toHaveBeenCalledWith(
-      '[dev] 스크린샷 캡처 실패. 스크린샷 없이 크롤링 결과를 보냄',
+      '스크린샷 캡처 실패. 스크린샷 없이 크롤링 결과를 보냄',
       expect.objectContaining({ towerId: 7, error: captureError }),
     );
     expect(objectStorage.objectNames()).toEqual([TEXT_OBJECT_NAME]);
     expect(result).toMatchObject({
-      crawlerResultCode: 'FETCHED',
+      crawlerResultCode: CrawlerResultCode.FETCHED,
       pageContent: { textObjectName: TEXT_OBJECT_NAME, screenshotObjectName: null },
     });
   });
 
-  it('페이지를 받아오지 못하면 아무것도 저장하지 않고 실패 이유를 결과 코드로 담은 결과를 돌려줌', async () => {
+  it('페이지를 받아오지 못하면 아무것도 저장하지 않고 탭을 닫은 뒤 실패 이유를 담은 예외를 던짐', async () => {
     // given
-    const pageFetcher: PageFetcher = {
-      fetchPage: vi.fn<PageFetcher['fetchPage']>().mockResolvedValue(new PageFetchFailure('URL_NOT_ALLOWED')),
+    const tab: BrowserTab = {
+      ...tabShowing('재입고 알림'),
+      navigate: vi
+        .fn<BrowserTab['navigate']>()
+        .mockRejectedValue(new CrawlFailureError(CrawlerResultCode.URL_NOT_ALLOWED)),
     };
     const objectStorage = new InMemoryObjectStorage();
-    const crawlService = new CrawlService(pageFetcher, createTimeProvider());
+    const crawlService = new CrawlService(browserOpening(tab), objectStorage, createTimeProvider());
 
     // when
-    const result = await crawlService.crawl(createRequest(), devEnvironmentStoringIn(objectStorage));
+    const crawling = crawlService.crawl(createRequest(), crawlingStartedAt);
 
     // then
+    await expect(crawling).rejects.toMatchObject({ code: CrawlerResultCode.URL_NOT_ALLOWED });
     expect(objectStorage.objectNames()).toEqual([]);
-    expect(result).toMatchObject({
-      crawlerResultCode: 'URL_NOT_ALLOWED',
-      triggeredByMemberId: 21,
-      finalUrl: null,
-      pageHttpStatusCode: null,
-      pageContent: null,
-    });
+    expect(tab[Symbol.asyncDispose]).toHaveBeenCalled();
+  });
+
+  it('처리 기한이 지나 브라우저 작업이 예외로 끝나면 아무것도 저장하지 않고 탭을 닫은 뒤 처리 시간 초과 예외를 던짐', async () => {
+    // given
+    const processingDeadline = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(processingDeadline.signal);
+    const tab: BrowserTab = {
+      ...tabShowing('재입고 알림'),
+      readDetectionArea: vi.fn<BrowserTab['readDetectionArea']>().mockImplementation(() => {
+        processingDeadline.abort();
+        return Promise.reject(new Error('브라우저 종료'));
+      }),
+    };
+    const objectStorage = new InMemoryObjectStorage();
+    const crawlService = new CrawlService(browserOpening(tab), objectStorage, createTimeProvider());
+
+    // when
+    const crawling = crawlService.crawl(createRequest(), crawlingStartedAt);
+
+    // then
+    await expect(crawling).rejects.toMatchObject({ code: CrawlerResultCode.PROCESSING_TIMEOUT });
+    expect(objectStorage.objectNames()).toEqual([]);
+    expect(tab[Symbol.asyncDispose]).toHaveBeenCalled();
+  });
+
+  it('처리 기한이 지난 뒤 저장에 실패해도 페이지의 처리 시간 초과로 보지 않고 결과 전달 실패 예외를 던짐', async () => {
+    // given
+    const processingDeadline = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(processingDeadline.signal);
+    const storageError = new Error('Object Storage 장애');
+    const objectStorage: ObjectStorage = {
+      putObject: vi.fn<ObjectStorage['putObject']>().mockImplementation(() => {
+        processingDeadline.abort();
+        return Promise.reject(storageError);
+      }),
+    };
+    const crawlService = new CrawlService(
+      browserOpening(tabShowing('재입고 알림')),
+      objectStorage,
+      createTimeProvider(),
+    );
+
+    // when
+    const crawling = crawlService.crawl(createRequest(), crawlingStartedAt);
+
+    // then
+    await expect(crawling).rejects.toEqual(new ResultDeliveryError(storageError));
+  });
+
+  it('처리 기한 전에 브라우저 작업이 예외로 끝나면 탭을 닫고 예외를 그대로 던져 요청을 다시 전달받음', async () => {
+    // given
+    const tab: BrowserTab = {
+      ...tabShowing('재입고 알림'),
+      readDetectionArea: vi.fn<BrowserTab['readDetectionArea']>().mockRejectedValue(new Error('브라우저 종료')),
+    };
+    const crawlService = new CrawlService(browserOpening(tab), new InMemoryObjectStorage(), createTimeProvider());
+
+    // when
+    const crawling = crawlService.crawl(createRequest(), crawlingStartedAt);
+
+    // then
+    await expect(crawling).rejects.toThrow('브라우저 종료');
+    expect(tab[Symbol.asyncDispose]).toHaveBeenCalled();
   });
 });

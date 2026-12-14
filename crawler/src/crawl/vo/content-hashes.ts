@@ -1,6 +1,5 @@
 import { sha256 } from '../../common/sha256.js';
-import type { FetchedPage } from '../interfaces/page-fetcher.js';
-import { removeDateTimes } from '../text/date-time-remover.js';
+import { removeDateTimes } from '../utils/date-time-remover.js';
 
 export class ContentHashes {
   constructor(
@@ -9,12 +8,8 @@ export class ContentHashes {
     readonly imageHash: string | null,
   ) {}
 
-  static from(page: FetchedPage): ContentHashes {
-    return new ContentHashes(
-      sha256(page.text),
-      sha256(removeDateTimes(page.text)),
-      ContentHashes.toImageHash(page.imageHashes),
-    );
+  static of(text: string, imageHashes: readonly string[] | null): ContentHashes {
+    return new ContentHashes(sha256(text), sha256(removeDateTimes(text)), ContentHashes.toImageHash(imageHashes));
   }
 
   private static toImageHash(imageHashes: readonly string[] | null): string | null {

@@ -1,18 +1,15 @@
 package kr.byeongmin.watchtower.global.exception
 
+import ch.qos.logback.classic.Level
 import jakarta.servlet.ServletException
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
-import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
+import kr.byeongmin.watchtower.LogRecorder
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertAll
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
-import org.mockito.kotlin.argThat
-import org.mockito.kotlin.eq
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoInteractions
 import org.springframework.context.support.ResourceBundleMessageSource
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -33,11 +30,15 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import java.util.ResourceBundle
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 
 class GlobalExceptionHandlerTest {
-    private val adminNotifier = mock<AdminNotifier>()
+    @JvmField
+    @RegisterExtension
+    val logRecorder = LogRecorder(GlobalExceptionHandler::class)
 
     private data class NameRequest(@field:NotBlank val name: String)
 
@@ -60,7 +61,7 @@ class GlobalExceptionHandlerTest {
     }
 
     private fun mockMvcThrowing(exception: Exception): MockMvc {
-        val globalExceptionHandler = GlobalExceptionHandler(adminNotifier)
+        val globalExceptionHandler = GlobalExceptionHandler()
         globalExceptionHandler.setMessageSource(
             ResourceBundleMessageSource().apply {
                 setBasename("messages")
@@ -73,7 +74,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    fun `요청을 거부하는 예외는 HTTP 상태와 이유를 담은 ProblemDetail 로 응답하고 운영자에게 알리지 않음`() {
+    fun `요청을 거부하는 예외는 HTTP 상태와 이유를 담은 ProblemDetail 로 응답하고 오류 로그를 남기지 않음`() {
         // given
         val mvc = mockMvcThrowing(ResponseStatusException(HttpStatus.NOT_FOUND, "타워를 찾을 수 없어요."))
 
@@ -87,11 +88,11 @@ class GlobalExceptionHandlerTest {
             .andExpect(jsonPath("$.status").value(HttpStatus.NOT_FOUND.value()))
             .andExpect(jsonPath("$.detail").value("타워를 찾을 수 없어요."))
             .andExpect(jsonPath("$.instance").value("/test/error"))
-        verifyNoInteractions(adminNotifier)
+        assertEquals(emptyList(), logRecorder.findMessages(Level.ERROR))
     }
 
     @Test
-    fun `HTTP 상태를 정해 던진 예외라도 서버 쪽 문제면 운영자에게 알림을 보냄`() {
+    fun `HTTP 상태를 정해 던진 예외라도 서버 쪽 문제면 오류 로그를 남김`() {
         // given
         val exception = ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE)
         val mvc = mockMvcThrowing(exception)
@@ -100,11 +101,12 @@ class GlobalExceptionHandlerTest {
         mvc.perform(get("/test/error"))
 
         // then
-        verify(adminNotifier).sendErrorAlert(argThat { contains("/test/error") }, eq(exception))
+        assertContains(logRecorder.findMessages(Level.ERROR).single(), "/test/error")
+        assertEquals(listOf(exception), logRecorder.findLoggedExceptions())
     }
 
     @Test
-    fun `처리하지 못한 예외는 내부 메시지를 숨긴 서버 오류 ProblemDetail 로 응답하고 운영자에게 알림을 보냄`() {
+    fun `처리하지 못한 예외는 내부 메시지를 숨긴 서버 오류 ProblemDetail 로 응답하고 오류 로그를 남김`() {
         // given
         val exception = IllegalStateException("DB 연결 끊김")
         val mvc = mockMvcThrowing(exception)
@@ -117,12 +119,13 @@ class GlobalExceptionHandlerTest {
             .andExpect(status().isInternalServerError)
             .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.detail").value("서버에서 문제가 생겼어요. 잠시 후 다시 시도해 주세요."))
-        verify(adminNotifier).sendErrorAlert(argThat { contains("/test/error") }, eq(exception))
+        assertContains(logRecorder.findMessages(Level.ERROR).single(), "/test/error")
+        assertEquals(listOf(exception), logRecorder.findLoggedExceptions())
     }
 
     @ParameterizedTest
     @MethodSource("invalidRequests")
-    fun `Spring MVC 가 거부한 잘못된 입력은 한국어 안내를 담은 ProblemDetail 로 응답하고 운영자에게 알리지 않음`(request: RequestBuilder) {
+    fun `Spring MVC 가 거부한 잘못된 입력은 한국어 안내를 담은 ProblemDetail 로 응답하고 오류 로그를 남기지 않음`(request: RequestBuilder) {
         // given
         val mvc = mockMvcThrowing(IllegalStateException("호출되지 않음"))
 
@@ -134,7 +137,7 @@ class GlobalExceptionHandlerTest {
             .andExpect(status().isBadRequest)
             .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.detail").value("입력한 내용을 다시 확인해 주세요."))
-        verifyNoInteractions(adminNotifier)
+        assertEquals(emptyList(), logRecorder.findMessages(Level.ERROR))
     }
 
     @Test
@@ -167,7 +170,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    fun `권한 거부 예외는 Spring Security 가 처리하도록 그대로 전파하고 운영자에게 알리지 않음`() {
+    fun `권한 거부 예외는 Spring Security 가 처리하도록 그대로 전파하고 오류 로그를 남기지 않음`() {
         // given
         val exception = AccessDeniedException("접근 거부")
         val mvc = mockMvcThrowing(exception)
@@ -179,7 +182,7 @@ class GlobalExceptionHandlerTest {
 
         // then
         assertIs<AccessDeniedException>(thrown.cause)
-        verifyNoInteractions(adminNotifier)
+        assertEquals(emptyList(), logRecorder.findMessages(Level.ERROR))
     }
 
     companion object {

@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component
 class TextDiffSummarizer(private val languageModel: LanguageModel) {
     private val logger = KotlinLogging.logger {}
 
-    fun summarize(textDiff: TextDiff): String {
+    fun summarize(textDiff: TextDiff): String? {
         val answer = languageModel.complete(INSTRUCTION, toUserMessage(textDiff))
         return extractSummary(answer, hasCutChanges = textDiff.gitStyleDiff.length > MAX_DIFF_LENGTH)
     }
@@ -22,7 +22,7 @@ class TextDiffSummarizer(private val languageModel: LanguageModel) {
         return "$KEYWORD_LABEL ${textDiff.towerKeywords.joinToString()}\n$sentDiff"
     }
 
-    private fun extractSummary(answer: String, hasCutChanges: Boolean): String {
+    private fun extractSummary(answer: String, hasCutChanges: Boolean): String? {
         val answeredSummary = answer.substringAfterLast(SUMMARY_LABEL, missingDelimiterValue = "")
             .replace(URL_PATTERN, "")
             .trim()
@@ -35,8 +35,8 @@ class TextDiffSummarizer(private val languageModel: LanguageModel) {
             (answeredSummary.lines().size <= MAX_SUMMARY_LINES) &&
             (summary.length <= MAX_SUMMARY_LENGTH)
         if (!isUsableSummary) {
-            logger.warn { "요약으로 쓸 수 없는 응답 answer=$answer" }
-            throw IllegalStateException("LLM 응답을 요약으로 쓸 수 없음")
+            logger.warn { "LLM 응답을 요약으로 쓸 수 없음 answer=$answer" }
+            return null
         }
         return summary
     }

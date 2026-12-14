@@ -28,6 +28,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime } from "@/lib/date-time";
+import { useApiAction } from "@/hooks/use-api-action";
 import { useAuth } from "@/lib/auth-context";
 import { memberApi } from "@/lib/api";
 
@@ -36,58 +37,37 @@ export default function MyPage() {
   const [editing, setEditing] = React.useState(false);
   const [nickname, setNickname] = React.useState("");
   const [deleteOpen, setDeleteOpen] = React.useState(false);
-  const [busy, setBusy] = React.useState(false);
-  const [message, setMessage] = React.useState<{
-    readonly severity: "success" | "error";
-    readonly text: string;
-  } | null>(null);
+  const { busy, error, run } = useApiAction();
+  const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
 
   async function save(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (member === null || busy) return;
-    setBusy(true);
-    setMessage(null);
-    try {
+    if (member === null) return;
+    setSuccessMessage(null);
+    await run(async () => {
       await memberApi.updateMember(member.id, { nickname, profileImageUrl: member.profileImageUrl });
       await refreshMember();
       setEditing(false);
-      setMessage({ severity: "success", text: "프로필을 저장했어요." });
-    } catch (reason) {
-      if (!(reason instanceof Error)) throw reason;
-      setMessage({ severity: "error", text: reason.message });
-    } finally {
-      setBusy(false);
-    }
+      setSuccessMessage("프로필을 저장했어요.");
+    });
   }
 
   async function sendTestNotification() {
-    if (member === null || busy) return;
-    setBusy(true);
-    setMessage(null);
-    try {
+    if (member === null) return;
+    setSuccessMessage(null);
+    await run(async () => {
       await memberApi.sendTestNotification(member.id);
-      setMessage({ severity: "success", text: "Discord DM으로 테스트 알림을 보냈어요." });
-    } catch (reason) {
-      if (!(reason instanceof Error)) throw reason;
-      setMessage({ severity: "error", text: reason.message });
-    } finally {
-      setBusy(false);
-    }
+      setSuccessMessage("Discord DM으로 테스트 알림을 보냈어요.");
+    });
   }
 
   async function withdraw() {
     if (member === null) return;
-    setBusy(true);
-    setMessage(null);
-    try {
+    setSuccessMessage(null);
+    await run(async () => {
       await memberApi.deleteMember(member.id);
       globalThis.location.replace("/");
-    } catch (reason) {
-      if (!(reason instanceof Error)) throw reason;
-      setMessage({ severity: "error", text: reason.message });
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   return (
@@ -96,10 +76,16 @@ export default function MyPage() {
         <h1 className="text-[28px] font-semibold tracking-tight sm:text-3xl">마이페이지</h1>
         <p className="text-sm text-muted-foreground">계정 정보를 확인하고 닉네임을 변경해요.</p>
       </div>
-      {message && (
-        <Alert variant={message.severity === "error" ? "destructive" : "default"}>
-          {message.severity === "error" ? <CircleAlert /> : <CheckCircle2 />}
-          <AlertDescription>{message.text}</AlertDescription>
+      {error && (
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {successMessage && (
+        <Alert>
+          <CheckCircle2 />
+          <AlertDescription>{successMessage}</AlertDescription>
         </Alert>
       )}
       {member === null && memberStatus !== "error" && (
@@ -237,10 +223,10 @@ export default function MyPage() {
               탈퇴하면 계정과 등록한 타워, 감지 조건이 삭제돼요. 계속하시겠어요?
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {message?.severity === "error" && (
+          {error && (
             <Alert variant="destructive">
               <CircleAlert />
-              <AlertDescription>{message.text}</AlertDescription>
+              <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
           <AlertDialogFooter>

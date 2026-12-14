@@ -1,18 +1,26 @@
 package kr.byeongmin.watchtower.domain.tower.summarizer
 
+import ch.qos.logback.classic.Level
+import kr.byeongmin.watchtower.LogRecorder
 import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.global.port.llm.LanguageModel
 import kr.byeongmin.watchtower.global.utils.forceNotNull
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class TextDiffSummarizerTest {
+    @JvmField
+    @RegisterExtension
+    val logRecorder = LogRecorder(TextDiffSummarizer::class)
+
     private val languageModel = mock<LanguageModel>()
     private val textDiffSummarizer = TextDiffSummarizer(languageModel)
     private val textDiff = TextDiff.of("가격 12,000원\n", "가격 9,900원\n")
@@ -62,17 +70,17 @@ class TextDiffSummarizerTest {
     }
 
     @Test
-    fun `변화가 더 있다는 줄을 붙여 저장할 수 있는 길이를 넘으면 실패함`() {
+    fun `변화가 더 있다는 줄을 붙여 저장할 수 있는 길이를 넘으면 요약을 돌려주지 않음`() {
         // given
         val longTextDiff = TextDiff.of("", "가\n".repeat(TextDiffSummarizer.MAX_DIFF_LENGTH))
         val longestSummary = "가".repeat(TextDiffSummarizer.MAX_SUMMARY_LENGTH)
         whenever(languageModel.complete(any(), any())).thenReturn("요약: $longestSummary")
 
         // when
-        val result = runCatching { textDiffSummarizer.summarize(longTextDiff) }
+        val summary = textDiffSummarizer.summarize(longTextDiff)
 
         // then
-        assertIs<IllegalStateException>(result.exceptionOrNull())
+        assertNull(summary)
     }
 
     @Test
@@ -102,39 +110,41 @@ class TextDiffSummarizerTest {
     }
 
     @Test
-    fun `응답에 요약 줄이 없으면 실패함`() {
+    fun `응답에 요약 줄이 없으면 요약을 돌려주지 않고 응답을 경고 로그로 남김`() {
         // given
-        whenever(languageModel.complete(any(), any())).thenReturn("변화:\n가격이 내려갔어요")
+        val answer = "변화:\n가격이 내려갔어요"
+        whenever(languageModel.complete(any(), any())).thenReturn(answer)
 
         // when
-        val result = runCatching { textDiffSummarizer.summarize(textDiff) }
+        val summary = textDiffSummarizer.summarize(textDiff)
 
         // then
-        assertIs<IllegalStateException>(result.exceptionOrNull())
+        assertNull(summary)
+        assertContains(logRecorder.findMessages(Level.WARN).single(), answer)
     }
 
     @Test
-    fun `요약이 세 줄을 넘으면 실패함`() {
+    fun `요약이 세 줄을 넘으면 요약을 돌려주지 않음`() {
         // given
         whenever(languageModel.complete(any(), any())).thenReturn("요약:\n첫째예요\n둘째예요\n셋째예요\n넷째예요")
 
         // when
-        val result = runCatching { textDiffSummarizer.summarize(textDiff) }
+        val summary = textDiffSummarizer.summarize(textDiff)
 
         // then
-        assertIs<IllegalStateException>(result.exceptionOrNull())
+        assertNull(summary)
     }
 
     @Test
-    fun `요약이 저장할 수 있는 길이를 넘으면 실패함`() {
+    fun `요약이 저장할 수 있는 길이를 넘으면 요약을 돌려주지 않음`() {
         // given
         val tooLongSummary = "가".repeat(TextDiffSummarizer.MAX_SUMMARY_LENGTH + 1)
         whenever(languageModel.complete(any(), any())).thenReturn("요약: $tooLongSummary")
 
         // when
-        val result = runCatching { textDiffSummarizer.summarize(textDiff) }
+        val summary = textDiffSummarizer.summarize(textDiff)
 
         // then
-        assertIs<IllegalStateException>(result.exceptionOrNull())
+        assertNull(summary)
     }
 }

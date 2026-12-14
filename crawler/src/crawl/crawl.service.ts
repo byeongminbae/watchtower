@@ -1,80 +1,92 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { TimeProvider } from '../common/time-provider.js';
-import type { CrawlEnvironment } from './crawl-environment.js';
+import * as Policy from '../config/policy.js';
 import type { CrawlRequestMessage } from './dto/crawl-request-message.dto.js';
 import { CrawlResultMessage, type PageContentObjectNames } from './dto/crawl-result-message.dto.js';
-import type { ObjectStorage } from './interfaces/object-storage.js';
-import { type FetchedPage, PageFetcher } from './interfaces/page-fetcher.js';
+import { CrawlFailureError } from './errors/crawl-failure-error.js';
+import { ResultDeliveryError } from './errors/result-delivery-error.js';
+import { ScreenshotCaptureError } from './errors/screenshot-capture-error.js';
+import { ObjectStorage } from './interfaces/object-storage.js';
+import type { Screenshot } from './interfaces/screenshot.js';
+import { WebBrowser } from './interfaces/web-browser.js';
 import { ContentHashes } from './vo/content-hashes.js';
+import { CrawlerResultCode } from './types/crawler-result-code.js';
 
 @Injectable()
 export class CrawlService {
   private readonly logger = new Logger(CrawlService.name);
 
   constructor(
-    private readonly pageFetcher: PageFetcher,
+    private readonly webBrowser: WebBrowser,
+    private readonly objectStorage: ObjectStorage,
     private readonly timeProvider: TimeProvider,
   ) {}
 
-  /**
-   * 재시도해도 결과가 같은 실패는 실패 결과로 돌려줌
-   * 브라우저 종료나 저장 실패 같은 일시적인 오류는 예외로 던져서, 요청이 완료 처리되지 않고 다시 전달되게 함
-   */
-  async crawl(request: CrawlRequestMessage, environment: CrawlEnvironment): Promise<CrawlResultMessage> {
-    const crawlingStartedAt = this.timeProvider.now();
-    const fetchResult = await this.pageFetcher.fetchPage(request.url, request.extraction);
-    if (fetchResult.isFailed) {
-      return CrawlResultMessage.failed(request, crawlingStartedAt, this.timeProvider.now(), fetchResult.code);
-    }
-    if (fetchResult.screenshotCaptureError !== null) {
-      this.logger.error(`[${environment.deploymentEnvironment}] 스크린샷 캡처 실패. 스크린샷 없이 크롤링 결과를 보냄`, {
-        towerId: request.towerId,
-        url: request.url,
-        error: fetchResult.screenshotCaptureError,
-      });
-    }
+  async crawl(request: CrawlRequestMessage, crawlingStartedAt: Date): Promise<CrawlResultMessage> {
+    const processingDeadline = AbortSignal.timeout(Policy.PROCESSING_TIMEOUT_MILLIS);
+    try {
+      await using browserTab = await this.webBrowser.openTab(request.extraction, processingDeadline);
+      const pageResponse = await browserTab.navigate(request.url);
+      const detectionArea = await browserTab.readDetectionArea();
+      const imageHashes = await browserTab.findImageHashes(detectionArea.imageUrls);
+      const screenshot = await browserTab
+        .takeScreenshot(detectionArea)
+        .catch((error: unknown) => this.continueWithoutScreenshot(error, request));
 
-    const contentHashes = ContentHashes.from(fetchResult);
-    const pageContentObjectNames = await this.savePageContentIfChanged(
-      request,
-      crawlingStartedAt,
-      fetchResult,
-      contentHashes,
-      environment.objectStorage,
-    );
-
-    return CrawlResultMessage.fetched(
-      request,
-      crawlingStartedAt,
-      this.timeProvider.now(),
-      fetchResult,
-      contentHashes,
-      pageContentObjectNames,
-    );
+      const contentHashes = ContentHashes.of(detectionArea.text, imageHashes);
+      const pageContentObjectNames = request.hasSameContentAsPrevious(contentHashes)
+        ? null
+        : await this.savePageContent(request, crawlingStartedAt, detectionArea.text, screenshot).catch(
+            (error: unknown) => {
+              throw new ResultDeliveryError(error);
+            },
+          );
+      return CrawlResultMessage.fetched(
+        request,
+        crawlingStartedAt,
+        this.timeProvider.now(),
+        pageResponse,
+        contentHashes,
+        pageContentObjectNames,
+      );
+    } catch (error) {
+      if (processingDeadline.aborted && !(error instanceof ResultDeliveryError)) {
+        throw new CrawlFailureError(CrawlerResultCode.PROCESSING_TIMEOUT, error);
+      }
+      throw error;
+    }
   }
 
-  private async savePageContentIfChanged(
+  private continueWithoutScreenshot(error: unknown, request: CrawlRequestMessage): null {
+    if (!(error instanceof ScreenshotCaptureError)) {
+      throw error;
+    }
+    this.logger.error('스크린샷 캡처 실패. 스크린샷 없이 크롤링 결과를 보냄', {
+      towerId: request.towerId,
+      url: request.url,
+      error: error.cause,
+    });
+    return null;
+  }
+
+  private async savePageContent(
     request: CrawlRequestMessage,
     crawlingStartedAt: Date,
-    page: FetchedPage,
-    contentHashes: ContentHashes,
-    objectStorage: ObjectStorage,
-  ): Promise<PageContentObjectNames | null> {
-    if (request.hasSameContentAsPrevious(contentHashes)) {
-      return null;
-    }
+    text: string,
+    screenshot: Screenshot | null,
+  ): Promise<PageContentObjectNames> {
     const textObjectName = request.toTextObjectName(crawlingStartedAt);
-    await objectStorage.putObject(textObjectName, Buffer.from(page.text, 'utf-8'), 'text/plain; charset=utf-8');
-    if (page.screenshot === null) {
+    await this.objectStorage.putObject(textObjectName, Buffer.from(text, 'utf-8'), 'text/plain; charset=utf-8');
+    if (screenshot === null) {
       return { textObjectName, screenshotObjectName: null, highlightableAreasObjectName: null };
     }
 
     const screenshotObjectName = request.toScreenshotObjectName(crawlingStartedAt);
     const highlightableAreasObjectName = request.toHighlightableAreasObjectName(crawlingStartedAt);
-    await objectStorage.putObject(screenshotObjectName, page.screenshot.png, 'image/png');
-    await objectStorage.putObject(
+    await this.objectStorage.putObject(screenshotObjectName, screenshot.png, 'image/png');
+    await this.objectStorage.putObject(
       highlightableAreasObjectName,
-      Buffer.from(JSON.stringify(page.screenshot.highlightableAreas), 'utf-8'),
+      Buffer.from(JSON.stringify(screenshot.highlightableAreas), 'utf-8'),
       'application/json',
     );
     return { textObjectName, screenshotObjectName, highlightableAreasObjectName };

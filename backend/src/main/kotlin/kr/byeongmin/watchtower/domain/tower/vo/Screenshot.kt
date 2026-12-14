@@ -85,7 +85,7 @@ class Screenshot private constructor(private val image: BufferedImage) {
 
         fun from(objectName: ScreenshotObjectName, png: ByteArray): Screenshot {
             val image = ImageIO.read(ByteArrayInputStream(png))
-                ?: throw IllegalStateException("이미지로 읽을 수 없는 스크린샷 objectName=${objectName.value}")
+                ?: error("이미지로 읽을 수 없는 스크린샷 objectName=${objectName.value}")
 
             // PNG 는 저장 방식에 따라 ARGB, int RGB, 팔레트 등 서로 다른 형식으로 읽힘.
             // 형식이 다르면 같은 화면이어도 픽셀 바이트가 달라 전부 바뀐 것으로 잡히고, 로우를 바이트 배열로 꺼낼 수도 없어서

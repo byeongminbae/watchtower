@@ -15,7 +15,6 @@ import kr.byeongmin.watchtower.domain.tower.vo.Screenshot
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
 import kr.byeongmin.watchtower.global.entity.persistedId
-import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import kr.byeongmin.watchtower.global.utils.isNull
 import org.springframework.http.MediaType
@@ -30,7 +29,6 @@ class TowerSnapshotService(
     private val objectStorage: ObjectStorage,
     private val objectMapper: ObjectMapper,
     private val textDiffSummarizer: TextDiffSummarizer,
-    private val adminNotifier: AdminNotifier,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -170,9 +168,7 @@ class TowerSnapshotService(
                     highlightedScreenshotObjectName
                 }
         } catch (exception: Exception) {
-            val failureMessage = "변경 영역 스크린샷 저장 실패 screenshotObjectName=${currentScreenshotObjectName.value}"
-            logger.error(exception) { failureMessage }
-            adminNotifier.sendErrorAlert(failureMessage, exception)
+            logger.error(exception) { "변경 영역 스크린샷 저장 실패 screenshotObjectName=${currentScreenshotObjectName.value}" }
             null
         }
     }
@@ -186,9 +182,7 @@ class TowerSnapshotService(
             val textDiff = tower.findTextDiffToSummarize(previousDetectionContent, currentDetectionContent)
             return textDiff?.let { textDiffSummarizer.summarize(it) }
         } catch (exception: Exception) {
-            val failureMessage = "AI 변경 요약 생성 실패 towerId=${tower.id}"
-            logger.error(exception) { failureMessage }
-            adminNotifier.sendErrorAlert(failureMessage, exception)
+            logger.warn(exception) { "AI 변경 요약 생성 실패 towerId=${tower.id}" }
             return null
         }
     }

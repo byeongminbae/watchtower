@@ -9,6 +9,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import type { Tower, TowerCondition, TowerDetectionInput } from "@/types/tower";
+import { useApiAction } from "@/hooks/use-api-action";
 import { towerApi } from "@/lib/api";
 import {
   EMPTY_CONDITION,
@@ -43,8 +44,7 @@ export function EditTowerDialog({
     conditions: conditions.map(({ type, keyword, satisfiedWhen }) => ({ type, keyword, satisfiedWhen })),
     pendingCondition: EMPTY_CONDITION,
   });
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const { busy, error, run } = useApiAction();
   const deletesConditions = detection.textDetection !== "KEYWORD" && conditions.length > 0;
   const valid =
     name.trim().length > 0 &&
@@ -55,10 +55,8 @@ export function EditTowerDialog({
     isDetectionValid(detection);
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!valid || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
+    if (!valid) return;
+    await run(async () => {
       await towerApi.updateTower(tower.id, {
         name,
         fetchInterval: `PT${String(minutes)}M`,
@@ -66,12 +64,7 @@ export function EditTowerDialog({
         ...toDetectionRequest(detection),
       });
       onSaved();
-    } catch (reason) {
-      if (!(reason instanceof Error)) throw reason;
-      setError(reason.message);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
   return (
     <Dialog

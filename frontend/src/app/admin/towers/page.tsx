@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { adminApi } from "@/lib/api";
+import { useApiAction } from "@/hooks/use-api-action";
 import { useApiData } from "@/hooks/use-api-data";
 import { formatFetchInterval } from "@/lib/tower";
 import type { Tower, TowerStatus } from "@/types/tower";
@@ -40,27 +41,19 @@ export default function AdminTowersPage() {
   const [page, setPage] = React.useState(0);
   const [target, setTarget] = React.useState<Tower | null>(null);
   const [status, setStatus] = React.useState<TowerStatus>("READY");
-  const [busy, setBusy] = React.useState(false);
-  const [actionError, setActionError] = React.useState<string | null>(null);
+  const { busy, error: actionError, clearError, run } = useApiAction();
   const { data, loading, error, refetch } = useApiData(
     () => adminApi.getTowers({ ...criteria, page }),
     [criteria, page],
   );
 
   async function update() {
-    if (target === null || busy) return;
-    setBusy(true);
-    setActionError(null);
-    try {
+    if (target === null) return;
+    await run(async () => {
       await adminApi.updateTowerStatus(target.id, status);
       setTarget(null);
       refetch();
-    } catch (failure) {
-      if (!(failure instanceof Error)) throw failure;
-      setActionError(failure.message);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   return (
@@ -127,7 +120,7 @@ export default function AdminTowersPage() {
                         size="sm"
                         onClick={() => {
                           setStatus(tower.status);
-                          setActionError(null);
+                          clearError();
                           setTarget(tower);
                         }}
                       >

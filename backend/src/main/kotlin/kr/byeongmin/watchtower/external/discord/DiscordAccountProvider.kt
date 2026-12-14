@@ -27,7 +27,7 @@ class DiscordAccountProvider(
             .header(AUTHORIZATION, "Bearer $accessToken")
             .retrieve()
             .body<DiscordUserResponseDto>()
-            ?: throw IllegalStateException("Discord 사용자 응답 본문이 비어 있음")
+            ?: error("Discord 사용자 응답 본문이 비어 있음")
         return discordUser.toProviderAccount()
     }
 

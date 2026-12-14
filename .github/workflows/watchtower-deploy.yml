@@ -1,5 +1,5 @@
 name: watchtower-deploy
-run-name: Deploy ${{ inputs.service }}${{ inputs.service != 'crawler' && format(' to {0}', inputs.environment) || '' }}
+run-name: Deploy ${{ inputs.service }} to ${{ inputs.environment }}
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ on:
           - crawler
         default: backend
       environment:
-        description: "배포 환경 (crawler 는 dev, prod 공용이라 선택값 무시)"
+        description: "배포 환경"
         required: true
         type: choice
         options:
@@ -23,7 +23,7 @@ on:
         default: dev
 
 concurrency:
-  group: deploy-${{ inputs.service }}-${{ inputs.service != 'crawler' && inputs.environment || 'shared' }}
+  group: deploy-${{ inputs.service }}-${{ inputs.environment }}
 
 env:
   SERVICE: ${{ inputs.service }}
@@ -32,7 +32,7 @@ env:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-24.04-arm
-    environment: ${{ inputs.service }}${{ inputs.service != 'crawler' && format('-{0}', inputs.environment) || '' }}
+    environment: ${{ inputs.service }}-${{ inputs.environment }}
     permissions:
       contents: read
       packages: write
@@ -58,8 +58,8 @@ jobs:
               app="front-$DEPLOY_ENV"; tag="$DEPLOY_ENV-$GITHUB_SHA"; target=app
               build_args="--build-arg INTERNAL_API_BASE_URL=http://back-$DEPLOY_ENV.web:8080" ;;
             crawler)
-              app="crawler"; tag="$GITHUB_SHA"; target=crawler
-              build_args="" ;;
+              app="crawler-$DEPLOY_ENV"; tag="$DEPLOY_ENV-$GITHUB_SHA"; target=crawler
+              build_args="--build-arg CRAWLER_RUN_MODE=$DEPLOY_ENV" ;;
           esac
 
           if [ "$target" = "crawler" ]; then

@@ -1,4 +1,4 @@
-import { removeDateTimes } from '../../../src/crawl/text/date-time-remover.js';
+import { removeDateTimes } from '../../../src/crawl/utils/date-time-remover.js';
 
 describe('removeDateTimes', () => {
   it('연도가 붙은 날짜와 시각 표기를 지움', () => {

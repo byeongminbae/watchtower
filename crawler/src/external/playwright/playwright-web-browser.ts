@@ -1,15 +1,15 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { type Browser, chromium, type LaunchOptions } from 'playwright';
 import type { Extraction } from '../../crawl/dto/crawl-request-message.dto.js';
-import { PageFetcher, PageFetchFailure, type PageFetchResult } from '../../crawl/interfaces/page-fetcher.js';
+import type { BrowserTab } from '../../crawl/interfaces/browser-tab.js';
+import { WebBrowser } from '../../crawl/interfaces/web-browser.js';
 import { CrawlHostValidator } from '../../network/crawl-host-validator.js';
 import { DnsResolver } from '../../network/dns-resolver.js';
-import { BrowserTab } from './browser-tab.js';
-import { RequestFilter } from './request-filter.js';
+import { PlaywrightTab } from './playwright-tab.js';
 
-/** 크롤링마다 브라우저를 새로 띄워 쿠키, 저장소, 브라우저 프로세스가 다른 크롤링과 섞이지 않게 함 */
+/** 탭마다 브라우저를 새로 띄워 쿠키, 저장소, 브라우저 프로세스가 다른 크롤링과 섞이지 않게 함 */
 @Injectable()
-export class PlaywrightPageFetcher implements PageFetcher, OnModuleInit {
+export class PlaywrightWebBrowser implements WebBrowser, OnModuleInit {
   private static readonly BROWSER_LAUNCH_OPTIONS: LaunchOptions = {
     /**
      * Chromium 샌드박스. Playwright 는 기본으로 끄는데, 꺼져 있으면 렌더러의 V8 취약점 하나로 크롤러와 같은 사용자 권한을 얻어
@@ -31,23 +31,22 @@ export class PlaywrightPageFetcher implements PageFetcher, OnModuleInit {
    * 그래야 배포 헬스체크가 실패해 이전 크롤러가 계속 돌고, 모든 크롤링이 실패하는 크롤러가 배포되지 않음
    */
   async onModuleInit(): Promise<void> {
-    const browser = await PlaywrightPageFetcher.launchBrowser();
+    const browser = await PlaywrightWebBrowser.launchBrowser();
     await browser.close();
   }
 
-  async fetchPage(url: string, extraction: Extraction): Promise<PageFetchResult> {
-    const hostValidator = new CrawlHostValidator(this.dnsResolver);
-    if (!(await hostValidator.isAllowedUrl(url))) {
-      return new PageFetchFailure('URL_NOT_ALLOWED');
-    }
-
-    await using browser = await PlaywrightPageFetcher.launchBrowser();
-    const requestFilter = new RequestFilter(hostValidator);
-    const browserTab = await BrowserTab.open(browser, requestFilter, extraction);
-    return await browserTab.fetch(url);
+  async openTab(extraction: Extraction, deadline: AbortSignal): Promise<BrowserTab> {
+    const browser = await PlaywrightWebBrowser.launchBrowser();
+    deadline.addEventListener('abort', () => void browser.close(), { once: true });
+    return PlaywrightTab.open(browser, new CrawlHostValidator(this.dnsResolver), extraction).catch(
+      async (error: unknown) => {
+        await browser.close();
+        throw error;
+      },
+    );
   }
 
   private static launchBrowser(): Promise<Browser> {
-    return chromium.launch(PlaywrightPageFetcher.BROWSER_LAUNCH_OPTIONS);
+    return chromium.launch(PlaywrightWebBrowser.BROWSER_LAUNCH_OPTIONS);
   }
 }

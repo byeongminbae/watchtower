@@ -1,5 +1,7 @@
 package kr.byeongmin.watchtower.domain.tower.service
 
+import ch.qos.logback.classic.Level
+import kr.byeongmin.watchtower.LogRecorder
 import kr.byeongmin.watchtower.domain.member.entity.Member
 import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.tower.accessor.TowerSnapshotAccessor
@@ -23,9 +25,9 @@ import kr.byeongmin.watchtower.domain.tower.vo.TextHash
 import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerName
 import kr.byeongmin.watchtower.domain.tower.vo.TowerUrl
-import kr.byeongmin.watchtower.global.port.alert.AdminNotifier
 import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
@@ -53,9 +55,12 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class TowerSnapshotServiceTest {
+    @JvmField
+    @RegisterExtension
+    val logRecorder = LogRecorder(TowerSnapshotService::class)
+
     private val towerSnapshotAccessor = mock<TowerSnapshotAccessor>()
     private val towerNotificationSender = mock<TowerNotificationSender>()
-    private val adminNotifier = mock<AdminNotifier>()
     private val objectMapper = jacksonObjectMapper()
     private val highlightableAreasObjectName =
         HighlightableAreasObjectName("towers/7/2026-11-03T01:00:01.000Z-highlightable-areas.json")
@@ -79,7 +84,6 @@ class TowerSnapshotServiceTest {
         objectStorage = objectStorage,
         objectMapper = objectMapper,
         textDiffSummarizer = textDiffSummarizer,
-        adminNotifier = adminNotifier,
     )
 
     private val owner = mock<Member>()
@@ -369,7 +373,7 @@ class TowerSnapshotServiceTest {
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertTrue(savedSnapshot.firstValue.isChangeDetected)
         assertNull(savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        verify(adminNotifier).sendErrorAlert(any(), any())
+        assertEquals(1, logRecorder.findMessages(Level.ERROR).size)
     }
 
     @Test
@@ -590,7 +594,8 @@ class TowerSnapshotServiceTest {
 
         // then
         verify(towerNotificationSender).sendChangeDetected(keywordImageTower, null, true, null)
-        verifyNoInteractions(textDiffSummarizer, adminNotifier)
+        verifyNoInteractions(textDiffSummarizer)
+        assertEquals(emptyList(), logRecorder.findMessages(Level.ERROR))
     }
 
     @Test
@@ -609,7 +614,7 @@ class TowerSnapshotServiceTest {
         assertTrue(savedSnapshot.firstValue.isChangeDetected)
         assertNull(savedSnapshot.firstValue.aiDiffSummary)
         verify(towerNotificationSender).sendChangeDetected(tower, null, false, null)
-        verify(adminNotifier).sendErrorAlert(any(), any())
+        assertEquals(1, logRecorder.findMessages(Level.WARN).size)
     }
 
     @Test

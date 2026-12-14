@@ -1,31 +1,7 @@
-import type { ConfigFileAuthenticationDetailsProvider } from 'oci-common';
 import { loadRuntimeConfig } from '../../src/config/profile.js';
 
-const { getSecretBundleByName } = vi.hoisted(() => ({
-  getSecretBundleByName: vi.fn<(request: unknown) => Promise<unknown>>(),
-}));
-
-vi.mock('oci-common', () => ({
-  ConfigFileAuthenticationDetailsProvider: vi.fn<typeof ConfigFileAuthenticationDetailsProvider>(),
-}));
-vi.mock('oci-secrets', () => ({
-  SecretsClient: class {
-    getSecretBundleByName = getSecretBundleByName;
-  },
-}));
-
-function mockSecretContent(content: string): void {
-  getSecretBundleByName.mockResolvedValue({
-    secretBundle: { secretBundleContent: { content: Buffer.from(content).toString('base64') } },
-  });
-}
-
 describe('loadRuntimeConfig', () => {
-  afterEach(() => {
-    getSecretBundleByName.mockReset();
-  });
-
-  it('CRAWLER_RUN_MODE 가 없으면 인증 파일을 읽기 전에 실패함', async () => {
+  it('CRAWLER_RUN_MODE 가 없으면 실패함', () => {
     // given
     const env = {};
 
@@ -33,43 +9,42 @@ describe('loadRuntimeConfig', () => {
     const loading = () => loadRuntimeConfig(env);
 
     // then
-    await expect(loading).rejects.toThrow('CRAWLER_RUN_MODE');
+    expect(loading).toThrow('CRAWLER_RUN_MODE');
   });
 
-  it('없는 실행 모드를 지정하면 인증 파일을 읽기 전에 실패함', async () => {
+  it('없는 실행 모드를 지정하면 실패함', () => {
     // given
-    const env = { CRAWLER_RUN_MODE: 'prod' };
+    const env = { CRAWLER_RUN_MODE: 'server' };
 
     // when
     const loading = () => loadRuntimeConfig(env);
 
     // then
-    await expect(loading).rejects.toThrow('CRAWLER_RUN_MODE');
+    expect(loading).toThrow('CRAWLER_RUN_MODE');
   });
 
-  it('Vault 의 crawler-slack-webhook-url 비밀값을 그대로 Slack Webhook 주소로 씀', async () => {
+  it.each(['dev', 'prod', 'local'])('%s 실행 모드는 그 환경의 버킷만 씀', (runModeName) => {
     // given
-    const slackWebhookUrl = 'https://hooks.slack.com/services/test';
-    mockSecretContent(slackWebhookUrl);
+    const env = { CRAWLER_RUN_MODE: runModeName };
 
     // when
-    const config = await loadRuntimeConfig({ CRAWLER_RUN_MODE: 'local' });
+    const config = loadRuntimeConfig(env);
 
     // then
-    expect(config.slackWebhookUrl).toBe(slackWebhookUrl);
-    expect(getSecretBundleByName).toHaveBeenCalledWith(
-      expect.objectContaining({ secretName: 'crawler-slack-webhook-url' }),
-    );
+    expect(config.bucketName).toBe(`watchtower-snapshot-${runModeName}`);
   });
 
-  it('Slack Webhook 비밀값이 https 주소가 아니면 기동을 멈춤', async () => {
+  it('실행 모드마다 요청 큐와 결과 큐가 서로 겹치지 않음', () => {
     // given
-    mockSecretContent('{"slackWebhookUrl":"https://hooks.slack.com/services/test"}');
+    const runModeNames = ['dev', 'prod', 'local'];
 
     // when
-    const loading = () => loadRuntimeConfig({ CRAWLER_RUN_MODE: 'local' });
+    const queueIds = runModeNames.flatMap((runModeName) => {
+      const { requestQueueId, resultQueueId } = loadRuntimeConfig({ CRAWLER_RUN_MODE: runModeName });
+      return [requestQueueId, resultQueueId];
+    });
 
     // then
-    await expect(loading).rejects.toThrow('Invalid URL');
+    expect(new Set(queueIds).size).toBe(6);
   });
 });
