@@ -28,12 +28,12 @@ class TowerMaintenanceService(
      */
     @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Seoul")
     fun hardDeleteUnusedSnapshots(): Long {
-        val expiredBefore = timeProvider.now().minus(TowerPolicy.SNAPSHOT_RETENTION_PERIOD)
+        val createdBefore = timeProvider.now().minus(TowerPolicy.SNAPSHOT_RETENTION_PERIOD)
 
         var deletedCount = 0L
         while (true) {
             val unusedSnapshots = towerSnapshotAccessor.findUnusedSnapshots(
-                expiredBefore = expiredBefore,
+                createdBefore = createdBefore,
                 limit = TowerPolicy.UNUSED_SNAPSHOT_BATCH_SIZE,
             )
             if (unusedSnapshots.isEmpty()) {

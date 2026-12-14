@@ -56,8 +56,8 @@ class TowerSnapshotAccessor(
         return findLatestChangeAiSummaries(listOf(towerId)).firstOrNull()?.aiSummary
     }
 
-    fun findUnusedSnapshots(expiredBefore: LocalDateTime, limit: Long): List<TowerSnapshot> {
-        return towerSnapshotQuerydslRepository.findAnyDeletedOrExpiredExceptLatestOne(expiredBefore, limit)
+    fun findUnusedSnapshots(createdBefore: LocalDateTime, limit: Long): List<TowerSnapshot> {
+        return towerSnapshotQuerydslRepository.findAnyDeletedOrExpiredExceptLatestOne(createdBefore, limit)
     }
 
     fun hardDeleteSnapshots(snapshotIds: Collection<Long>): Long {
