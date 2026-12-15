@@ -127,27 +127,27 @@ class ScreenshotTest {
     }
 
     @Test
-    fun `스크린샷 맨 아래부터 시작하는 영역은 스크린샷보다 아래에 있다고 봄`() {
+    fun `아래쪽 끝이 스크린샷 맨 아래를 넘는 영역이 있으면 스크린샷 아래로 벗어났다고 봄`() {
         // given
         val screenshot = screenshot(height = 300)
 
         // when
-        val isAreaBelow = screenshot.isAnyAreaBelow(listOf(Rectangle(0, 300, 200, 20)))
+        val isAreaPastBottom = screenshot.isAnyAreaPastBottom(listOf(Rectangle(0, 290, 200, 20)))
 
         // then
-        assertTrue(isAreaBelow)
+        assertTrue(isAreaPastBottom)
     }
 
     @Test
-    fun `스크린샷 안에서 시작하는 영역만 있으면 스크린샷보다 아래에 있는 영역이 없다고 봄`() {
+    fun `모든 영역이 스크린샷 맨 아래에서 끝나거나 그 위에 있으면 스크린샷 아래로 벗어나지 않았다고 봄`() {
         // given
         val screenshot = screenshot(height = 300)
 
         // when
-        val isAreaBelow = screenshot.isAnyAreaBelow(listOf(Rectangle(0, 299, 200, 20)))
+        val isAreaPastBottom = screenshot.isAnyAreaPastBottom(listOf(Rectangle(0, 280, 200, 20)))
 
         // then
-        assertFalse(isAreaBelow)
+        assertFalse(isAreaPastBottom)
     }
 
     @Test

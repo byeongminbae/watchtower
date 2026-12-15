@@ -18,8 +18,8 @@ class Screenshot private constructor(private val image: BufferedImage) {
         return Screenshot(cropWithHighlights(encloseWithPadding(highlights), highlights))
     }
 
-    fun isAnyAreaBelow(areas: List<Rectangle>): Boolean {
-        return areas.any { it.y >= image.height }
+    fun isAnyAreaPastBottom(areas: List<Rectangle>): Boolean {
+        return areas.any { it.y + it.height > image.height }
     }
 
     fun toPng(): ByteArray {
