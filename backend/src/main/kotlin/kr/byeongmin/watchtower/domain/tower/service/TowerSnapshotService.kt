@@ -56,7 +56,7 @@ class TowerSnapshotService(
             }
 
             tower.detectsChange(previous = previousDetectionContent, current = currentDetectionContent) -> {
-                val screenshotHighlight = trySaveHighlightedScreenshot(
+                val highlightedScreenshot = trySaveHighlightedScreenshot(
                     tower = tower,
                     previousSnapshot = previousSnapshot,
                     previousDetectionContent = previousDetectionContent,
@@ -68,7 +68,7 @@ class TowerSnapshotService(
                     tower,
                     aiDiffSummary,
                     hasDifferentImage,
-                    screenshotHighlight.objectName,
+                    highlightedScreenshot.objectName,
                 )
                 saveSnapshot(
                     requestHistory = requestHistory,
@@ -77,7 +77,7 @@ class TowerSnapshotService(
                     isChangeDetected = true,
                     hasDifferentText = hasDifferentText,
                     hasDifferentImage = hasDifferentImage,
-                    screenshotHighlight = screenshotHighlight,
+                    highlightedScreenshot = highlightedScreenshot,
                     aiDiffSummary = aiDiffSummary,
                     notification = changeNotification,
                 )
@@ -109,7 +109,7 @@ class TowerSnapshotService(
         isChangeDetected: Boolean,
         hasDifferentText: Boolean = false,
         hasDifferentImage: Boolean = false,
-        screenshotHighlight: ScreenshotHighlight = ScreenshotHighlight.NOT_HIGHLIGHTED,
+        highlightedScreenshot: ScreenshotHighlight = ScreenshotHighlight.NOT_HIGHLIGHTED,
         aiDiffSummary: String? = null,
         notification: Notification? = null,
     ) {
@@ -124,8 +124,8 @@ class TowerSnapshotService(
             hasDifferentText = hasDifferentText,
             hasDifferentImage = hasDifferentImage,
             screenshotObjectName = pageContent.screenshotObjectName,
-            highlightedScreenshotObjectName = screenshotHighlight.objectName,
-            hasChangeOutsideScreenshot = screenshotHighlight.hasChangeOutsideScreenshot,
+            highlightedScreenshotObjectName = highlightedScreenshot.objectName,
+            hasChangeOutsideScreenshot = highlightedScreenshot.hasChangeOutsideScreenshot,
             aiDiffSummary = aiDiffSummary,
             notification = notification,
         )
