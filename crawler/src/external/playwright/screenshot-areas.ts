@@ -22,7 +22,7 @@ export function placeOnScreenshot(
 ): HighlightableAreas {
   const placeRectsOnScreenshot = (rects: readonly Rectangle[]): Rectangle[] =>
     alignVisibleRectsToPixels(rects)
-      .filter((rectangle) => isOverlapping(screenshotRect, rectangle))
+      .filter((rectangle) => overlapsIgnoringBottom(screenshotRect, rectangle))
       .map((rectangle) => ({ ...rectangle, x: rectangle.x - screenshotRect.x, y: rectangle.y - screenshotRect.y }));
   return {
     textAreas: placeRectsOnScreenshot(textRects),
@@ -56,11 +56,10 @@ function encloseRectangles(rectangles: Rectangle[]): Rectangle | null {
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-function isOverlapping(first: Rectangle, second: Rectangle): boolean {
+function overlapsIgnoringBottom(screenshot: Rectangle, rectangle: Rectangle): boolean {
   return (
-    first.x < second.x + second.width &&
-    second.x < first.x + first.width &&
-    first.y < second.y + second.height &&
-    second.y < first.y + first.height
+    screenshot.x < rectangle.x + rectangle.width &&
+    rectangle.x < screenshot.x + screenshot.width &&
+    screenshot.y < rectangle.y + rectangle.height
   );
 }

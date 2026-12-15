@@ -14,6 +14,7 @@ function snapshotDetectedDaysAgo(
     id,
     detectedAt: new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, 12, minute).toISOString(),
     hasHighlightedScreenshot: false,
+    hasChangeOutsideScreenshot: false,
     hasDifferentText: true,
     hasDifferentImage: false,
     aiDiffSummary: `변화 요약 ${String(id)}`,
@@ -104,14 +105,23 @@ it("키워드만 감지하는 타워는 AI 요약이 없으면 키워드가 포�
   // then
   expect(screen.getByText("키워드가 포함된 변화가 없거나 AI 요약을 만들지 못했어요.")).toBeVisible();
 });
-it("스크린샷이 없는 변화를 열면 일정 영역을 넘어선 변화는 스크린샷에 담기지 않을 수 있으니 직접 확인하라고 보여줄 것이다", () => {
+it("바뀐 곳이 스크린샷보다 아래에 있는 변화를 열면 감시할 영역을 좁히라고 안내할 것이다", () => {
   // given
-  const snapshots = [snapshotDetectedDaysAgo(1, 1, 0, { hasHighlightedScreenshot: false })];
+  const snapshots = [snapshotDetectedDaysAgo(1, 1, 0, { hasChangeOutsideScreenshot: true })];
+  render(<SnapshotHeatmap towerId={9} textDetection="ALL" snapshots={snapshots} error={null} onRetry={vi.fn()} />);
+  // when
+  fireEvent.click(screen.getByRole("button", { name: /변화 요약 1/ }));
+  // then
+  expect(screen.getByText("바뀐 곳이 스크린샷 범위보다 아래에 있어요")).toBeVisible();
+  expect(screen.getByText(/감시할 영역을 바뀌는 곳으로 좁히면/)).toBeVisible();
+});
+it("다른 이유로 스크린샷이 없는 변화를 열면 사이트를 직접 확인하라고 안내할 것이다", () => {
+  // given
+  const snapshots = [snapshotDetectedDaysAgo(1, 1, 0, { hasChangeOutsideScreenshot: false })];
   render(<SnapshotHeatmap towerId={9} textDetection="ALL" snapshots={snapshots} error={null} onRetry={vi.fn()} />);
   // when
   fireEvent.click(screen.getByRole("button", { name: /변화 요약 1/ }));
   // then
   expect(screen.getByText("이 변화는 스크린샷이 없어요")).toBeVisible();
-  expect(screen.getByText(/일정 영역을 넘어선 곳에서 변화가 발생했을 경우/)).toBeVisible();
-  expect(screen.getByText(/직접 확인 부탁드려요/)).toBeVisible();
+  expect(screen.getByText(/사이트를 직접 열어 확인해 주세요/)).toBeVisible();
 });

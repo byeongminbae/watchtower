@@ -12,10 +12,11 @@ import kr.byeongmin.watchtower.domain.tower.summarizer.TextDiffSummarizer
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreas
 import kr.byeongmin.watchtower.domain.tower.vo.Screenshot
-import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotHighlight
 import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
 import kr.byeongmin.watchtower.global.entity.persistedId
 import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
+import kr.byeongmin.watchtower.global.utils.isNotNull
 import kr.byeongmin.watchtower.global.utils.isNull
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
@@ -55,7 +56,7 @@ class TowerSnapshotService(
             }
 
             tower.detectsChange(previous = previousDetectionContent, current = currentDetectionContent) -> {
-                val highlightedScreenshotObjectName = trySaveHighlightedScreenshot(
+                val highlightedScreenshot = trySaveHighlightedScreenshot(
                     tower = tower,
                     previousSnapshot = previousSnapshot,
                     previousDetectionContent = previousDetectionContent,
@@ -67,7 +68,7 @@ class TowerSnapshotService(
                     tower,
                     aiDiffSummary,
                     hasDifferentImage,
-                    highlightedScreenshotObjectName,
+                    highlightedScreenshot.objectName,
                 )
                 saveSnapshot(
                     requestHistory = requestHistory,
@@ -76,7 +77,7 @@ class TowerSnapshotService(
                     isChangeDetected = true,
                     hasDifferentText = hasDifferentText,
                     hasDifferentImage = hasDifferentImage,
-                    highlightedScreenshotObjectName = highlightedScreenshotObjectName,
+                    highlightedScreenshot = highlightedScreenshot,
                     aiDiffSummary = aiDiffSummary,
                     notification = changeNotification,
                 )
@@ -108,7 +109,7 @@ class TowerSnapshotService(
         isChangeDetected: Boolean,
         hasDifferentText: Boolean = false,
         hasDifferentImage: Boolean = false,
-        highlightedScreenshotObjectName: ScreenshotObjectName? = null,
+        highlightedScreenshot: ScreenshotHighlight = ScreenshotHighlight.NOT_HIGHLIGHTED,
         aiDiffSummary: String? = null,
         notification: Notification? = null,
     ) {
@@ -123,7 +124,8 @@ class TowerSnapshotService(
             hasDifferentText = hasDifferentText,
             hasDifferentImage = hasDifferentImage,
             screenshotObjectName = pageContent.screenshotObjectName,
-            highlightedScreenshotObjectName = highlightedScreenshotObjectName,
+            highlightedScreenshotObjectName = highlightedScreenshot.objectName,
+            hasChangeOutsideScreenshot = highlightedScreenshot.hasChangeOutsideScreenshot,
             aiDiffSummary = aiDiffSummary,
             notification = notification,
         )
@@ -136,10 +138,12 @@ class TowerSnapshotService(
         previousDetectionContent: DetectionContent,
         pageContent: PageContent,
         currentDetectionContent: DetectionContent,
-    ): ScreenshotObjectName? {
-        val previousScreenshotObjectName = previousSnapshot.screenshotObjectName ?: return null
-        val currentScreenshotObjectName = pageContent.screenshotObjectName ?: return null
-        val highlightableAreasObjectName = pageContent.highlightableAreasObjectName ?: return null
+    ): ScreenshotHighlight {
+        val previousScreenshotObjectName =
+            previousSnapshot.screenshotObjectName ?: return ScreenshotHighlight.NOT_HIGHLIGHTED
+        val currentScreenshotObjectName = pageContent.screenshotObjectName ?: return ScreenshotHighlight.NOT_HIGHLIGHTED
+        val highlightableAreasObjectName =
+            pageContent.highlightableAreasObjectName ?: return ScreenshotHighlight.NOT_HIGHLIGHTED
         return try {
             val highlightableAreas =
                 objectMapper.readValue<HighlightableAreas>(objectStorage.getObject(highlightableAreasObjectName))
@@ -149,27 +153,33 @@ class TowerSnapshotService(
                 highlightableAreas = highlightableAreas,
             )
             if (areasToHighlight.isEmpty()) {
-                return null
+                return ScreenshotHighlight.NOT_HIGHLIGHTED
             }
 
             val previousScreenshot =
                 Screenshot.from(previousScreenshotObjectName, objectStorage.getObject(previousScreenshotObjectName))
             val currentScreenshot =
                 Screenshot.from(currentScreenshotObjectName, objectStorage.getObject(currentScreenshotObjectName))
-            currentScreenshot
-                .toHighlightedChanges(previousScreenshot, areasToHighlight)
-                ?.let { highlightedScreenshot ->
+            val highlightedScreenshot = currentScreenshot.toHighlightedChanges(previousScreenshot, areasToHighlight)
+            when {
+                highlightedScreenshot.isNotNull() -> {
                     val highlightedScreenshotObjectName = currentScreenshotObjectName.toHighlighted()
                     objectStorage.putObject(
                         highlightedScreenshotObjectName,
                         highlightedScreenshot.toPng(),
                         MediaType.IMAGE_PNG_VALUE,
                     )
-                    highlightedScreenshotObjectName
+                    ScreenshotHighlight.from(highlightedScreenshotObjectName)
                 }
+
+                currentScreenshot.hasHighlightAreaBeyondBottom(areasToHighlight) ->
+                    ScreenshotHighlight.OUTSIDE_SCREENSHOT
+
+                else -> ScreenshotHighlight.NOT_HIGHLIGHTED
+            }
         } catch (exception: Exception) {
             logger.error(exception) { "변경 영역 스크린샷 저장 실패 screenshotObjectName=${currentScreenshotObjectName.value}" }
-            null
+            ScreenshotHighlight.NOT_HIGHLIGHTED
         }
     }
 

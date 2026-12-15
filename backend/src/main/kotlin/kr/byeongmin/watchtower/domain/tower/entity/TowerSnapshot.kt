@@ -51,6 +51,7 @@ class TowerSnapshot private constructor(
     val isChangeDetected: Boolean,
     val hasDifferentText: Boolean,
     val hasDifferentImage: Boolean,
+    val hasChangeOutsideScreenshot: Boolean,
     val aiDiffSummary: String?,
     @OneToOne(fetch = FetchType.LAZY)
     val notification: Notification?,
@@ -111,6 +112,7 @@ class TowerSnapshot private constructor(
             isChangeDetected: Boolean,
             hasDifferentText: Boolean = false,
             hasDifferentImage: Boolean = false,
+            hasChangeOutsideScreenshot: Boolean = false,
             screenshotObjectName: ScreenshotObjectName? = null,
             highlightedScreenshotObjectName: ScreenshotObjectName? = null,
             aiDiffSummary: String? = null,
@@ -130,6 +132,7 @@ class TowerSnapshot private constructor(
                 isChangeDetected = isChangeDetected,
                 hasDifferentText = hasDifferentText,
                 hasDifferentImage = hasDifferentImage,
+                hasChangeOutsideScreenshot = hasChangeOutsideScreenshot,
                 aiDiffSummary = aiDiffSummary,
                 notification = notification,
             )

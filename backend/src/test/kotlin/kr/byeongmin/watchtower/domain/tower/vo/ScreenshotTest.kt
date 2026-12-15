@@ -9,9 +9,11 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ScreenshotTest {
     private fun screenshot(width: Int = 200, height: Int = 300, draw: Graphics2D.() -> Unit = {}): Screenshot {
@@ -122,6 +124,30 @@ class ScreenshotTest {
 
         // then
         assertNull(highlighted)
+    }
+
+    @Test
+    fun `아래쪽 끝이 스크린샷 맨 아래를 넘는 영역이 있으면 스크린샷 아래로 벗어났다고 봄`() {
+        // given
+        val screenshot = screenshot(height = 300)
+
+        // when
+        val hasAreaBeyondBottom = screenshot.hasHighlightAreaBeyondBottom(listOf(Rectangle(0, 290, 200, 20)))
+
+        // then
+        assertTrue(hasAreaBeyondBottom)
+    }
+
+    @Test
+    fun `모든 영역이 스크린샷 맨 아래에서 끝나거나 그 위에 있으면 스크린샷 아래로 벗어나지 않았다고 봄`() {
+        // given
+        val screenshot = screenshot(height = 300)
+
+        // when
+        val hasAreaBeyondBottom = screenshot.hasHighlightAreaBeyondBottom(listOf(Rectangle(0, 280, 200, 20)))
+
+        // then
+        assertFalse(hasAreaBeyondBottom)
     }
 
     @Test

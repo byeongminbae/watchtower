@@ -18,6 +18,10 @@ class Screenshot private constructor(private val image: BufferedImage) {
         return Screenshot(cropWithHighlights(encloseWithPadding(highlights), highlights))
     }
 
+    fun hasHighlightAreaBeyondBottom(areas: List<Rectangle>): Boolean {
+        return areas.any { it.y + it.height > image.height }
+    }
+
     fun toPng(): ByteArray {
         val png = ByteArrayOutputStream()
         ImageIO.write(image, PNG_FORMAT, png)

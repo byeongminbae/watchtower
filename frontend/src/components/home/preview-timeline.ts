@@ -32,6 +32,7 @@ function previewSnapshotOf(id: number, detectedTime: number): TowerSnapshot {
     id,
     detectedAt: new Date(detectedTime).toISOString(),
     hasHighlightedScreenshot: false,
+    hasChangeOutsideScreenshot: false,
     hasDifferentText: true,
     hasDifferentImage: id % 4 === 0,
     aiDiffSummary: AI_SUMMARIES[id % AI_SUMMARIES.length] ?? null,
