@@ -10,8 +10,8 @@ import kr.byeongmin.watchtower.domain.member.entity.Member
 @DiscriminatorValue("DISCORD")
 @Table(name = "discord_account")
 class DiscordAccount private constructor(member: Member, providerId: String) : SocialAccount(member, providerId) {
-    override fun sendNotification(notifier: SocialAccountNotifier, content: String, screenshot: ByteArray?) {
-        notifier.send(this, content, screenshot)
+    override fun sendNotification(notifier: SocialAccountNotifier, content: String, screenshots: List<ByteArray>) {
+        notifier.send(this, content, screenshots)
     }
 
     companion object {

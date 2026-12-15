@@ -1,6 +1,7 @@
 package kr.byeongmin.watchtower.domain.tower.entity
 
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.TextHash
@@ -21,7 +22,11 @@ class TowerSnapshotTest {
     }
     private val textObjectName = TextObjectName("towers/7/2026-11-04T01:00:00.000Z.txt")
 
-    private fun snapshot(screenshotObjectName: ScreenshotObjectName? = null): TowerSnapshot {
+    private fun snapshot(
+        screenshotObjectName: ScreenshotObjectName? = null,
+        highlightableAreasObjectName: HighlightableAreasObjectName? = null,
+        previousHighlightedScreenshotObjectName: ScreenshotObjectName? = null,
+    ): TowerSnapshot {
         return TowerSnapshot.of(
             towerRequestHistory = towerRequestHistory,
             textObjectName = textObjectName,
@@ -31,6 +36,8 @@ class TowerSnapshotTest {
             imageHash = ImageHash("b".repeat(64)),
             isChangeDetected = false,
             screenshotObjectName = screenshotObjectName,
+            highlightableAreasObjectName = highlightableAreasObjectName,
+            previousHighlightedScreenshotObjectName = previousHighlightedScreenshotObjectName,
         )
     }
 
@@ -73,15 +80,30 @@ class TowerSnapshotTest {
     }
 
     @Test
-    fun `버킷 객체 이름에는 텍스트와 만들어진 스크린샷만 담김`() {
+    fun `버킷 객체 이름에는 텍스트와 만들어진 스크린샷과 칠할 수 있는 영역만 담김`() {
         // given
-        val snapshot = snapshot(screenshotObjectName = ScreenshotObjectName("towers/7/screenshot.png"))
+        val screenshotObjectName = ScreenshotObjectName("towers/7/screenshot.png")
+        val highlightableAreasObjectName = HighlightableAreasObjectName("towers/7/highlightable-areas.json")
+        val previousHighlightedScreenshotObjectName = ScreenshotObjectName("towers/7/disappeared.png")
+        val snapshot = snapshot(
+            screenshotObjectName = screenshotObjectName,
+            highlightableAreasObjectName = highlightableAreasObjectName,
+            previousHighlightedScreenshotObjectName = previousHighlightedScreenshotObjectName,
+        )
 
         // when
         val objectNames = snapshot.getAllObjectNames()
 
         // then
-        assertEquals(listOf(textObjectName, ScreenshotObjectName("towers/7/screenshot.png")), objectNames)
+        assertEquals(
+            listOf(
+                textObjectName,
+                screenshotObjectName,
+                highlightableAreasObjectName,
+                previousHighlightedScreenshotObjectName,
+            ),
+            objectNames,
+        )
     }
 
     @Test

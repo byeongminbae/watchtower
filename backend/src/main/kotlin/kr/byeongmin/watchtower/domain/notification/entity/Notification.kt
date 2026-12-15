@@ -16,7 +16,8 @@ class Notification private constructor(
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     val recipient: Member,
     val content: String,
-    val screenshotObjectName: ScreenshotObjectName?,
+    val currentHighlightedScreenshotObjectName: ScreenshotObjectName?,
+    val previousHighlightedScreenshotObjectName: ScreenshotObjectName?,
 ) : Base() {
     @Id
     @GeneratedValue(
@@ -30,12 +31,22 @@ class Notification private constructor(
     )
     override val id: Long? = null
 
+    fun getAllScreenshotObjectNames(): List<ScreenshotObjectName> {
+        return listOfNotNull(previousHighlightedScreenshotObjectName, currentHighlightedScreenshotObjectName)
+    }
+
     companion object {
-        fun of(recipient: Member, content: String, screenshotObjectName: ScreenshotObjectName?): Notification {
+        fun of(
+            recipient: Member,
+            content: String,
+            currentHighlightedScreenshotObjectName: ScreenshotObjectName? = null,
+            previousHighlightedScreenshotObjectName: ScreenshotObjectName? = null,
+        ): Notification {
             return Notification(
                 recipient = recipient,
                 content = content,
-                screenshotObjectName = screenshotObjectName,
+                currentHighlightedScreenshotObjectName = currentHighlightedScreenshotObjectName,
+                previousHighlightedScreenshotObjectName = previousHighlightedScreenshotObjectName,
             )
         }
     }

@@ -78,7 +78,7 @@ data class CrawlResultMessageDto(
         }
 
         fun getAllObjectNames(): List<ObjectName> {
-            return listOfNotNull(textObjectName, screenshotObjectName)
+            return listOfNotNull(textObjectName, screenshotObjectName, highlightableAreasObjectName)
         }
 
         private fun selectTextHash(ignoreDateTime: Boolean): TextHash {

@@ -11,6 +11,7 @@ import jakarta.persistence.SequenceGenerator
 import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.TextHash
@@ -29,7 +30,8 @@ import java.time.LocalDateTime
  * 날짜 무시 설정을 바꿔도 직전 버전과 같은 기준으로 비교할 수 있도록 설정과 상관없이 함께 저장함
  * @property [detectionAreaSelector] 이 버전을 뽑은 감시 영역의 선택자. 페이지 전체면 null. 영역이 다른 버전끼리는 비교하지 않음
  * @property [imageHash] 이미지를 수집하지 않은 버전이면 null
- * @property [highlightedScreenshotObjectName] 이번 스크린샷 위에 직전 버전과 달라진 영역을 표시한 이미지의 객체 이름. 첫 버전이거나 화면이 바뀌지 않았으면 null
+ * @property [currentHighlightedScreenshotObjectName] 이번 스크린샷 위에 직전 버전과 달라진 영역을 표시한 이미지의 객체 이름.
+ * 첫 버전이거나 화면이 바뀌지 않았으면 null
  * @property [isChangeDetected] 직전 버전과 비교해 켜진 감지 옵션이나 삭제되지 않은 감지 조건 중 하나라도 충족했는지.
  * 텍스트가 달라졌다는 뜻이 아님. 예를 들어 [KeywordCondition] 만 있는 타워는 텍스트가 달라져도 키워드 등장 횟수가 같으면 false.
  * 첫 버전은 비교 대상이 없어서 false
@@ -47,7 +49,9 @@ class TowerSnapshot private constructor(
     val imageHash: ImageHash?,
     // 스크린샷 캡쳐에 실패했어도 다른 감지는 수행될 수 있어야 하므로 널로 남겨둠
     val screenshotObjectName: ScreenshotObjectName?,
-    val highlightedScreenshotObjectName: ScreenshotObjectName?,
+    val highlightableAreasObjectName: HighlightableAreasObjectName?,
+    val currentHighlightedScreenshotObjectName: ScreenshotObjectName?,
+    val previousHighlightedScreenshotObjectName: ScreenshotObjectName?,
     val isChangeDetected: Boolean,
     val hasDifferentText: Boolean,
     val hasDifferentImage: Boolean,
@@ -98,7 +102,13 @@ class TowerSnapshot private constructor(
     }
 
     fun getAllObjectNames(): List<ObjectName> {
-        return listOfNotNull(textObjectName, screenshotObjectName, highlightedScreenshotObjectName)
+        return listOfNotNull(
+            textObjectName,
+            screenshotObjectName,
+            highlightableAreasObjectName,
+            currentHighlightedScreenshotObjectName,
+            previousHighlightedScreenshotObjectName,
+        )
     }
 
     companion object {
@@ -114,7 +124,9 @@ class TowerSnapshot private constructor(
             hasDifferentImage: Boolean = false,
             hasChangeOutsideScreenshot: Boolean = false,
             screenshotObjectName: ScreenshotObjectName? = null,
-            highlightedScreenshotObjectName: ScreenshotObjectName? = null,
+            highlightableAreasObjectName: HighlightableAreasObjectName? = null,
+            currentHighlightedScreenshotObjectName: ScreenshotObjectName? = null,
+            previousHighlightedScreenshotObjectName: ScreenshotObjectName? = null,
             aiDiffSummary: String? = null,
             notification: Notification? = null,
         ): TowerSnapshot {
@@ -128,7 +140,9 @@ class TowerSnapshot private constructor(
                 detectionAreaSelector = detectionAreaSelector,
                 imageHash = imageHash,
                 screenshotObjectName = screenshotObjectName,
-                highlightedScreenshotObjectName = highlightedScreenshotObjectName,
+                highlightableAreasObjectName = highlightableAreasObjectName,
+                currentHighlightedScreenshotObjectName = currentHighlightedScreenshotObjectName,
+                previousHighlightedScreenshotObjectName = previousHighlightedScreenshotObjectName,
                 isChangeDetected = isChangeDetected,
                 hasDifferentText = hasDifferentText,
                 hasDifferentImage = hasDifferentImage,

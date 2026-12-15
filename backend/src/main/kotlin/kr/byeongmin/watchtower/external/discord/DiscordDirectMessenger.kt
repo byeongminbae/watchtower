@@ -18,10 +18,10 @@ class DiscordDirectMessenger(private val discordBot: JDA) : DirectMessenger {
         sendDirectMessage(userId) { it.sendMessage(content) }
     }
 
-    override fun sendMessageWithImageOrTextOnly(userId: String, content: String, image: ByteArray) {
+    override fun sendMessageWithImagesOrTextOnly(userId: String, content: String, images: List<ByteArray>) {
         try {
             sendDirectMessage(userId) {
-                it.sendMessage(content).addFiles(FileUpload.fromData(image, IMAGE_FILE_NAME))
+                it.sendMessage(content).addFiles(images.map { image -> FileUpload.fromData(image, IMAGE_FILE_NAME) })
             }
         } catch (exception: ErrorResponseException) {
             if (exception.errorResponse != ErrorResponse.REQUEST_ENTITY_TOO_LARGE) {

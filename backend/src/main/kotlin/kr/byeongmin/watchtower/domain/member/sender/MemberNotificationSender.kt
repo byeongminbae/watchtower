@@ -14,6 +14,6 @@ class MemberNotificationSender(
     fun sendTestNotification(member: Member) {
         val content = "### ${member.nickname} 님! 테스트 알림이 잘 도착했어요\n지켜보는 페이지에 변화가 생기면 이렇게 알려드릴게요."
         socialAccountAccessor.getSocialAccountsOfMember(member.persistedId)
-            .forEach { it.sendNotification(socialAccountNotifier, content, screenshot = null) }
+            .forEach { it.sendNotification(socialAccountNotifier, content, screenshots = emptyList()) }
     }
 }

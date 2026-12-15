@@ -191,10 +191,10 @@ class KeywordConditionTest {
         val condition = KeywordCondition.from(tower, Keyword("재고 있음"), PresenceChange.APPEAR)
 
         // when
-        val areasToHighlight = condition.findAreasToHighlight(
+        val areasToHighlight = condition.findAppearedAreas(
             previous = textContent("품절"),
             current = textContent("재고 있음"),
-            highlightableAreas = highlightableAreas,
+            currentAreas = highlightableAreas,
         )
 
         // then
@@ -207,14 +207,46 @@ class KeywordConditionTest {
         val condition = KeywordCondition.from(tower, Keyword("재고 있음"), PresenceChange.APPEAR)
 
         // when
-        val areasToHighlight = condition.findAreasToHighlight(
+        val areasToHighlight = condition.findAppearedAreas(
             previous = textContent("재고 있음"),
             current = textContent("재고 있음 1개"),
-            highlightableAreas = highlightableAreas,
+            currentAreas = highlightableAreas,
         )
 
         // then
         assertEquals(emptyList(), areasToHighlight)
+    }
+
+    @Test
+    fun `키워드 사라짐 조건을 충족하면 직전 화면의 그 키워드 위치만 사라진 영역으로 돌려줌`() {
+        // given
+        val condition = KeywordCondition.from(tower, Keyword("재고 있음"), PresenceChange.DISAPPEAR)
+        val previous = textContent("재고 있음\n재고 있음")
+        val current = textContent("재고 있음")
+
+        // when
+        val disappearedAreas = condition.findDisappearedAreas(previous, current, highlightableAreas)
+        val appearedAreas = condition.findAppearedAreas(previous, current, highlightableAreas)
+
+        // then
+        assertEquals(listOf(keywordArea), disappearedAreas)
+        assertEquals(emptyList(), appearedAreas)
+    }
+
+    @Test
+    fun `키워드 등장 조건은 충족해도 사라진 영역이 없음`() {
+        // given
+        val condition = KeywordCondition.from(tower, Keyword("재고 있음"), PresenceChange.APPEAR)
+
+        // when
+        val disappearedAreas = condition.findDisappearedAreas(
+            previous = textContent("품절"),
+            current = textContent("재고 있음"),
+            previousAreas = highlightableAreas,
+        )
+
+        // then
+        assertEquals(emptyList(), disappearedAreas)
     }
 
     /** 텍스트만 비교하는 조건용 내용. 해시는 텍스트마다 다른 값이면 충분함 */

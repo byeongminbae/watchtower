@@ -11,6 +11,7 @@ data class TowerSnapshotResponseDto(
     val id: Long,
     val detectedAt: LocalDateTime,
     val hasHighlightedScreenshot: Boolean,
+    val hasPreviousHighlightedScreenshot: Boolean,
     val hasChangeOutsideScreenshot: Boolean,
     val hasDifferentText: Boolean,
     val hasDifferentImage: Boolean,
@@ -22,7 +23,8 @@ data class TowerSnapshotResponseDto(
             return TowerSnapshotResponseDto(
                 id = towerSnapshot.persistedId,
                 detectedAt = towerSnapshot.createdAt.forceNotNull(),
-                hasHighlightedScreenshot = towerSnapshot.highlightedScreenshotObjectName.isNotNull(),
+                hasHighlightedScreenshot = towerSnapshot.currentHighlightedScreenshotObjectName.isNotNull(),
+                hasPreviousHighlightedScreenshot = towerSnapshot.previousHighlightedScreenshotObjectName.isNotNull(),
                 hasChangeOutsideScreenshot = towerSnapshot.hasChangeOutsideScreenshot,
                 hasDifferentText = towerSnapshot.hasDifferentText,
                 hasDifferentImage = towerSnapshot.hasDifferentImage,

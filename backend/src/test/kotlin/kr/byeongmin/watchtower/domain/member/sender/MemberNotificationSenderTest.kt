@@ -42,8 +42,8 @@ class MemberNotificationSenderTest {
         memberNotificationSender.sendTestNotification(member)
 
         // then
-        verify(discordAccount).sendNotification(socialAccountNotifier, content, null)
-        verify(otherProviderAccount).sendNotification(socialAccountNotifier, content, null)
+        verify(discordAccount).sendNotification(socialAccountNotifier, content, emptyList())
+        verify(otherProviderAccount).sendNotification(socialAccountNotifier, content, emptyList())
     }
 
     @Test

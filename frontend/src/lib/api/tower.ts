@@ -44,4 +44,6 @@ export const towerApi = {
   listTowerSnapshots: (towerId: number) => apiClient.get<TowerSnapshot[]>(`${basePath}/${String(towerId)}/snapshots`),
   highlightedScreenshotUrlOf: (towerId: number, snapshotId: number) =>
     `${basePath}/${String(towerId)}/snapshots/${String(snapshotId)}/screenshot`,
+  previousHighlightedScreenshotUrlOf: (towerId: number, snapshotId: number) =>
+    `${basePath}/${String(towerId)}/snapshots/${String(snapshotId)}/previous-screenshot`,
 };

@@ -36,9 +36,15 @@ abstract class DetectionCondition(
 
     abstract fun isConditionSatisfied(previous: DetectionContent, current: DetectionContent): Boolean
 
-    abstract fun findAreasToHighlight(
+    abstract fun findAppearedAreas(
         previous: DetectionContent,
         current: DetectionContent,
-        highlightableAreas: HighlightableAreas,
+        currentAreas: HighlightableAreas,
+    ): List<Rectangle>
+
+    abstract fun findDisappearedAreas(
+        previous: DetectionContent,
+        current: DetectionContent,
+        previousAreas: HighlightableAreas,
     ): List<Rectangle>
 }

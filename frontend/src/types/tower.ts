@@ -49,6 +49,7 @@ export interface TowerSnapshot {
   readonly id: number;
   readonly detectedAt: string;
   readonly hasHighlightedScreenshot: boolean;
+  readonly hasPreviousHighlightedScreenshot: boolean;
   readonly hasChangeOutsideScreenshot: boolean;
   readonly hasDifferentText: boolean;
   readonly hasDifferentImage: boolean;

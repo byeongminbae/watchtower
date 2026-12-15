@@ -104,16 +104,35 @@ class TowerController(private val towerService: TowerService, private val hotTow
 
     @Operation(summary = "스냅샷에서 바뀐 영역을 칠한 스크린샷 조회")
     @GetMapping("/{towerId}/snapshots/{snapshotId}/screenshot")
-    fun getHighlightedScreenshot(
+    fun getCurrentHighlightedScreenshot(
         @MemberId memberId: Long,
         @PathVariable towerId: Long,
         @PathVariable snapshotId: Long,
     ): ResponseEntity<ByteArray> {
-        val png = towerService.getHighlightedScreenshotBytes(
+        val png = towerService.getCurrentHighlightedScreenshotBytes(
             memberId = memberId,
             towerId = towerId,
             snapshotId = snapshotId,
         )
+        return createCacheablePngResponse(png)
+    }
+
+    @Operation(summary = "직전 화면에서 키워드가 사라진 영역을 칠한 스크린샷 조회")
+    @GetMapping("/{towerId}/snapshots/{snapshotId}/previous-screenshot")
+    fun getPreviousHighlightedScreenshot(
+        @MemberId memberId: Long,
+        @PathVariable towerId: Long,
+        @PathVariable snapshotId: Long,
+    ): ResponseEntity<ByteArray> {
+        val png = towerService.getPreviousHighlightedScreenshotBytes(
+            memberId = memberId,
+            towerId = towerId,
+            snapshotId = snapshotId,
+        )
+        return createCacheablePngResponse(png)
+    }
+
+    private fun createCacheablePngResponse(png: ByteArray): ResponseEntity<ByteArray> {
         val cacheDuration = Duration.ofDays(TowerPolicy.SNAPSHOT_RETENTION_PERIOD.days.toLong())
 
         return ResponseEntity.ok()

@@ -1,0 +1,5 @@
+ALTER TABLE tower_snapshot RENAME COLUMN highlighted_screenshot_object_name TO current_highlighted_screenshot_object_name;
+ALTER TABLE tower_snapshot RENAME COLUMN disappeared_screenshot_object_name TO previous_highlighted_screenshot_object_name;
+
+ALTER TABLE notification RENAME COLUMN screenshot_object_name TO current_highlighted_screenshot_object_name;
+ALTER TABLE notification RENAME COLUMN disappeared_screenshot_object_name TO previous_highlighted_screenshot_object_name;

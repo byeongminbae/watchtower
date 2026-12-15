@@ -88,13 +88,13 @@ class TowerServiceSnapshotTest {
         val highlightedSnapshot = mock<TowerSnapshot> {
             on { id } doReturn 11L
             on { createdAt } doReturn now
-            on { highlightedScreenshotObjectName } doReturn
+            on { currentHighlightedScreenshotObjectName } doReturn
                 ScreenshotObjectName("towers/7/2026-11-04T01:00:00.000Z-highlighted.png")
         }
         val textOnlyChangedSnapshot = mock<TowerSnapshot> {
             on { id } doReturn 12L
             on { createdAt } doReturn now
-            on { highlightedScreenshotObjectName } doReturn null
+            on { currentHighlightedScreenshotObjectName } doReturn null
         }
         whenever(towerSnapshotAccessor.findChangedSnapshots(tower))
             .thenReturn(listOf(highlightedSnapshot, textOnlyChangedSnapshot))
@@ -113,13 +113,13 @@ class TowerServiceSnapshotTest {
         val objectName = ScreenshotObjectName("towers/7/2026-11-04T01:00:00.000Z-highlighted.png")
         val png = byteArrayOf(1, 2, 3)
         val snapshot = mock<TowerSnapshot> {
-            on { highlightedScreenshotObjectName } doReturn objectName
+            on { currentHighlightedScreenshotObjectName } doReturn objectName
         }
         whenever(towerSnapshotAccessor.getSnapshot(tower, 11L)).thenReturn(snapshot)
         whenever(objectStorage.getObject(objectName)).thenReturn(png)
 
         // when
-        val result = towerService.getHighlightedScreenshotBytes(ownerId, towerId, 11L)
+        val result = towerService.getCurrentHighlightedScreenshotBytes(ownerId, towerId, 11L)
 
         // then
         assertContentEquals(png, result)
@@ -129,7 +129,7 @@ class TowerServiceSnapshotTest {
     fun `소유한 타워를 찾을 수 없으면 칠한 스크린샷을 받을 수 없음`() {
         // when
         val exception = assertFailsWith<ResponseStatusException> {
-            towerService.getHighlightedScreenshotBytes(strangerId, towerId, 11L)
+            towerService.getCurrentHighlightedScreenshotBytes(strangerId, towerId, 11L)
         }
 
         // then
@@ -141,18 +141,48 @@ class TowerServiceSnapshotTest {
     fun `화면이 바뀌지 않아 칠한 스크린샷이 없는 스냅샷은 스크린샷을 찾을 수 없음`() {
         // given
         val snapshot = mock<TowerSnapshot> {
-            on { highlightedScreenshotObjectName } doReturn null
+            on { currentHighlightedScreenshotObjectName } doReturn null
         }
         whenever(towerSnapshotAccessor.getSnapshot(tower, 11L)).thenReturn(snapshot)
 
         // when
         val exception = assertFailsWith<ResponseStatusException> {
-            towerService.getHighlightedScreenshotBytes(ownerId, towerId, 11L)
+            towerService.getCurrentHighlightedScreenshotBytes(ownerId, towerId, 11L)
         }
 
         // then
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verifyNoInteractions(objectStorage)
+    }
+
+    @Test
+    fun `회원은 자신의 타워 스냅샷에서 사라진 곳을 칠한 스크린샷을 받을 수 있음`() {
+        // given
+        val objectName = ScreenshotObjectName("towers/7/2026-11-04T01:00:00.000Z-previous-highlighted.png")
+        val png = byteArrayOf(4, 5, 6)
+        val snapshot = mock<TowerSnapshot> {
+            on { previousHighlightedScreenshotObjectName } doReturn objectName
+        }
+        whenever(towerSnapshotAccessor.getSnapshot(tower, 11L)).thenReturn(snapshot)
+        whenever(objectStorage.getObject(objectName)).thenReturn(png)
+
+        // when
+        val result = towerService.getPreviousHighlightedScreenshotBytes(ownerId, towerId, 11L)
+
+        // then
+        assertContentEquals(png, result)
+    }
+
+    @Test
+    fun `소유한 타워를 찾을 수 없으면 사라진 곳을 칠한 스크린샷을 받을 수 없음`() {
+        // when
+        val exception = assertFailsWith<ResponseStatusException> {
+            towerService.getPreviousHighlightedScreenshotBytes(strangerId, towerId, 11L)
+        }
+
+        // then
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
+        verifyNoInteractions(towerSnapshotAccessor, objectStorage)
     }
 
     @Test

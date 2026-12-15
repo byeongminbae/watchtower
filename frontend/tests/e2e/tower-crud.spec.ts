@@ -240,7 +240,7 @@ test("변화 기록을 누르면 다른 화면으로 이동하지 않고 창에�
   await page.getByRole("button", { name: /신규 채용 공고/ }).click();
   // then
   const dialog = page.getByRole("dialog", { name: "변화 상세" });
-  await expect(dialog.getByRole("img", { name: "변경 부분을 표시한 스크린샷 원본" })).toHaveJSProperty(
+  await expect(dialog.getByRole("img", { name: "새로 생기거나 바뀐 곳을 표시한 스크린샷 원본" })).toHaveJSProperty(
     "complete",
     true,
   );
@@ -252,3 +252,27 @@ test("변화 기록을 누르면 다른 화면으로 이동하지 않고 창에�
   }));
   expect(scrollHeight).toBeGreaterThan(clientHeight);
 });
+
+for (const { viewport, isSideBySide } of [
+  { viewport: { width: 1280, height: 800 }, isSideBySide: true },
+  { viewport: { width: 390, height: 844 }, isSideBySide: false },
+]) {
+  test(`너비가 ${String(viewport.width)}px 인 화면에서는 사라진 곳과 바뀐 곳의 스크린샷을 ${isSideBySide ? "좌우로" : "위아래로"} 보여줄 것이다`, async ({
+    page,
+    login,
+  }) => {
+    // given
+    await page.setViewportSize(viewport);
+    await login();
+    await page.goto("/towers/9");
+    // when
+    await page.getByRole("button", { name: /신규 채용 공고/ }).click();
+    // then
+    const dialog = page.getByRole("dialog", { name: "변화 상세" });
+    const [disappeared, changed] = await dialog
+      .getByRole("figure")
+      .evaluateAll((figures) => figures.map((figure) => figure.getBoundingClientRect().toJSON() as DOMRect));
+    expect(disappeared?.y === changed?.y).toBe(isSideBySide);
+    expect(disappeared?.x === changed?.x).toBe(!isSideBySide);
+  });
+}
