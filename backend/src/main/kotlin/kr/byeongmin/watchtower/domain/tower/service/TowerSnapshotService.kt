@@ -55,7 +55,7 @@ class TowerSnapshotService(
             }
 
             tower.detectsChange(previous = previousDetectionContent, current = currentDetectionContent) -> {
-                val screenshotHighlight = tryHighlightScreenshot(
+                val screenshotHighlight = trySaveHighlightedScreenshot(
                     tower = tower,
                     previousSnapshot = previousSnapshot,
                     previousDetectionContent = previousDetectionContent,
@@ -131,7 +131,7 @@ class TowerSnapshotService(
         towerSnapshotAccessor.save(towerSnapshot)
     }
 
-    private fun tryHighlightScreenshot(
+    private fun trySaveHighlightedScreenshot(
         tower: Tower,
         previousSnapshot: TowerSnapshot,
         previousDetectionContent: DetectionContent,
