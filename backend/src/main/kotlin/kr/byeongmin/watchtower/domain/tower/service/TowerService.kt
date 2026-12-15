@@ -191,4 +191,14 @@ class TowerService(
 
         return objectStorage.getObject(objectName)
     }
+
+    @Transactional(readOnly = true)
+    fun getDisappearedScreenshotBytes(memberId: Long, towerId: Long, snapshotId: Long): ByteArray {
+        val tower = towerAccessor.getOwnedTower(towerId, memberId)
+        val snapshot = towerSnapshotAccessor.getSnapshot(tower, snapshotId)
+        val objectName = snapshot.disappearedScreenshotObjectName
+            .getOrThrowNotFound("사라진 곳을 표시한 스크린샷이 없어요.")
+
+        return objectStorage.getObject(objectName)
+    }
 }

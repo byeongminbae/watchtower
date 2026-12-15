@@ -114,6 +114,25 @@ class TowerController(private val towerService: TowerService, private val hotTow
             towerId = towerId,
             snapshotId = snapshotId,
         )
+        return createCacheablePngResponse(png)
+    }
+
+    @Operation(summary = "직전 화면에서 키워드가 사라진 영역을 칠한 스크린샷 조회")
+    @GetMapping("/{towerId}/snapshots/{snapshotId}/disappeared-screenshot")
+    fun getDisappearedScreenshot(
+        @MemberId memberId: Long,
+        @PathVariable towerId: Long,
+        @PathVariable snapshotId: Long,
+    ): ResponseEntity<ByteArray> {
+        val png = towerService.getDisappearedScreenshotBytes(
+            memberId = memberId,
+            towerId = towerId,
+            snapshotId = snapshotId,
+        )
+        return createCacheablePngResponse(png)
+    }
+
+    private fun createCacheablePngResponse(png: ByteArray): ResponseEntity<ByteArray> {
         val cacheDuration = Duration.ofDays(TowerPolicy.SNAPSHOT_RETENTION_PERIOD.days.toLong())
 
         return ResponseEntity.ok()

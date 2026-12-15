@@ -11,6 +11,7 @@ import jakarta.persistence.SequenceGenerator
 import kr.byeongmin.watchtower.domain.notification.entity.Notification
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.TextHash
@@ -47,7 +48,9 @@ class TowerSnapshot private constructor(
     val imageHash: ImageHash?,
     // 스크린샷 캡쳐에 실패했어도 다른 감지는 수행될 수 있어야 하므로 널로 남겨둠
     val screenshotObjectName: ScreenshotObjectName?,
+    val highlightableAreasObjectName: HighlightableAreasObjectName?,
     val highlightedScreenshotObjectName: ScreenshotObjectName?,
+    val disappearedScreenshotObjectName: ScreenshotObjectName?,
     val isChangeDetected: Boolean,
     val hasDifferentText: Boolean,
     val hasDifferentImage: Boolean,
@@ -98,7 +101,13 @@ class TowerSnapshot private constructor(
     }
 
     fun getAllObjectNames(): List<ObjectName> {
-        return listOfNotNull(textObjectName, screenshotObjectName, highlightedScreenshotObjectName)
+        return listOfNotNull(
+            textObjectName,
+            screenshotObjectName,
+            highlightableAreasObjectName,
+            highlightedScreenshotObjectName,
+            disappearedScreenshotObjectName,
+        )
     }
 
     companion object {
@@ -114,7 +123,9 @@ class TowerSnapshot private constructor(
             hasDifferentImage: Boolean = false,
             hasChangeOutsideScreenshot: Boolean = false,
             screenshotObjectName: ScreenshotObjectName? = null,
+            highlightableAreasObjectName: HighlightableAreasObjectName? = null,
             highlightedScreenshotObjectName: ScreenshotObjectName? = null,
+            disappearedScreenshotObjectName: ScreenshotObjectName? = null,
             aiDiffSummary: String? = null,
             notification: Notification? = null,
         ): TowerSnapshot {
@@ -128,7 +139,9 @@ class TowerSnapshot private constructor(
                 detectionAreaSelector = detectionAreaSelector,
                 imageHash = imageHash,
                 screenshotObjectName = screenshotObjectName,
+                highlightableAreasObjectName = highlightableAreasObjectName,
                 highlightedScreenshotObjectName = highlightedScreenshotObjectName,
+                disappearedScreenshotObjectName = disappearedScreenshotObjectName,
                 isChangeDetected = isChangeDetected,
                 hasDifferentText = hasDifferentText,
                 hasDifferentImage = hasDifferentImage,

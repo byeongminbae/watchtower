@@ -9,8 +9,8 @@ import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 
 class Screenshot private constructor(private val image: BufferedImage) {
-    fun toHighlightedChanges(previous: Screenshot, areasToHighlight: List<Rectangle>): Screenshot? {
-        val highlights = findChangedCells(splitToColumns(), previous.splitToColumns())
+    fun toHighlightedChanges(compared: Screenshot, areasToHighlight: List<Rectangle>): Screenshot? {
+        val highlights = findChangedCells(splitToColumns(), compared.splitToColumns())
             .mapNotNull { findOverlap(it, areasToHighlight) }
         if (highlights.isEmpty()) {
             return null
@@ -30,10 +30,10 @@ class Screenshot private constructor(private val image: BufferedImage) {
 
     private fun findChangedCells(
         columns: List<ScreenshotColumn>,
-        previousColumns: List<ScreenshotColumn>,
+        comparedColumns: List<ScreenshotColumn>,
     ): List<Rectangle> {
         return columns.flatMapIndexed { index, column ->
-            val changedRows = column.detectChangedRows(previousColumns.getOrNull(index))
+            val changedRows = column.detectChangedRows(comparedColumns.getOrNull(index))
             column.cellsToHighlight(changedRows, CELL_SIZE)
         }
     }

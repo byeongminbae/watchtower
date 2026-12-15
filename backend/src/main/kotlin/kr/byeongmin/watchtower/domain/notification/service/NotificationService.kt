@@ -37,8 +37,11 @@ class NotificationService(
         recipient: Member,
         content: String,
         screenshotObjectName: ScreenshotObjectName?,
+        disappearedScreenshotObjectName: ScreenshotObjectName?,
     ): Notification {
-        val notification = notificationAccessor.save(Notification.of(recipient, content, screenshotObjectName))
+        val notification = notificationAccessor.save(
+            Notification.of(recipient, content, screenshotObjectName, disappearedScreenshotObjectName),
+        )
         val now = timeProvider.now()
         val notificationDeliveries = socialAccountAccessor.findSocialAccountsOfMember(recipient.persistedId)
             .map { NotificationDelivery.of(notification, it, now) }
@@ -64,10 +67,12 @@ class NotificationService(
         val notification = notificationDelivery.notification
 
         val isSent = try {
-            val screenshot = notification.screenshotObjectName?.let {
-                objectStorage.getObject(it)
-            }
-            notificationDelivery.socialAccount.sendNotification(socialAccountNotifier, notification.content, screenshot)
+            val screenshots = notification.getAllScreenshotObjectNames().map { objectStorage.getObject(it) }
+            notificationDelivery.socialAccount.sendNotification(
+                socialAccountNotifier,
+                notification.content,
+                screenshots,
+            )
             true
         } catch (_: RecipientUnreachableException) {
             notificationDelivery.markAbandoned(now)

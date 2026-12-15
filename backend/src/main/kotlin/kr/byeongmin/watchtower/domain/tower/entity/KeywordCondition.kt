@@ -28,15 +28,26 @@ class KeywordCondition private constructor(
         return satisfiedWhen.hasOccurred(previousCount = previousOccurrenceCount, currentCount = currentOccurrenceCount)
     }
 
-    override fun findAreasToHighlight(
+    override fun findAppearedAreas(
         previous: DetectionContent,
         current: DetectionContent,
-        highlightableAreas: HighlightableAreas,
+        currentAreas: HighlightableAreas,
     ): List<Rectangle> {
-        if (!isConditionSatisfied(previous, current)) {
+        if (satisfiedWhen != PresenceChange.APPEAR || !isConditionSatisfied(previous, current)) {
             return emptyList()
         }
-        return highlightableAreas.findKeywordAreas(keyword)
+        return currentAreas.findKeywordAreas(keyword)
+    }
+
+    override fun findDisappearedAreas(
+        previous: DetectionContent,
+        current: DetectionContent,
+        previousAreas: HighlightableAreas,
+    ): List<Rectangle> {
+        if (satisfiedWhen != PresenceChange.DISAPPEAR || !isConditionSatisfied(previous, current)) {
+            return emptyList()
+        }
+        return previousAreas.findKeywordAreas(keyword)
     }
 
     companion object {

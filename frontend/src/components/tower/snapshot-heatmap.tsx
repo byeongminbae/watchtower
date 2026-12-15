@@ -184,6 +184,12 @@ function missingAiSummaryReasonOf(snapshot: TowerSnapshot, textDetection: TextDe
   return MISSING_AI_SUMMARY_REASONS[textDetection];
 }
 
+function thumbnailUrlOf(towerId: number, snapshot: TowerSnapshot): string | null {
+  if (snapshot.hasHighlightedScreenshot) return towerApi.highlightedScreenshotUrlOf(towerId, snapshot.id);
+  if (snapshot.hasDisappearedScreenshot) return towerApi.disappearedScreenshotUrlOf(towerId, snapshot.id);
+  return null;
+}
+
 function TimelineDot() {
   return (
     <span aria-hidden="true" className="flex size-6 items-center justify-center">
@@ -203,6 +209,7 @@ function SnapshotTimelineEntry({
   readonly snapshot: TowerSnapshot;
   readonly onSelect: (snapshot: TowerSnapshot) => void;
 }) {
+  const thumbnailUrl = thumbnailUrlOf(towerId, snapshot);
   return (
     <li className="group flex animate-in gap-2 duration-500 fade-in motion-safe:slide-in-from-top-1">
       <time
@@ -240,9 +247,9 @@ function SnapshotTimelineEntry({
             <span className="text-muted-foreground">{missingAiSummaryReasonOf(snapshot, textDetection)}</span>
           )}
         </span>
-        {snapshot.hasHighlightedScreenshot && (
+        {thumbnailUrl !== null && (
           <Image
-            src={towerApi.highlightedScreenshotUrlOf(towerId, snapshot.id)}
+            src={thumbnailUrl}
             alt=""
             width={1280}
             height={720}
@@ -388,22 +395,54 @@ function MissingScreenshotAlert({ isOutsideScreenshot }: { readonly isOutsideScr
   );
 }
 
-function SnapshotScreenshot({ towerId, snapshot }: { readonly towerId: number; readonly snapshot: TowerSnapshot }) {
-  if (!snapshot.hasHighlightedScreenshot) {
-    return <MissingScreenshotAlert isOutsideScreenshot={snapshot.hasChangeOutsideScreenshot} />;
-  }
+function ScreenshotFigure({
+  title,
+  description,
+  url,
+}: {
+  readonly title: string;
+  readonly description: string;
+  readonly url: string;
+}) {
   return (
-    <figure className="flex flex-col gap-2">
-      <figcaption className="text-xs text-muted-foreground">새로 생기거나 바뀐 곳을 빨갛게 칠했어요.</figcaption>
+    <figure className="flex min-w-0 flex-1 flex-col gap-2">
+      <figcaption className="flex flex-col gap-0.5">
+        <span className="text-sm font-medium">{title}</span>
+        <span className="text-xs text-muted-foreground">{description}</span>
+      </figcaption>
       <Image
-        src={towerApi.highlightedScreenshotUrlOf(towerId, snapshot.id)}
-        alt="변경 부분을 표시한 스크린샷 원본"
+        src={url}
+        alt={`${title}을 표시한 스크린샷 원본`}
         width={1280}
         height={720}
         unoptimized
         className="mx-auto h-auto w-auto max-w-full rounded-lg border"
       />
     </figure>
+  );
+}
+
+function SnapshotScreenshots({ towerId, snapshot }: { readonly towerId: number; readonly snapshot: TowerSnapshot }) {
+  if (!snapshot.hasHighlightedScreenshot && !snapshot.hasDisappearedScreenshot) {
+    return <MissingScreenshotAlert isOutsideScreenshot={snapshot.hasChangeOutsideScreenshot} />;
+  }
+  return (
+    <div className="flex flex-col gap-6 md:flex-row md:gap-4">
+      {snapshot.hasDisappearedScreenshot && (
+        <ScreenshotFigure
+          title="사라진 곳"
+          description="키워드가 사라지기 전 화면에 빨갛게 칠했어요."
+          url={towerApi.disappearedScreenshotUrlOf(towerId, snapshot.id)}
+        />
+      )}
+      {snapshot.hasHighlightedScreenshot && (
+        <ScreenshotFigure
+          title="새로 생기거나 바뀐 곳"
+          description="바뀐 뒤 화면에 빨갛게 칠했어요."
+          url={towerApi.highlightedScreenshotUrlOf(towerId, snapshot.id)}
+        />
+      )}
+    </div>
   );
 }
 
@@ -435,7 +474,7 @@ function SnapshotDialog({
             </DialogHeader>
             <SnapshotDetails snapshot={snapshot} textDetection={textDetection} />
             <Separator />
-            <SnapshotScreenshot towerId={towerId} snapshot={snapshot} />
+            <SnapshotScreenshots towerId={towerId} snapshot={snapshot} />
           </>
         )}
       </DialogContent>

@@ -57,6 +57,7 @@ it.each([
   ["towers/7/conditions", "towers/7/conditions"],
   ["towers/7/snapshots", "towers/7/snapshots"],
   ["towers/7/snapshots/41/screenshot", "towers/7/snapshots/41/screenshot"],
+  ["towers/7/snapshots/41/disappeared-screenshot", "towers/7/snapshots/41/disappeared-screenshot"],
 ])("BFF 경로 %s는 허용한 백엔드 경로로 전달할 것이다", async (path, expected) => {
   // given
   const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(response());

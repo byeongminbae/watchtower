@@ -12,7 +12,7 @@ class DisabledDirectMessenger : DirectMessenger {
         error(DISABLED_MESSAGE)
     }
 
-    override fun sendMessageWithImageOrTextOnly(userId: String, content: String, image: ByteArray) {
+    override fun sendMessageWithImagesOrTextOnly(userId: String, content: String, images: List<ByteArray>) {
         error(DISABLED_MESSAGE)
     }
 

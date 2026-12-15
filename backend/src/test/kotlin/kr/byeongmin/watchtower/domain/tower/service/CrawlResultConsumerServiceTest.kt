@@ -4,10 +4,8 @@ import ch.qos.logback.classic.Level
 import kr.byeongmin.watchtower.LogRecorder
 import kr.byeongmin.watchtower.domain.tower.dto.CrawlResultMessageDto
 import kr.byeongmin.watchtower.domain.tower.enums.CrawlerResultCode
-import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
 import kr.byeongmin.watchtower.global.port.queue.MessageQueue
 import kr.byeongmin.watchtower.global.port.queue.ReceivedMessage
-import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 import org.mockito.kotlin.any
@@ -34,7 +32,6 @@ class CrawlResultConsumerServiceTest {
 
     private val crawlResultQueue = mock<MessageQueue<CrawlResultMessageDto>>()
     private val crawlResultService = mock<CrawlResultService>()
-    private val objectStorage = mock<ObjectStorage>()
     private val transactionManager = mock<PlatformTransactionManager> {
         on { getTransaction(any()) } doReturn mock<TransactionStatus>()
     }
@@ -42,28 +39,18 @@ class CrawlResultConsumerServiceTest {
     private val crawlResultConsumerService = CrawlResultConsumerService(
         crawlResultQueue = crawlResultQueue,
         crawlResultService = crawlResultService,
-        objectStorage = objectStorage,
         transactionTemplate = TransactionTemplate(transactionManager),
-    )
-
-    private val highlightableAreasObjectName = "towers/7/2026-11-03T01:00:01.000Z-highlightable-areas.json"
-    private val pageContentWithHighlightableAreas = mapOf(
-        "textHash" to "a".repeat(64),
-        "dateTimeIgnoredTextHash" to "d".repeat(64),
-        "highlightableAreasObjectName" to highlightableAreasObjectName,
     )
 
     private fun resultMessage(
         receipt: String,
         towerId: Long,
         crawlerResultCode: String = CrawlerResultCode.NAVIGATION_TIMEOUT.name,
-        pageContent: Map<String, String>? = null,
     ): ReceivedMessage<CrawlResultMessageDto> {
-        val pageContentJson = objectMapper.writeValueAsString(pageContent)
         val resultJson = """
             {"towerId":$towerId,"requestedUrl":"https://example.com","jobStartedAt":"2026-11-03T01:00:00.123456",
             "crawlingStartedAt":"2026-11-03T01:00:01.000Z","crawlingEndedAt":"2026-11-03T01:00:31.000Z",
-            "triggeredByMemberId":null,"crawlerResultCode":"$crawlerResultCode","finalUrl":null,"pageHttpStatusCode":null,"pageContent":$pageContentJson}
+            "triggeredByMemberId":null,"crawlerResultCode":"$crawlerResultCode","finalUrl":null,"pageHttpStatusCode":null,"pageContent":null}
         """.trimIndent()
         return ReceivedMessage(receipt, resultJson) { objectMapper.readValue(it) }
     }
@@ -159,31 +146,16 @@ class CrawlResultConsumerServiceTest {
     }
 
     @Test
-    fun `결과를 반영하면 표시에만 쓰는 칠할 수 있는 영역 객체를 지움`() {
+    fun `반영하지 못한 결과는 큐에 남겨 다시 전달받음`() {
         // given
         whenever(crawlResultQueue.receiveMessages())
-            .thenReturn(listOf(resultMessage("receipt", towerId = 7L, pageContent = pageContentWithHighlightableAreas)))
-
-        // when
-        crawlResultConsumerService.applyCrawlResults()
-
-        // then
-        verify(objectStorage).deleteObject(HighlightableAreasObjectName(highlightableAreasObjectName))
-        verify(crawlResultQueue).deleteMessages(listOf("receipt"))
-    }
-
-    @Test
-    fun `반영하지 못한 결과는 칠할 수 있는 영역 객체를 지우지 않고 큐에 남겨 다시 전달받음`() {
-        // given
-        whenever(crawlResultQueue.receiveMessages())
-            .thenReturn(listOf(resultMessage("receipt", towerId = 7L, pageContent = pageContentWithHighlightableAreas)))
+            .thenReturn(listOf(resultMessage("receipt", towerId = 7L)))
         doThrow(IllegalStateException("버킷 연결 끊김")).whenever(crawlResultService).applyCrawlResult(any())
 
         // when
         crawlResultConsumerService.applyCrawlResults()
 
         // then
-        verify(objectStorage, never()).deleteObject(any())
         verify(crawlResultQueue, never()).deleteMessages(any())
     }
 

@@ -17,6 +17,7 @@ class Notification private constructor(
     val recipient: Member,
     val content: String,
     val screenshotObjectName: ScreenshotObjectName?,
+    val disappearedScreenshotObjectName: ScreenshotObjectName?,
 ) : Base() {
     @Id
     @GeneratedValue(
@@ -30,12 +31,22 @@ class Notification private constructor(
     )
     override val id: Long? = null
 
+    fun getAllScreenshotObjectNames(): List<ScreenshotObjectName> {
+        return listOfNotNull(disappearedScreenshotObjectName, screenshotObjectName)
+    }
+
     companion object {
-        fun of(recipient: Member, content: String, screenshotObjectName: ScreenshotObjectName?): Notification {
+        fun of(
+            recipient: Member,
+            content: String,
+            screenshotObjectName: ScreenshotObjectName? = null,
+            disappearedScreenshotObjectName: ScreenshotObjectName? = null,
+        ): Notification {
             return Notification(
                 recipient = recipient,
                 content = content,
                 screenshotObjectName = screenshotObjectName,
+                disappearedScreenshotObjectName = disappearedScreenshotObjectName,
             )
         }
     }

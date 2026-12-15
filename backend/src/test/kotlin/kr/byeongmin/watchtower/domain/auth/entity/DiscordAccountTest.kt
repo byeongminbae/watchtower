@@ -13,12 +13,12 @@ class DiscordAccountTest {
         val discordAccount = DiscordAccount.of(mock<Member>(), "80351110224678912")
         val socialAccount: SocialAccount = discordAccount
         val socialAccountNotifier = mock<SocialAccountNotifier>()
-        val screenshot = byteArrayOf(1, 2, 3)
+        val screenshots = listOf(byteArrayOf(1, 2, 3))
 
         // when
-        socialAccount.sendNotification(socialAccountNotifier, "알림 내용", screenshot)
+        socialAccount.sendNotification(socialAccountNotifier, "알림 내용", screenshots)
 
         // then
-        verify(socialAccountNotifier).send(discordAccount, "알림 내용", screenshot)
+        verify(socialAccountNotifier).send(discordAccount, "알림 내용", screenshots)
     }
 }

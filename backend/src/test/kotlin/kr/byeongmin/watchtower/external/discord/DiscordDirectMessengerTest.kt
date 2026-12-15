@@ -17,7 +17,6 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
@@ -61,19 +60,21 @@ class DiscordDirectMessengerTest {
     }
 
     @Test
-    fun `이미지를 첨부한 메시지는 멘션 알림 없이 내용과 이미지 파일을 함께 DM 채널로 보냄`() {
+    fun `이미지를 첨부한 메시지는 멘션 알림 없이 내용과 이미지 파일을 받은 순서대로 함께 DM 채널로 보냄`() {
         // given
-        val image = byteArrayOf(1, 2, 3)
+        val images = listOf(byteArrayOf(1, 2, 3), byteArrayOf(4, 5, 6))
         stubDirectMessageChannel()
 
         // when
-        discordDirectMessenger.sendMessageWithImageOrTextOnly(userId, message, image)
+        discordDirectMessenger.sendMessageWithImagesOrTextOnly(userId, message, images)
 
         // then
-        val attachedFile = argumentCaptor<FileUpload>()
-        verify(messageCreateAction).addFiles(attachedFile.capture())
-        assertEquals(DiscordDirectMessenger.IMAGE_FILE_NAME, attachedFile.firstValue.name)
-        assertContentEquals(image, attachedFile.firstValue.data.readBytes())
+        val attachedFiles = argumentCaptor<Collection<FileUpload>>()
+        verify(messageCreateAction).addFiles(attachedFiles.capture())
+        assertEquals(
+            images.map { it.toList() },
+            attachedFiles.firstValue.map { it.data.readBytes().toList() },
+        )
         verify(messageCreateAction).setAllowedMentions(emptySet())
         verify(messageCreateAction).complete()
     }
@@ -86,11 +87,11 @@ class DiscordDirectMessengerTest {
         whenever(messageCreateAction.complete()).thenThrow(rejection).thenReturn(mock())
 
         // when
-        discordDirectMessenger.sendMessageWithImageOrTextOnly(userId, message, byteArrayOf(1, 2, 3))
+        discordDirectMessenger.sendMessageWithImagesOrTextOnly(userId, message, listOf(byteArrayOf(1, 2, 3)))
 
         // then
         verify(directMessageChannel, times(2)).sendMessage(message)
-        verify(messageCreateAction, times(1)).addFiles(any<FileUpload>())
+        verify(messageCreateAction, times(1)).addFiles(any<Collection<FileUpload>>())
         verify(messageCreateAction, times(2)).complete()
     }
 
@@ -103,7 +104,7 @@ class DiscordDirectMessengerTest {
 
         // when
         val exception = assertFailsWith<ErrorResponseException> {
-            discordDirectMessenger.sendMessageWithImageOrTextOnly(userId, message, byteArrayOf(1, 2, 3))
+            discordDirectMessenger.sendMessageWithImagesOrTextOnly(userId, message, listOf(byteArrayOf(1, 2, 3)))
         }
 
         // then

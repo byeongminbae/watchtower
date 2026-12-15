@@ -458,10 +458,10 @@ class TowerTest {
         val textOnlyTower = request.copy(detectTextChange = true, detectImageChange = false).to(owner)
 
         // when
-        val areasToHighlight = textOnlyTower.findAreasToHighlight(
+        val areasToHighlight = textOnlyTower.findChangedAreas(
             previous = textAndImageContent("품절", "a".repeat(64)),
             current = textAndImageContent("재입고", "b".repeat(64)),
-            highlightableAreas = highlightableAreas,
+            currentAreas = highlightableAreas,
         )
 
         // then
@@ -474,10 +474,10 @@ class TowerTest {
         val imageOnlyTower = request.copy(detectTextChange = false, detectImageChange = true).to(owner)
 
         // when
-        val areasToHighlight = imageOnlyTower.findAreasToHighlight(
+        val areasToHighlight = imageOnlyTower.findChangedAreas(
             previous = textAndImageContent("품절", "a".repeat(64)),
             current = textAndImageContent("재입고", "b".repeat(64)),
-            highlightableAreas = highlightableAreas,
+            currentAreas = highlightableAreas,
         )
 
         // then
@@ -492,14 +492,48 @@ class TowerTest {
         KeywordCondition.from(keywordTower, Keyword("품절"), PresenceChange.APPEAR)
 
         // when
-        val areasToHighlight = keywordTower.findAreasToHighlight(
+        val areasToHighlight = keywordTower.findChangedAreas(
             previous = textContent("품절"),
             current = textContent("재입고"),
-            highlightableAreas = highlightableAreas,
+            currentAreas = highlightableAreas,
         )
 
         // then
         assertEquals(listOf(restockArea), areasToHighlight)
+    }
+
+    @Test
+    fun `사라진 영역은 충족한 키워드 사라짐 조건의 키워드 위치만 담음`() {
+        // given
+        val keywordTower = request.copy(detectTextChange = false).to(owner)
+        KeywordCondition.from(keywordTower, Keyword("재입고"), PresenceChange.DISAPPEAR)
+        KeywordCondition.from(keywordTower, Keyword("품절"), PresenceChange.APPEAR)
+
+        // when
+        val disappearedAreas = keywordTower.findDisappearedAreas(
+            previous = textContent("재입고"),
+            current = textContent("품절"),
+            previousAreas = highlightableAreas,
+        )
+
+        // then
+        assertEquals(listOf(restockArea), disappearedAreas)
+    }
+
+    @Test
+    fun `텍스트 변화만 감지하는 타워는 텍스트가 사라져도 사라진 영역을 칠하지 않음`() {
+        // given
+        val textOnlyTower = request.copy(detectTextChange = true, detectImageChange = false).to(owner)
+
+        // when
+        val disappearedAreas = textOnlyTower.findDisappearedAreas(
+            previous = textContent("재입고"),
+            current = textContent(""),
+            previousAreas = highlightableAreas,
+        )
+
+        // then
+        assertEquals(emptyList(), disappearedAreas)
     }
 
     @Test

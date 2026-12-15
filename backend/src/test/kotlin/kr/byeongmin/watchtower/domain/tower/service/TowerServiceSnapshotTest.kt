@@ -156,6 +156,36 @@ class TowerServiceSnapshotTest {
     }
 
     @Test
+    fun `회원은 자신의 타워 스냅샷에서 사라진 곳을 칠한 스크린샷을 받을 수 있음`() {
+        // given
+        val objectName = ScreenshotObjectName("towers/7/2026-11-04T01:00:00.000Z-disappeared.png")
+        val png = byteArrayOf(4, 5, 6)
+        val snapshot = mock<TowerSnapshot> {
+            on { disappearedScreenshotObjectName } doReturn objectName
+        }
+        whenever(towerSnapshotAccessor.getSnapshot(tower, 11L)).thenReturn(snapshot)
+        whenever(objectStorage.getObject(objectName)).thenReturn(png)
+
+        // when
+        val result = towerService.getDisappearedScreenshotBytes(ownerId, towerId, 11L)
+
+        // then
+        assertContentEquals(png, result)
+    }
+
+    @Test
+    fun `소유한 타워를 찾을 수 없으면 사라진 곳을 칠한 스크린샷을 받을 수 없음`() {
+        // when
+        val exception = assertFailsWith<ResponseStatusException> {
+            towerService.getDisappearedScreenshotBytes(strangerId, towerId, 11L)
+        }
+
+        // then
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
+        verifyNoInteractions(towerSnapshotAccessor, objectStorage)
+    }
+
+    @Test
     fun `변경이 감지된 스냅샷이 없으면 스냅샷 목록은 비어 있음`() {
         // given
         whenever(towerSnapshotAccessor.findChangedSnapshots(tower))

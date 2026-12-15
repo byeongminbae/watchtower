@@ -160,20 +160,28 @@ class Tower private constructor(
         return activeConditions.any { it.isConditionSatisfied(previous = previous, current = current) }
     }
 
-    fun findAreasToHighlight(
+    fun findChangedAreas(
         previous: DetectionContent,
         current: DetectionContent,
-        highlightableAreas: HighlightableAreas,
+        currentAreas: HighlightableAreas,
     ): List<Rectangle> {
         return buildList {
             if (isTextChangeDetected(previous, current)) {
-                addAll(highlightableAreas.textAreas)
+                addAll(currentAreas.textAreas)
             }
             if (isImageChangeDetected(previous, current)) {
-                addAll(highlightableAreas.imageAreas)
+                addAll(currentAreas.imageAreas)
             }
-            activeConditions.forEach { addAll(it.findAreasToHighlight(previous, current, highlightableAreas)) }
+            activeConditions.forEach { addAll(it.findAppearedAreas(previous, current, currentAreas)) }
         }
+    }
+
+    fun findDisappearedAreas(
+        previous: DetectionContent,
+        current: DetectionContent,
+        previousAreas: HighlightableAreas,
+    ): List<Rectangle> {
+        return activeConditions.flatMap { it.findDisappearedAreas(previous, current, previousAreas) }
     }
 
     private fun isTextChangeDetected(previous: DetectionContent, current: DetectionContent): Boolean {

@@ -17,8 +17,10 @@ import kr.byeongmin.watchtower.domain.tower.summarizer.TextDiffSummarizer
 import kr.byeongmin.watchtower.domain.tower.vo.CssSelector
 import kr.byeongmin.watchtower.domain.tower.vo.DetectionContent
 import kr.byeongmin.watchtower.domain.tower.vo.HighlightableAreasObjectName
+import kr.byeongmin.watchtower.domain.tower.vo.HighlightedScreenshots
 import kr.byeongmin.watchtower.domain.tower.vo.ImageHash
 import kr.byeongmin.watchtower.domain.tower.vo.Keyword
+import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotHighlight
 import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotObjectName
 import kr.byeongmin.watchtower.domain.tower.vo.TextDiff
 import kr.byeongmin.watchtower.domain.tower.vo.TextHash
@@ -31,22 +33,13 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
-import org.springframework.http.MediaType
-import tools.jackson.module.kotlin.jacksonObjectMapper
-import java.awt.Color
-import java.awt.Graphics2D
-import java.awt.Rectangle
-import java.awt.image.BufferedImage
-import java.io.ByteArrayOutputStream
 import java.time.Duration
-import javax.imageio.ImageIO
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -61,18 +54,14 @@ class TowerSnapshotServiceTest {
 
     private val towerSnapshotAccessor = mock<TowerSnapshotAccessor>()
     private val towerNotificationSender = mock<TowerNotificationSender>()
-    private val objectMapper = jacksonObjectMapper()
     private val highlightableAreasObjectName =
         HighlightableAreasObjectName("towers/7/2026-11-03T01:00:01.000Z-highlightable-areas.json")
     private val objectStorage = mock<ObjectStorage> {
         on { getObject(any()) } doReturn "본문".toByteArray()
-        on { getObject(highlightableAreasObjectName) } doReturn objectMapper.writeValueAsBytes(
-            mapOf(
-                "textAreas" to listOf(mapOf("x" to 0, "y" to 0, "width" to 300, "height" to 20)),
-                "imageAreas" to emptyList<Any>(),
-                "keywordAreas" to emptyMap<String, Any>(),
-            ),
-        )
+    }
+    private val screenshotHighlightService = mock<ScreenshotHighlightService> {
+        on { highlightChanges(any(), any(), any(), any(), any()) } doReturn
+            HighlightedScreenshots(ScreenshotHighlight.NOT_HIGHLIGHTED, ScreenshotHighlight.NOT_HIGHLIGHTED)
     }
     private val aiDiffSummary = "본문이 바뀌었어요"
     private val textDiffSummarizer = mock<TextDiffSummarizer> {
@@ -82,7 +71,7 @@ class TowerSnapshotServiceTest {
         towerSnapshotAccessor = towerSnapshotAccessor,
         towerNotificationSender = towerNotificationSender,
         objectStorage = objectStorage,
-        objectMapper = objectMapper,
+        screenshotHighlightService = screenshotHighlightService,
         textDiffSummarizer = textDiffSummarizer,
     )
 
@@ -93,7 +82,6 @@ class TowerSnapshotServiceTest {
     private val previousTextHash = TextHash("b".repeat(64))
     private val previousTextObjectName = TextObjectName("towers/7/2026-11-02T01:00:01.000Z.txt")
     private val screenshotObjectName = ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z.png")
-    private val previousScreenshotObjectName = ScreenshotObjectName("towers/7/2026-11-02T01:00:01.000Z.png")
     private val imageHash = ImageHash("c".repeat(64))
     private val towerCreateRequest = TowerCreateRequestDto(
         name = TowerName("타워"),
@@ -114,7 +102,6 @@ class TowerSnapshotServiceTest {
         textObjectName: TextObjectName? = this.textObjectName,
         imageHash: ImageHash? = null,
         detectionAreaSelector: CssSelector? = null,
-        highlightableAreasObjectName: HighlightableAreasObjectName? = this.highlightableAreasObjectName,
     ): PageContent {
         return PageContent(
             textHash = textHash,
@@ -133,7 +120,6 @@ class TowerSnapshotServiceTest {
         imageHash: ImageHash?,
         dateTimeIgnoredTextHash: TextHash = TextHash("e".repeat(64)),
         detectionAreaSelector: CssSelector? = null,
-        screenshotObjectName: ScreenshotObjectName? = null,
     ): TowerSnapshot {
         return TowerSnapshot.of(
             towerRequestHistory = requestHistory,
@@ -143,22 +129,7 @@ class TowerSnapshotServiceTest {
             detectionAreaSelector = detectionAreaSelector,
             imageHash = imageHash,
             isChangeDetected = false,
-            screenshotObjectName = screenshotObjectName,
         )
-    }
-
-    private fun screenshotPng(draw: Graphics2D.() -> Unit = {}): ByteArray {
-        val image = BufferedImage(300, 100, BufferedImage.TYPE_INT_RGB)
-        image.createGraphics().apply {
-            color = Color.WHITE
-            fillRect(0, 0, image.width, image.height)
-            color = Color.BLACK
-            draw()
-            dispose()
-        }
-        val png = ByteArrayOutputStream()
-        ImageIO.write(image, "png", png)
-        return png.toByteArray()
     }
 
     @Test
@@ -183,7 +154,8 @@ class TowerSnapshotServiceTest {
         assertEquals(dateTimeIgnoredTextHash, savedSnapshot.firstValue.dateTimeIgnoredTextHash)
         assertEquals(CssSelector(".stock"), savedSnapshot.firstValue.detectionAreaSelector)
         assertEquals(screenshotObjectName, savedSnapshot.firstValue.screenshotObjectName)
-        verifyNoInteractions(objectStorage, towerNotificationSender)
+        assertEquals(highlightableAreasObjectName, savedSnapshot.firstValue.highlightableAreasObjectName)
+        verifyNoInteractions(objectStorage, towerNotificationSender, screenshotHighlightService)
         verify(tower, never()).detectsChange(any(), any())
     }
 
@@ -212,7 +184,9 @@ class TowerSnapshotServiceTest {
         val notification = mock<Notification>()
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
         doReturn(true).whenever(tower).detectsChange(any(), any())
-        whenever(towerNotificationSender.sendChangeDetected(tower, aiDiffSummary, false, null)).thenReturn(notification)
+        whenever(
+            towerNotificationSender.sendChangeDetected(tower, aiDiffSummary, false, null, null),
+        ).thenReturn(notification)
 
         // when
         towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent())
@@ -238,134 +212,51 @@ class TowerSnapshotServiceTest {
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertNull(savedSnapshot.firstValue.notification)
         assertTrue(savedSnapshot.firstValue.hasDifferentText)
-        verifyNoInteractions(towerNotificationSender)
+        verifyNoInteractions(towerNotificationSender, screenshotHighlightService)
     }
 
     @Test
-    fun `변화를 감지하면 감지한 조건의 위치에서 직전 스크린샷과 달라진 곳을 표시한 스크린샷을 저장하고 새 버전과 변경 알림에 연결함`() {
+    fun `변화를 감지하면 바뀐 곳과 사라진 곳을 칠한 스크린샷을 새 버전과 변경 알림에 연결함`() {
         // given
-        val previousSnapshot = previousSnapshot(
-            previousTextHash,
-            previousTextObjectName,
-            imageHash = null,
-            screenshotObjectName = previousScreenshotObjectName,
-        )
-        val highlightedScreenshotObjectName = ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-highlighted.png")
+        val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = null)
+        val highlightedScreenshotObjectName = screenshotObjectName.toHighlighted()
+        val disappearedScreenshotObjectName = screenshotObjectName.toDisappeared()
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
         doReturn(true).whenever(tower).detectsChange(any(), any())
-        whenever(objectStorage.getObject(previousScreenshotObjectName)).thenReturn(screenshotPng())
-        whenever(objectStorage.getObject(screenshotObjectName)).thenReturn(screenshotPng { fillRect(10, 5, 50, 10) })
+        whenever(screenshotHighlightService.highlightChanges(any(), any(), any(), any(), any())).thenReturn(
+            HighlightedScreenshots(
+                changed = ScreenshotHighlight.from(highlightedScreenshotObjectName),
+                disappeared = ScreenshotHighlight.from(disappearedScreenshotObjectName),
+            ),
+        )
 
         // when
         towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent())
 
         // then
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
-        verify(objectStorage).putObject(eq(highlightedScreenshotObjectName), any(), eq(MediaType.IMAGE_PNG_VALUE))
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
-        assertEquals(screenshotObjectName, savedSnapshot.firstValue.screenshotObjectName)
         assertEquals(highlightedScreenshotObjectName, savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        verify(towerNotificationSender).sendChangeDetected(tower, aiDiffSummary, false, highlightedScreenshotObjectName)
-    }
-
-    @Test
-    fun `스크린샷에 달라진 곳이 없고 칠할 위치가 스크린샷보다 아래에 있으면 범위 밖에서 바뀐 것으로 새 버전에 기록함`() {
-        // given
-        val previousSnapshot = previousSnapshot(
-            previousTextHash,
-            previousTextObjectName,
-            imageHash = null,
-            screenshotObjectName = previousScreenshotObjectName,
+        assertEquals(disappearedScreenshotObjectName, savedSnapshot.firstValue.disappearedScreenshotObjectName)
+        assertFalse(savedSnapshot.firstValue.hasChangeOutsideScreenshot)
+        verify(towerNotificationSender).sendChangeDetected(
+            tower,
+            aiDiffSummary,
+            false,
+            highlightedScreenshotObjectName,
+            disappearedScreenshotObjectName,
         )
-        whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
-        doReturn(true).whenever(tower).detectsChange(any(), any())
-        doReturn(listOf(Rectangle(0, 100, 300, 20))).whenever(tower).findAreasToHighlight(any(), any(), any())
-        whenever(objectStorage.getObject(previousScreenshotObjectName)).thenReturn(screenshotPng())
-        whenever(objectStorage.getObject(screenshotObjectName)).thenReturn(screenshotPng())
-
-        // when
-        towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent())
-
-        // then
-        val savedSnapshot = argumentCaptor<TowerSnapshot>()
-        verify(towerSnapshotAccessor).save(savedSnapshot.capture())
-        assertNull(savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        assertTrue(savedSnapshot.firstValue.hasChangeOutsideScreenshot)
     }
 
     @Test
-    fun `감지한 조건에 현재 화면에서 칠할 위치가 없으면 스크린샷을 읽지 않고 표시 없이 새 버전을 저장함`() {
-        // given
-        val previousSnapshot = previousSnapshot(
-            previousTextHash,
-            previousTextObjectName,
-            imageHash = null,
-            screenshotObjectName = previousScreenshotObjectName,
-        )
-        whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
-        doReturn(true).whenever(tower).detectsChange(any(), any())
-        doReturn(emptyList<Rectangle>()).whenever(tower).findAreasToHighlight(any(), any(), any())
-
-        // when
-        towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent())
-
-        // then
-        val savedSnapshot = argumentCaptor<TowerSnapshot>()
-        verify(towerSnapshotAccessor).save(savedSnapshot.capture())
-        assertNull(savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        verify(objectStorage, never()).getObject(screenshotObjectName)
-    }
-
-    @Test
-    fun `크롤러가 칠할 수 있는 영역을 보내지 않은 결과는 변화를 감지해도 달라진 곳을 표시하지 않고 새 버전을 저장함`() {
-        // given
-        val previousSnapshot = previousSnapshot(
-            previousTextHash,
-            previousTextObjectName,
-            imageHash = null,
-            screenshotObjectName = previousScreenshotObjectName,
-        )
-        whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
-        doReturn(true).whenever(tower).detectsChange(any(), any())
-
-        // when
-        towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent(highlightableAreasObjectName = null))
-
-        // then
-        val savedSnapshot = argumentCaptor<TowerSnapshot>()
-        verify(towerSnapshotAccessor).save(savedSnapshot.capture())
-        assertNull(savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        verify(objectStorage, never()).getObject(screenshotObjectName)
-    }
-
-    @Test
-    fun `직전 버전에 스크린샷이 없으면 변화를 감지해도 달라진 영역을 표시하지 않고 새 버전을 저장함`() {
+    fun `사라진 곳이 직전 스크린샷보다 아래에 있었으면 범위 밖에서 바뀐 것으로 새 버전에 기록함`() {
         // given
         val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = null)
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
         doReturn(true).whenever(tower).detectsChange(any(), any())
-
-        // when
-        towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent())
-
-        // then
-        val savedSnapshot = argumentCaptor<TowerSnapshot>()
-        verify(towerSnapshotAccessor).save(savedSnapshot.capture())
-        assertNull(savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        verify(objectStorage, never()).getObject(screenshotObjectName)
-    }
-
-    @Test
-    fun `변화를 감지하지 않은 버전은 스크린샷이 있어도 달라진 영역을 표시하지 않음`() {
-        // given
-        val previousSnapshot = previousSnapshot(
-            previousTextHash,
-            previousTextObjectName,
-            imageHash = null,
-            screenshotObjectName = previousScreenshotObjectName,
+        whenever(screenshotHighlightService.highlightChanges(any(), any(), any(), any(), any())).thenReturn(
+            HighlightedScreenshots(ScreenshotHighlight.NOT_HIGHLIGHTED, ScreenshotHighlight.OUTSIDE_SCREENSHOT),
         )
-        whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
-        doReturn(false).whenever(tower).detectsChange(any(), any())
 
         // when
         towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent())
@@ -373,32 +264,7 @@ class TowerSnapshotServiceTest {
         // then
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
-        assertNull(savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        verify(objectStorage, never()).getObject(screenshotObjectName)
-    }
-
-    @Test
-    fun `달라진 영역을 표시한 스크린샷을 저장하지 못해도 표시 없이 새 버전을 저장하고 운영자에게 알림`() {
-        // given
-        val previousSnapshot = previousSnapshot(
-            previousTextHash,
-            previousTextObjectName,
-            imageHash = null,
-            screenshotObjectName = previousScreenshotObjectName,
-        )
-        whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
-        doReturn(true).whenever(tower).detectsChange(any(), any())
-        whenever(objectStorage.getObject(previousScreenshotObjectName)).thenThrow(RuntimeException("외부 서비스 실패"))
-
-        // when
-        towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent())
-
-        // then
-        val savedSnapshot = argumentCaptor<TowerSnapshot>()
-        verify(towerSnapshotAccessor).save(savedSnapshot.capture())
-        assertTrue(savedSnapshot.firstValue.isChangeDetected)
-        assertNull(savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        assertEquals(1, logRecorder.findMessages(Level.ERROR).size)
+        assertTrue(savedSnapshot.firstValue.hasChangeOutsideScreenshot)
     }
 
     @Test
@@ -417,7 +283,7 @@ class TowerSnapshotServiceTest {
     }
 
     @Test
-    fun `날짜와 시간을 무시하는 타워는 원문 해시가 달라도 날짜와 시간을 뺀 해시가 같으면 새 버전 없이 크롤러가 올린 텍스트와 스크린샷을 지움`() {
+    fun `날짜와 시간을 무시하는 타워는 원문 해시가 달라도 날짜와 시간을 뺀 해시가 같으면 새 버전 없이 크롤러가 올린 텍스트와 스크린샷과 칠할 수 있는 영역을 지움`() {
         // given
         val previousSnapshot = previousSnapshot(
             previousTextHash,
@@ -435,6 +301,7 @@ class TowerSnapshotServiceTest {
         verify(towerSnapshotAccessor, never()).save(any())
         verify(objectStorage).deleteObject(textObjectName)
         verify(objectStorage).deleteObject(screenshotObjectName)
+        verify(objectStorage).deleteObject(highlightableAreasObjectName)
         verify(objectStorage, never()).getObject(previousTextObjectName)
         verify(objectStorage, never()).getObject(textObjectName)
     }
@@ -551,7 +418,7 @@ class TowerSnapshotServiceTest {
         )
         assertEquals(aiDiffSummary, savedSnapshot.firstValue.aiDiffSummary)
         assertTrue(savedSnapshot.firstValue.hasDifferentText)
-        verify(towerNotificationSender).sendChangeDetected(tower, aiDiffSummary, false, null)
+        verify(towerNotificationSender).sendChangeDetected(tower, aiDiffSummary, false, null, null)
     }
 
     @Test
@@ -570,7 +437,7 @@ class TowerSnapshotServiceTest {
         assertNull(savedSnapshot.firstValue.aiDiffSummary)
         assertFalse(savedSnapshot.firstValue.hasDifferentText)
         assertTrue(savedSnapshot.firstValue.hasDifferentImage)
-        verify(towerNotificationSender).sendChangeDetected(tower, null, true, null)
+        verify(towerNotificationSender).sendChangeDetected(tower, null, true, null, null)
         verify(objectStorage, never()).getObject(previousTextObjectName)
         verify(objectStorage, never()).getObject(textObjectName)
         verifyNoInteractions(textDiffSummarizer)
@@ -596,7 +463,7 @@ class TowerSnapshotServiceTest {
         assertNull(savedSnapshot.firstValue.aiDiffSummary)
         assertTrue(savedSnapshot.firstValue.hasDifferentText)
         assertTrue(savedSnapshot.firstValue.hasDifferentImage)
-        verify(towerNotificationSender).sendChangeDetected(imageOnlyTower, null, true, null)
+        verify(towerNotificationSender).sendChangeDetected(imageOnlyTower, null, true, null, null)
         verifyNoInteractions(textDiffSummarizer)
     }
 
@@ -618,7 +485,7 @@ class TowerSnapshotServiceTest {
         towerSnapshotService.recordSnapshot(keywordImageTower, requestHistory, pageContent(imageHash = imageHash))
 
         // then
-        verify(towerNotificationSender).sendChangeDetected(keywordImageTower, null, true, null)
+        verify(towerNotificationSender).sendChangeDetected(keywordImageTower, null, true, null, null)
         verifyNoInteractions(textDiffSummarizer)
         assertEquals(emptyList(), logRecorder.findMessages(Level.ERROR))
     }
@@ -638,7 +505,7 @@ class TowerSnapshotServiceTest {
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
         assertTrue(savedSnapshot.firstValue.isChangeDetected)
         assertNull(savedSnapshot.firstValue.aiDiffSummary)
-        verify(towerNotificationSender).sendChangeDetected(tower, null, false, null)
+        verify(towerNotificationSender).sendChangeDetected(tower, null, false, null, null)
         assertEquals(1, logRecorder.findMessages(Level.WARN).size)
     }
 

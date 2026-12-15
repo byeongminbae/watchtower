@@ -74,6 +74,8 @@ class NotificationServiceTest {
     private val notificationId = 5L
     private val content = "알림 내용"
     private val screenshotObjectName = ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-highlighted.png")
+    private val disappearedScreenshotObjectName =
+        ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-disappeared.png")
     private val notification = spy(Notification.of(recipient, content, null)) {
         on { id } doReturn notificationId
     }
@@ -104,7 +106,12 @@ class NotificationServiceTest {
             .thenReturn(listOf(firstSocialAccount, secondSocialAccount))
 
         // when
-        val result = notificationService.enqueueNotification(recipient, content, screenshotObjectName)
+        val result = notificationService.enqueueNotification(
+            recipient,
+            content,
+            screenshotObjectName,
+            disappearedScreenshotObjectName,
+        )
 
         // then
         assertSame(notification, result)
@@ -113,6 +120,10 @@ class NotificationServiceTest {
         assertSame(recipient, savedNotification.firstValue.recipient)
         assertEquals(content, savedNotification.firstValue.content)
         assertEquals(screenshotObjectName, savedNotification.firstValue.screenshotObjectName)
+        assertEquals(
+            disappearedScreenshotObjectName,
+            savedNotification.firstValue.disappearedScreenshotObjectName,
+        )
         val savedDeliveries = argumentCaptor<List<NotificationDelivery>>()
         verify(notificationDeliveryAccessor).saveAll(savedDeliveries.capture())
         assertEquals(
@@ -130,7 +141,7 @@ class NotificationServiceTest {
         whenever(socialAccountAccessor.findSocialAccountsOfMember(recipientId)).thenReturn(emptyList())
 
         // when
-        val result = notificationService.enqueueNotification(recipient, content, null)
+        val result = notificationService.enqueueNotification(recipient, content, null, null)
 
         // then
         assertSame(notification, result)
@@ -146,16 +157,19 @@ class NotificationServiceTest {
         notificationService.sendPendingDeliveries()
 
         // then
-        verify(socialAccount).sendNotification(socialAccountNotifier, content, null)
+        verify(socialAccount).sendNotification(socialAccountNotifier, content, emptyList())
         assertEquals(now, notificationDelivery.succeededAt)
         verify(eventPublisher).publishEvent(NotificationDeliverySucceededEvent(notificationId, now))
     }
 
     @Test
-    fun `스크린샷이 있는 알림은 저장소에서 스크린샷을 읽어 내용과 함께 보냄`() {
+    fun `사라진 곳과 바뀐 곳의 스크린샷이 모두 있는 알림은 사라진 곳을 먼저 해서 두 장을 내용과 함께 보냄`() {
         // given
         val screenshot = byteArrayOf(1, 2, 3)
-        val notificationWithScreenshot = spy(Notification.of(recipient, content, screenshotObjectName)) {
+        val disappearedScreenshot = byteArrayOf(4, 5, 6)
+        val notificationWithScreenshot = spy(
+            Notification.of(recipient, content, screenshotObjectName, disappearedScreenshotObjectName),
+        ) {
             on { id } doReturn notificationId
         }
         val deliveryWithScreenshot = NotificationDelivery.of(notificationWithScreenshot, socialAccount, now)
@@ -163,12 +177,17 @@ class NotificationServiceTest {
             notificationDeliveryAccessor.findFirstSendableDeliveryForUpdate(now),
         ).thenReturn(deliveryWithScreenshot, null)
         whenever(objectStorage.getObject(screenshotObjectName)).thenReturn(screenshot)
+        whenever(objectStorage.getObject(disappearedScreenshotObjectName)).thenReturn(disappearedScreenshot)
 
         // when
         notificationService.sendPendingDeliveries()
 
         // then
-        verify(socialAccount).sendNotification(socialAccountNotifier, content, screenshot)
+        verify(socialAccount).sendNotification(
+            socialAccountNotifier,
+            content,
+            listOf(disappearedScreenshot, screenshot),
+        )
         assertEquals(now, deliveryWithScreenshot.succeededAt)
     }
 
@@ -196,7 +215,7 @@ class NotificationServiceTest {
         verify(
             socialAccount,
             times(NotificationService.MAX_DELIVERIES_PER_RUN),
-        ).sendNotification(socialAccountNotifier, content, null)
+        ).sendNotification(socialAccountNotifier, content, emptyList())
     }
 
     @Test
@@ -204,7 +223,7 @@ class NotificationServiceTest {
         // given
         stubSendableUntilProcessed()
         doThrow(RecipientUnreachableException(RuntimeException("DM 차단")))
-            .whenever(socialAccount).sendNotification(socialAccountNotifier, content, null)
+            .whenever(socialAccount).sendNotification(socialAccountNotifier, content, emptyList())
 
         // when
         notificationService.sendPendingDeliveries()
@@ -223,7 +242,7 @@ class NotificationServiceTest {
             notificationDeliveryAccessor.findFirstSendableDeliveryForUpdate(now),
         ).thenReturn(notificationDelivery, null)
         doThrow(RuntimeException("외부 서비스 실패"))
-            .whenever(socialAccount).sendNotification(socialAccountNotifier, content, null)
+            .whenever(socialAccount).sendNotification(socialAccountNotifier, content, emptyList())
 
         // when
         notificationService.sendPendingDeliveries()
@@ -247,7 +266,7 @@ class NotificationServiceTest {
         // given
         stubSendableUntilProcessed()
         val exception = RuntimeException("외부 서비스 실패")
-        doThrow(exception).whenever(socialAccount).sendNotification(socialAccountNotifier, content, null)
+        doThrow(exception).whenever(socialAccount).sendNotification(socialAccountNotifier, content, emptyList())
 
         // when
         notificationService.sendPendingDeliveries()
@@ -256,7 +275,7 @@ class NotificationServiceTest {
         assertTrue(notificationDelivery.isAbandoned())
         assertEquals(NotificationDelivery.MAX_RETRY_COUNT.toInt() + 1, notificationDelivery.failedAttemptCount)
         verify(socialAccount, times(NotificationDelivery.MAX_RETRY_COUNT.toInt() + 1))
-            .sendNotification(socialAccountNotifier, content, null)
+            .sendNotification(socialAccountNotifier, content, emptyList())
         assertEquals(listOf(exception), logRecorder.findLoggedExceptions())
     }
 }

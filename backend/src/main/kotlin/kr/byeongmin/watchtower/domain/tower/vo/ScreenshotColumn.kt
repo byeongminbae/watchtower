@@ -27,19 +27,19 @@ class ScreenshotColumn(private val columnRaster: Raster) {
     }
 
     /**
-     * @return 이 컬럼에서 직전 컬럼과 비교해 새로 생기거나 바뀐 로우의 번호 목록을 반환함
-     * 로우 번호는 현재 스크린샷 기준(0 이 맨 위)이고, 위에서 아래 순서로 중복 없이 담김
-     * 한 가지 색으로만 된 로우(배경)는 바뀌었어도 넣지 않고, 직전에만 있고 사라진 로우도 현재에 없으므로 넣지 않음
-     * 직전 컬럼이 없으면(직전 스크린샷이 더 좁음) 배경이 아닌 로우를 모두 반환함
-     * 예: 직전 [H, A, F], 현재 [H, N, A, F] 이면 N 이 있는 현재 로우 번호 [1] 을 반환함
+     * @return 이 컬럼에서 비교 대상 컬럼과 비교해 새로 생기거나 바뀐 로우의 번호 목록을 반환함
+     * 로우 번호는 이 컬럼의 스크린샷 기준(0 이 맨 위)이고, 위에서 아래 순서로 중복 없이 담김
+     * 한 가지 색으로만 된 로우(배경)는 바뀌었어도 넣지 않고, 비교 대상에만 있는 로우도 이 컬럼에 없으므로 넣지 않음
+     * 비교 대상 컬럼이 없으면(비교 대상 스크린샷이 더 좁음) 배경이 아닌 로우를 모두 반환함
+     * 예: 비교 대상 [H, A, F], 이 컬럼 [H, N, A, F] 이면 N 이 있는 로우 번호 [1] 을 반환함
      */
-    fun detectChangedRows(previous: ScreenshotColumn?): List<Int> {
-        if (previous.isNull()) {
+    fun detectChangedRows(compared: ScreenshotColumn?): List<Int> {
+        if (compared.isNull()) {
             return rowBytes.indices.filterNot { isSingleColorRow(it) }
         }
 
         val rowDiff = HistogramDiff().apply { setFallbackAlgorithm(null) }
-            .diff(RowComparator, RowSequence(previous.rowBytes), RowSequence(rowBytes))
+            .diff(RowComparator, RowSequence(compared.rowBytes), RowSequence(rowBytes))
 
         return rowDiff.flatMap { edit ->
             (edit.beginB until edit.endB) // 현재 실존하는 row 를 대상으로 빨간색 칠할 예정
