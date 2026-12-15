@@ -16,6 +16,7 @@ import kr.byeongmin.watchtower.domain.tower.vo.ScreenshotHighlight
 import kr.byeongmin.watchtower.domain.tower.vo.TextObjectName
 import kr.byeongmin.watchtower.global.entity.persistedId
 import kr.byeongmin.watchtower.global.port.storage.ObjectStorage
+import kr.byeongmin.watchtower.global.utils.isNotNull
 import kr.byeongmin.watchtower.global.utils.isNull
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
@@ -108,7 +109,7 @@ class TowerSnapshotService(
         isChangeDetected: Boolean,
         hasDifferentText: Boolean = false,
         hasDifferentImage: Boolean = false,
-        screenshotHighlight: ScreenshotHighlight = ScreenshotHighlight.NONE,
+        screenshotHighlight: ScreenshotHighlight = ScreenshotHighlight.NOT_HIGHLIGHTED,
         aiDiffSummary: String? = null,
         notification: Notification? = null,
     ) {
@@ -138,9 +139,11 @@ class TowerSnapshotService(
         pageContent: PageContent,
         currentDetectionContent: DetectionContent,
     ): ScreenshotHighlight {
-        val previousScreenshotObjectName = previousSnapshot.screenshotObjectName ?: return ScreenshotHighlight.NONE
-        val currentScreenshotObjectName = pageContent.screenshotObjectName ?: return ScreenshotHighlight.NONE
-        val highlightableAreasObjectName = pageContent.highlightableAreasObjectName ?: return ScreenshotHighlight.NONE
+        val previousScreenshotObjectName =
+            previousSnapshot.screenshotObjectName ?: return ScreenshotHighlight.NOT_HIGHLIGHTED
+        val currentScreenshotObjectName = pageContent.screenshotObjectName ?: return ScreenshotHighlight.NOT_HIGHLIGHTED
+        val highlightableAreasObjectName =
+            pageContent.highlightableAreasObjectName ?: return ScreenshotHighlight.NOT_HIGHLIGHTED
         return try {
             val highlightableAreas =
                 objectMapper.readValue<HighlightableAreas>(objectStorage.getObject(highlightableAreasObjectName))
@@ -150,7 +153,7 @@ class TowerSnapshotService(
                 highlightableAreas = highlightableAreas,
             )
             if (areasToHighlight.isEmpty()) {
-                return ScreenshotHighlight.NONE
+                return ScreenshotHighlight.NOT_HIGHLIGHTED
             }
 
             val previousScreenshot =
@@ -158,23 +161,25 @@ class TowerSnapshotService(
             val currentScreenshot =
                 Screenshot.from(currentScreenshotObjectName, objectStorage.getObject(currentScreenshotObjectName))
             val highlightedScreenshot = currentScreenshot.toHighlightedChanges(previousScreenshot, areasToHighlight)
-            if (highlightedScreenshot.isNull()) {
-                ScreenshotHighlight(
-                    objectName = null,
-                    hasChangeOutsideScreenshot = currentScreenshot.hasHighlightAreaBeyondBottom(areasToHighlight),
-                )
-            } else {
-                val highlightedScreenshotObjectName = currentScreenshotObjectName.toHighlighted()
-                objectStorage.putObject(
-                    highlightedScreenshotObjectName,
-                    highlightedScreenshot.toPng(),
-                    MediaType.IMAGE_PNG_VALUE,
-                )
-                ScreenshotHighlight(objectName = highlightedScreenshotObjectName, hasChangeOutsideScreenshot = false)
+            when {
+                highlightedScreenshot.isNotNull() -> {
+                    val highlightedScreenshotObjectName = currentScreenshotObjectName.toHighlighted()
+                    objectStorage.putObject(
+                        highlightedScreenshotObjectName,
+                        highlightedScreenshot.toPng(),
+                        MediaType.IMAGE_PNG_VALUE,
+                    )
+                    ScreenshotHighlight.from(highlightedScreenshotObjectName)
+                }
+
+                currentScreenshot.hasHighlightAreaBeyondBottom(areasToHighlight) ->
+                    ScreenshotHighlight.OUTSIDE_SCREENSHOT
+
+                else -> ScreenshotHighlight.NOT_HIGHLIGHTED
             }
         } catch (exception: Exception) {
             logger.error(exception) { "변경 영역 스크린샷 저장 실패 screenshotObjectName=${currentScreenshotObjectName.value}" }
-            ScreenshotHighlight.NONE
+            ScreenshotHighlight.NOT_HIGHLIGHTED
         }
     }
 

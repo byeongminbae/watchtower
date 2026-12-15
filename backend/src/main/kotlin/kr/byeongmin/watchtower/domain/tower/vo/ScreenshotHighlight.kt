@@ -1,7 +1,15 @@
 package kr.byeongmin.watchtower.domain.tower.vo
 
-data class ScreenshotHighlight(val objectName: ScreenshotObjectName?, val hasChangeOutsideScreenshot: Boolean) {
+class ScreenshotHighlight private constructor(
+    val objectName: ScreenshotObjectName?,
+    val hasChangeOutsideScreenshot: Boolean,
+) {
     companion object {
-        val NONE = ScreenshotHighlight(objectName = null, hasChangeOutsideScreenshot = false)
+        val NOT_HIGHLIGHTED = ScreenshotHighlight(objectName = null, hasChangeOutsideScreenshot = false)
+        val OUTSIDE_SCREENSHOT = ScreenshotHighlight(objectName = null, hasChangeOutsideScreenshot = true)
+
+        fun from(objectName: ScreenshotObjectName): ScreenshotHighlight {
+            return ScreenshotHighlight(objectName = objectName, hasChangeOutsideScreenshot = false)
+        }
     }
 }
