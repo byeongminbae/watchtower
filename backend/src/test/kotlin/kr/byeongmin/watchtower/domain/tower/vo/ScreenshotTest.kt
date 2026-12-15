@@ -132,10 +132,10 @@ class ScreenshotTest {
         val screenshot = screenshot(height = 300)
 
         // when
-        val isBottomCutOff = screenshot.cutsOffBottomOf(listOf(Rectangle(0, 290, 200, 20)))
+        val hasAreaBeyondBottom = screenshot.hasHighlightAreaBeyondBottom(listOf(Rectangle(0, 290, 200, 20)))
 
         // then
-        assertTrue(isBottomCutOff)
+        assertTrue(hasAreaBeyondBottom)
     }
 
     @Test
@@ -144,10 +144,10 @@ class ScreenshotTest {
         val screenshot = screenshot(height = 300)
 
         // when
-        val isBottomCutOff = screenshot.cutsOffBottomOf(listOf(Rectangle(0, 280, 200, 20)))
+        val hasAreaBeyondBottom = screenshot.hasHighlightAreaBeyondBottom(listOf(Rectangle(0, 280, 200, 20)))
 
         // then
-        assertFalse(isBottomCutOff)
+        assertFalse(hasAreaBeyondBottom)
     }
 
     @Test

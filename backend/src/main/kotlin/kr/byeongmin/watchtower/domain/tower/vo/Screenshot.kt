@@ -18,7 +18,7 @@ class Screenshot private constructor(private val image: BufferedImage) {
         return Screenshot(cropWithHighlights(encloseWithPadding(highlights), highlights))
     }
 
-    fun cutsOffBottomOf(areas: List<Rectangle>): Boolean {
+    fun hasHighlightAreaBeyondBottom(areas: List<Rectangle>): Boolean {
         return areas.any { it.y + it.height > image.height }
     }
 

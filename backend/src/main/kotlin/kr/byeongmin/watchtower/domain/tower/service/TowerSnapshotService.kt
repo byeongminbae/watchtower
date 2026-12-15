@@ -161,7 +161,7 @@ class TowerSnapshotService(
             if (highlightedScreenshot.isNull()) {
                 ScreenshotHighlight(
                     objectName = null,
-                    hasChangeOutsideScreenshot = currentScreenshot.cutsOffBottomOf(areasToHighlight),
+                    hasChangeOutsideScreenshot = currentScreenshot.hasHighlightAreaBeyondBottom(areasToHighlight),
                 )
             } else {
                 val highlightedScreenshotObjectName = currentScreenshotObjectName.toHighlighted()
