@@ -34,9 +34,12 @@ class ScreenshotObjectNameTest {
         val screenshotObjectName = ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z.png")
 
         // when
-        val disappearedObjectName = screenshotObjectName.toDisappeared()
+        val previousHighlightedObjectName = screenshotObjectName.toPreviousHighlighted()
 
         // then
-        assertEquals(ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-disappeared.png"), disappearedObjectName)
+        assertEquals(
+            ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-previous-highlighted.png"),
+            previousHighlightedObjectName,
+        )
     }
 }

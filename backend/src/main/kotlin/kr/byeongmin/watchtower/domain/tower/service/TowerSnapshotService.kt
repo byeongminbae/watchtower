@@ -62,8 +62,8 @@ class TowerSnapshotService(
                     tower,
                     aiDiffSummary,
                     hasDifferentImage,
-                    highlightedScreenshots.changed.objectName,
-                    highlightedScreenshots.disappeared.objectName,
+                    highlightedScreenshots.current.objectName,
+                    highlightedScreenshots.previous.objectName,
                 )
                 saveSnapshot(
                     requestHistory = requestHistory,
@@ -120,8 +120,8 @@ class TowerSnapshotService(
             hasDifferentImage = hasDifferentImage,
             screenshotObjectName = pageContent.screenshotObjectName,
             highlightableAreasObjectName = pageContent.highlightableAreasObjectName,
-            highlightedScreenshotObjectName = highlightedScreenshots?.changed?.objectName,
-            disappearedScreenshotObjectName = highlightedScreenshots?.disappeared?.objectName,
+            currentHighlightedScreenshotObjectName = highlightedScreenshots?.current?.objectName,
+            previousHighlightedScreenshotObjectName = highlightedScreenshots?.previous?.objectName,
             hasChangeOutsideScreenshot = highlightedScreenshots?.hasChangeOutsideScreenshot() ?: false,
             aiDiffSummary = aiDiffSummary,
             notification = notification,

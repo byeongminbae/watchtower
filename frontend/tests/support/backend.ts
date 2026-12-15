@@ -295,7 +295,7 @@ export async function handleRequest(request: IncomingMessage, response: ServerRe
     send();
     return;
   }
-  if (/^\/towers\/\d+\/snapshots\/\d+\/(disappeared-)?screenshot$/.test(path)) {
+  if (/^\/towers\/\d+\/snapshots\/\d+\/(previous-)?screenshot$/.test(path)) {
     response.setHeader("content-type", "image/svg+xml");
     response.end(
       "<svg xmlns='http://www.w3.org/2000/svg' width='1280' height='10000'><rect width='1280' height='10000' fill='white'/></svg>",
@@ -352,7 +352,7 @@ export async function handleRequest(request: IncomingMessage, response: ServerRe
           id: 1,
           detectedAt: hoursAgo(1),
           hasHighlightedScreenshot: true,
-          hasDisappearedScreenshot: true,
+          hasPreviousHighlightedScreenshot: true,
           hasChangeOutsideScreenshot: false,
           hasDifferentText: true,
           hasDifferentImage: true,
@@ -363,7 +363,7 @@ export async function handleRequest(request: IncomingMessage, response: ServerRe
           id: 2,
           detectedAt: hoursAgo(26),
           hasHighlightedScreenshot: false,
-          hasDisappearedScreenshot: false,
+          hasPreviousHighlightedScreenshot: false,
           hasChangeOutsideScreenshot: true,
           hasDifferentText: true,
           hasDifferentImage: false,

@@ -25,7 +25,7 @@ class TowerSnapshotTest {
     private fun snapshot(
         screenshotObjectName: ScreenshotObjectName? = null,
         highlightableAreasObjectName: HighlightableAreasObjectName? = null,
-        disappearedScreenshotObjectName: ScreenshotObjectName? = null,
+        previousHighlightedScreenshotObjectName: ScreenshotObjectName? = null,
     ): TowerSnapshot {
         return TowerSnapshot.of(
             towerRequestHistory = towerRequestHistory,
@@ -37,7 +37,7 @@ class TowerSnapshotTest {
             isChangeDetected = false,
             screenshotObjectName = screenshotObjectName,
             highlightableAreasObjectName = highlightableAreasObjectName,
-            disappearedScreenshotObjectName = disappearedScreenshotObjectName,
+            previousHighlightedScreenshotObjectName = previousHighlightedScreenshotObjectName,
         )
     }
 
@@ -84,11 +84,11 @@ class TowerSnapshotTest {
         // given
         val screenshotObjectName = ScreenshotObjectName("towers/7/screenshot.png")
         val highlightableAreasObjectName = HighlightableAreasObjectName("towers/7/highlightable-areas.json")
-        val disappearedScreenshotObjectName = ScreenshotObjectName("towers/7/disappeared.png")
+        val previousHighlightedScreenshotObjectName = ScreenshotObjectName("towers/7/disappeared.png")
         val snapshot = snapshot(
             screenshotObjectName = screenshotObjectName,
             highlightableAreasObjectName = highlightableAreasObjectName,
-            disappearedScreenshotObjectName = disappearedScreenshotObjectName,
+            previousHighlightedScreenshotObjectName = previousHighlightedScreenshotObjectName,
         )
 
         // when
@@ -100,7 +100,7 @@ class TowerSnapshotTest {
                 textObjectName,
                 screenshotObjectName,
                 highlightableAreasObjectName,
-                disappearedScreenshotObjectName,
+                previousHighlightedScreenshotObjectName,
             ),
             objectNames,
         )

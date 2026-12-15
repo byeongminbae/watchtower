@@ -19,8 +19,8 @@ class TowerNotificationSender(
         tower: Tower,
         aiDiffSummary: String?,
         hasDifferentImage: Boolean,
-        highlightedScreenshotObjectName: ScreenshotObjectName?,
-        disappearedScreenshotObjectName: ScreenshotObjectName?,
+        currentHighlightedScreenshotObjectName: ScreenshotObjectName?,
+        previousHighlightedScreenshotObjectName: ScreenshotObjectName?,
     ): Notification {
         val aiDiffSummaryLine = aiDiffSummary
             ?.let { "> \u2728\uFE0F **AI 요약** ${it.lines().joinToString("\n> ")}\n" }
@@ -30,10 +30,10 @@ class TowerNotificationSender(
         } else {
             ""
         }
-        val disappearedScreenshotLine = when {
-            disappearedScreenshotObjectName.isNull() -> ""
+        val previousHighlightedScreenshotLine = when {
+            previousHighlightedScreenshotObjectName.isNull() -> ""
 
-            highlightedScreenshotObjectName.isNull() ->
+            currentHighlightedScreenshotObjectName.isNull() ->
                 "> \uD83D\uDCF8 **스크린샷** 바뀌기 전 화면에서 키워드가 사라진 곳을 칠했어요\n"
 
             else ->
@@ -45,14 +45,14 @@ class TowerNotificationSender(
             content = "### ${tower.createdBy.nickname} 님! [${tower.name.value}] 에서 방금 전 변화가 감지됐어요!\n" +
                 aiDiffSummaryLine +
                 differentImageLine +
-                disappearedScreenshotLine +
+                previousHighlightedScreenshotLine +
                 "> \uD83D\uDD59 **감지된 시각** <t:${
                     tower.lastFetchedAt.forceNotNull().toEpochSecond(ZoneOffset.UTC)
                 }:f>\n" +
                 "> \uD83D\uDC40 **대상 페이지** <${tower.url.value}>\n" +
                 "$frontendUrl/towers/${tower.id}",
-            screenshotObjectName = highlightedScreenshotObjectName,
-            disappearedScreenshotObjectName = disappearedScreenshotObjectName,
+            currentHighlightedScreenshotObjectName = currentHighlightedScreenshotObjectName,
+            previousHighlightedScreenshotObjectName = previousHighlightedScreenshotObjectName,
         )
     }
 }

@@ -1,7 +1,7 @@
 package kr.byeongmin.watchtower.domain.tower.vo
 
-class HighlightedScreenshots(val changed: ScreenshotHighlight, val disappeared: ScreenshotHighlight) {
+class HighlightedScreenshots(val current: ScreenshotHighlight, val previous: ScreenshotHighlight) {
     fun hasChangeOutsideScreenshot(): Boolean {
-        return changed.hasChangeOutsideScreenshot || disappeared.hasChangeOutsideScreenshot
+        return current.hasChangeOutsideScreenshot || previous.hasChangeOutsideScreenshot
     }
 }

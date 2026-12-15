@@ -186,7 +186,8 @@ function missingAiSummaryReasonOf(snapshot: TowerSnapshot, textDetection: TextDe
 
 function thumbnailUrlOf(towerId: number, snapshot: TowerSnapshot): string | null {
   if (snapshot.hasHighlightedScreenshot) return towerApi.highlightedScreenshotUrlOf(towerId, snapshot.id);
-  if (snapshot.hasDisappearedScreenshot) return towerApi.disappearedScreenshotUrlOf(towerId, snapshot.id);
+  if (snapshot.hasPreviousHighlightedScreenshot)
+    return towerApi.previousHighlightedScreenshotUrlOf(towerId, snapshot.id);
   return null;
 }
 
@@ -423,16 +424,16 @@ function ScreenshotFigure({
 }
 
 function SnapshotScreenshots({ towerId, snapshot }: { readonly towerId: number; readonly snapshot: TowerSnapshot }) {
-  if (!snapshot.hasHighlightedScreenshot && !snapshot.hasDisappearedScreenshot) {
+  if (!snapshot.hasHighlightedScreenshot && !snapshot.hasPreviousHighlightedScreenshot) {
     return <MissingScreenshotAlert isOutsideScreenshot={snapshot.hasChangeOutsideScreenshot} />;
   }
   return (
     <div className="flex flex-col gap-6 md:flex-row md:gap-4">
-      {snapshot.hasDisappearedScreenshot && (
+      {snapshot.hasPreviousHighlightedScreenshot && (
         <ScreenshotFigure
           title="사라진 곳"
           description="키워드가 사라지기 전 화면에 빨갛게 칠했어요."
-          url={towerApi.disappearedScreenshotUrlOf(towerId, snapshot.id)}
+          url={towerApi.previousHighlightedScreenshotUrlOf(towerId, snapshot.id)}
         />
       )}
       {snapshot.hasHighlightedScreenshot && (

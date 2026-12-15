@@ -41,10 +41,10 @@ class ScreenshotHighlightServiceTest {
 
     private val screenshotObjectName = ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z.png")
     private val previousScreenshotObjectName = ScreenshotObjectName("towers/7/2026-11-02T01:00:01.000Z.png")
-    private val highlightedScreenshotObjectName =
+    private val currentHighlightedScreenshotObjectName =
         ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-highlighted.png")
-    private val disappearedScreenshotObjectName =
-        ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-disappeared.png")
+    private val previousHighlightedScreenshotObjectName =
+        ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-previous-highlighted.png")
     private val highlightableAreasObjectName =
         HighlightableAreasObjectName("towers/7/2026-11-03T01:00:01.000Z-highlightable-areas.json")
     private val previousHighlightableAreasObjectName =
@@ -133,9 +133,13 @@ class ScreenshotHighlightServiceTest {
         val result = highlightChanges(tower(changedAreas = listOf(topArea)))
 
         // then
-        verify(objectStorage).putObject(eq(highlightedScreenshotObjectName), any(), eq(MediaType.IMAGE_PNG_VALUE))
-        assertEquals(highlightedScreenshotObjectName, result.changed.objectName)
-        assertNull(result.disappeared.objectName)
+        verify(objectStorage).putObject(
+            eq(currentHighlightedScreenshotObjectName),
+            any(),
+            eq(MediaType.IMAGE_PNG_VALUE),
+        )
+        assertEquals(currentHighlightedScreenshotObjectName, result.current.objectName)
+        assertNull(result.previous.objectName)
     }
 
     @Test
@@ -149,7 +153,7 @@ class ScreenshotHighlightServiceTest {
         // then
         val savedPng = argumentCaptor<ByteArray>()
         verify(objectStorage).putObject(
-            eq(disappearedScreenshotObjectName),
+            eq(previousHighlightedScreenshotObjectName),
             savedPng.capture(),
             eq(MediaType.IMAGE_PNG_VALUE),
         )
@@ -157,8 +161,8 @@ class ScreenshotHighlightServiceTest {
         val disappearedContentColor = Color(savedImage.getRGB(20, 10))
         assertTrue(disappearedContentColor.red > 0)
         assertEquals(0, disappearedContentColor.green)
-        assertNull(result.changed.objectName)
-        assertEquals(disappearedScreenshotObjectName, result.disappeared.objectName)
+        assertNull(result.current.objectName)
+        assertEquals(previousHighlightedScreenshotObjectName, result.previous.objectName)
     }
 
     @Test
@@ -173,9 +177,9 @@ class ScreenshotHighlightServiceTest {
         val result = highlightChanges(tower(changedAreas = listOf(topArea), disappearedAreas = listOf(topArea)))
 
         // then
-        assertEquals(highlightedScreenshotObjectName, result.changed.objectName)
-        assertEquals(disappearedScreenshotObjectName, result.disappeared.objectName)
-        assertNotEquals(previousScreenshotObjectName.toHighlighted(), result.disappeared.objectName)
+        assertEquals(currentHighlightedScreenshotObjectName, result.current.objectName)
+        assertEquals(previousHighlightedScreenshotObjectName, result.previous.objectName)
+        assertNotEquals(previousScreenshotObjectName.toHighlighted(), result.previous.objectName)
     }
 
     @Test
@@ -187,7 +191,7 @@ class ScreenshotHighlightServiceTest {
         val result = highlightChanges(tower(changedAreas = listOf(areaBelowScreenshot)))
 
         // then
-        assertNull(result.changed.objectName)
+        assertNull(result.current.objectName)
         assertTrue(result.hasChangeOutsideScreenshot())
     }
 
@@ -197,8 +201,8 @@ class ScreenshotHighlightServiceTest {
         val result = highlightChanges(tower())
 
         // then
-        assertNull(result.changed.objectName)
-        assertNull(result.disappeared.objectName)
+        assertNull(result.current.objectName)
+        assertNull(result.previous.objectName)
         verify(objectStorage, never()).getObject(screenshotObjectName)
         verify(objectStorage, never()).getObject(previousScreenshotObjectName)
     }
@@ -212,7 +216,7 @@ class ScreenshotHighlightServiceTest {
         )
 
         // then
-        assertNull(result.changed.objectName)
+        assertNull(result.current.objectName)
         verify(objectStorage, never()).getObject(screenshotObjectName)
     }
 
@@ -225,7 +229,7 @@ class ScreenshotHighlightServiceTest {
         )
 
         // then
-        assertNull(result.disappeared.objectName)
+        assertNull(result.previous.objectName)
         verify(objectStorage, never()).getObject(previousScreenshotObjectName)
     }
 
@@ -238,8 +242,8 @@ class ScreenshotHighlightServiceTest {
         )
 
         // then
-        assertNull(result.changed.objectName)
-        assertNull(result.disappeared.objectName)
+        assertNull(result.current.objectName)
+        assertNull(result.previous.objectName)
         verify(objectStorage, never()).getObject(screenshotObjectName)
     }
 
@@ -252,7 +256,7 @@ class ScreenshotHighlightServiceTest {
         val result = highlightChanges(tower(changedAreas = listOf(topArea)))
 
         // then
-        assertNull(result.changed.objectName)
+        assertNull(result.current.objectName)
         assertEquals(1, logRecorder.findMessages(Level.ERROR).size)
     }
 }

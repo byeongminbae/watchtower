@@ -73,9 +73,10 @@ class NotificationServiceTest {
     }
     private val notificationId = 5L
     private val content = "알림 내용"
-    private val screenshotObjectName = ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-highlighted.png")
-    private val disappearedScreenshotObjectName =
-        ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-disappeared.png")
+    private val currentHighlightedScreenshotObjectName =
+        ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-highlighted.png")
+    private val previousHighlightedScreenshotObjectName =
+        ScreenshotObjectName("towers/7/2026-11-03T01:00:01.000Z-previous-highlighted.png")
     private val notification = spy(Notification.of(recipient, content, null)) {
         on { id } doReturn notificationId
     }
@@ -109,8 +110,8 @@ class NotificationServiceTest {
         val result = notificationService.enqueueNotification(
             recipient,
             content,
-            screenshotObjectName,
-            disappearedScreenshotObjectName,
+            currentHighlightedScreenshotObjectName,
+            previousHighlightedScreenshotObjectName,
         )
 
         // then
@@ -119,10 +120,13 @@ class NotificationServiceTest {
         verify(notificationAccessor).save(savedNotification.capture())
         assertSame(recipient, savedNotification.firstValue.recipient)
         assertEquals(content, savedNotification.firstValue.content)
-        assertEquals(screenshotObjectName, savedNotification.firstValue.screenshotObjectName)
         assertEquals(
-            disappearedScreenshotObjectName,
-            savedNotification.firstValue.disappearedScreenshotObjectName,
+            currentHighlightedScreenshotObjectName,
+            savedNotification.firstValue.currentHighlightedScreenshotObjectName,
+        )
+        assertEquals(
+            previousHighlightedScreenshotObjectName,
+            savedNotification.firstValue.previousHighlightedScreenshotObjectName,
         )
         val savedDeliveries = argumentCaptor<List<NotificationDelivery>>()
         verify(notificationDeliveryAccessor).saveAll(savedDeliveries.capture())
@@ -166,9 +170,14 @@ class NotificationServiceTest {
     fun `사라진 곳과 바뀐 곳의 스크린샷이 모두 있는 알림은 사라진 곳을 먼저 해서 두 장을 내용과 함께 보냄`() {
         // given
         val screenshot = byteArrayOf(1, 2, 3)
-        val disappearedScreenshot = byteArrayOf(4, 5, 6)
+        val previousScreenshot = byteArrayOf(4, 5, 6)
         val notificationWithScreenshot = spy(
-            Notification.of(recipient, content, screenshotObjectName, disappearedScreenshotObjectName),
+            Notification.of(
+                recipient,
+                content,
+                currentHighlightedScreenshotObjectName,
+                previousHighlightedScreenshotObjectName,
+            ),
         ) {
             on { id } doReturn notificationId
         }
@@ -176,8 +185,8 @@ class NotificationServiceTest {
         whenever(
             notificationDeliveryAccessor.findFirstSendableDeliveryForUpdate(now),
         ).thenReturn(deliveryWithScreenshot, null)
-        whenever(objectStorage.getObject(screenshotObjectName)).thenReturn(screenshot)
-        whenever(objectStorage.getObject(disappearedScreenshotObjectName)).thenReturn(disappearedScreenshot)
+        whenever(objectStorage.getObject(currentHighlightedScreenshotObjectName)).thenReturn(screenshot)
+        whenever(objectStorage.getObject(previousHighlightedScreenshotObjectName)).thenReturn(previousScreenshot)
 
         // when
         notificationService.sendPendingDeliveries()
@@ -186,7 +195,7 @@ class NotificationServiceTest {
         verify(socialAccount).sendNotification(
             socialAccountNotifier,
             content,
-            listOf(disappearedScreenshot, screenshot),
+            listOf(previousScreenshot, screenshot),
         )
         assertEquals(now, deliveryWithScreenshot.succeededAt)
     }

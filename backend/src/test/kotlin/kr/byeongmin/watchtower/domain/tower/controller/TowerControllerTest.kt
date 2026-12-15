@@ -287,7 +287,7 @@ class TowerControllerTest {
                     id = 41L,
                     detectedAt = LocalDateTime.of(2026, 10, 20, 12, 30, 1),
                     hasHighlightedScreenshot = true,
-                    hasDisappearedScreenshot = true,
+                    hasPreviousHighlightedScreenshot = true,
                     hasChangeOutsideScreenshot = true,
                     hasDifferentText = true,
                     hasDifferentImage = true,
@@ -306,7 +306,7 @@ class TowerControllerTest {
             .andExpect(jsonPath("$[0].id").value(41))
             .andExpect(jsonPath("$[0].detectedAt").value("2026-10-20T12:30:01"))
             .andExpect(jsonPath("$[0].hasHighlightedScreenshot").value(true))
-            .andExpect(jsonPath("$[0].hasDisappearedScreenshot").value(true))
+            .andExpect(jsonPath("$[0].hasPreviousHighlightedScreenshot").value(true))
             .andExpect(jsonPath("$[0].hasChangeOutsideScreenshot").value(true))
             .andExpect(jsonPath("$[0].hasDifferentText").value(true))
             .andExpect(jsonPath("$[0].hasDifferentImage").value(true))
@@ -318,7 +318,7 @@ class TowerControllerTest {
     fun `칠한 스크린샷은 브라우저가 보관 기간 동안 다시 받지 않도록 PNG 로 내려줌`() {
         // given
         val png = byteArrayOf(1, 2, 3)
-        whenever(towerService.getHighlightedScreenshotBytes(21L, 7L, 41L)).thenReturn(png)
+        whenever(towerService.getCurrentHighlightedScreenshotBytes(21L, 7L, 41L)).thenReturn(png)
 
         // when
         val result = mvc.perform(get("/api/v1/towers/7/snapshots/41/screenshot"))
@@ -335,10 +335,10 @@ class TowerControllerTest {
     fun `사라진 곳을 칠한 스크린샷도 브라우저가 보관 기간 동안 다시 받지 않도록 PNG 로 내려줌`() {
         // given
         val png = byteArrayOf(4, 5, 6)
-        whenever(towerService.getDisappearedScreenshotBytes(21L, 7L, 41L)).thenReturn(png)
+        whenever(towerService.getPreviousHighlightedScreenshotBytes(21L, 7L, 41L)).thenReturn(png)
 
         // when
-        val result = mvc.perform(get("/api/v1/towers/7/snapshots/41/disappeared-screenshot"))
+        val result = mvc.perform(get("/api/v1/towers/7/snapshots/41/previous-screenshot"))
 
         // then
         result

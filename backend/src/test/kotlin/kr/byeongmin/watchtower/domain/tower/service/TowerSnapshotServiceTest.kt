@@ -219,14 +219,14 @@ class TowerSnapshotServiceTest {
     fun `변화를 감지하면 바뀐 곳과 사라진 곳을 칠한 스크린샷을 새 버전과 변경 알림에 연결함`() {
         // given
         val previousSnapshot = previousSnapshot(previousTextHash, previousTextObjectName, imageHash = null)
-        val highlightedScreenshotObjectName = screenshotObjectName.toHighlighted()
-        val disappearedScreenshotObjectName = screenshotObjectName.toDisappeared()
+        val currentHighlightedScreenshotObjectName = screenshotObjectName.toHighlighted()
+        val previousHighlightedScreenshotObjectName = screenshotObjectName.toPreviousHighlighted()
         whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
         doReturn(true).whenever(tower).detectsChange(any(), any())
         whenever(screenshotHighlightService.highlightChanges(any(), any(), any(), any(), any())).thenReturn(
             HighlightedScreenshots(
-                changed = ScreenshotHighlight.from(highlightedScreenshotObjectName),
-                disappeared = ScreenshotHighlight.from(disappearedScreenshotObjectName),
+                current = ScreenshotHighlight.from(currentHighlightedScreenshotObjectName),
+                previous = ScreenshotHighlight.from(previousHighlightedScreenshotObjectName),
             ),
         )
 
@@ -236,15 +236,21 @@ class TowerSnapshotServiceTest {
         // then
         val savedSnapshot = argumentCaptor<TowerSnapshot>()
         verify(towerSnapshotAccessor).save(savedSnapshot.capture())
-        assertEquals(highlightedScreenshotObjectName, savedSnapshot.firstValue.highlightedScreenshotObjectName)
-        assertEquals(disappearedScreenshotObjectName, savedSnapshot.firstValue.disappearedScreenshotObjectName)
+        assertEquals(
+            currentHighlightedScreenshotObjectName,
+            savedSnapshot.firstValue.currentHighlightedScreenshotObjectName,
+        )
+        assertEquals(
+            previousHighlightedScreenshotObjectName,
+            savedSnapshot.firstValue.previousHighlightedScreenshotObjectName,
+        )
         assertFalse(savedSnapshot.firstValue.hasChangeOutsideScreenshot)
         verify(towerNotificationSender).sendChangeDetected(
             tower,
             aiDiffSummary,
             false,
-            highlightedScreenshotObjectName,
-            disappearedScreenshotObjectName,
+            currentHighlightedScreenshotObjectName,
+            previousHighlightedScreenshotObjectName,
         )
     }
 

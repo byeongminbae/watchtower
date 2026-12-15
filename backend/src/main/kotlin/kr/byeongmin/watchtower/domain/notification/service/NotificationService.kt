@@ -36,11 +36,16 @@ class NotificationService(
     fun enqueueNotification(
         recipient: Member,
         content: String,
-        screenshotObjectName: ScreenshotObjectName?,
-        disappearedScreenshotObjectName: ScreenshotObjectName?,
+        currentHighlightedScreenshotObjectName: ScreenshotObjectName?,
+        previousHighlightedScreenshotObjectName: ScreenshotObjectName?,
     ): Notification {
         val notification = notificationAccessor.save(
-            Notification.of(recipient, content, screenshotObjectName, disappearedScreenshotObjectName),
+            Notification.of(
+                recipient,
+                content,
+                currentHighlightedScreenshotObjectName,
+                previousHighlightedScreenshotObjectName,
+            ),
         )
         val now = timeProvider.now()
         val notificationDeliveries = socialAccountAccessor.findSocialAccountsOfMember(recipient.persistedId)

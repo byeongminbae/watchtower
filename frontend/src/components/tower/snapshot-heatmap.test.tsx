@@ -14,7 +14,7 @@ function snapshotDetectedDaysAgo(
     id,
     detectedAt: new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, 12, minute).toISOString(),
     hasHighlightedScreenshot: false,
-    hasDisappearedScreenshot: false,
+    hasPreviousHighlightedScreenshot: false,
     hasChangeOutsideScreenshot: false,
     hasDifferentText: true,
     hasDifferentImage: false,
@@ -128,14 +128,14 @@ it("다른 이유로 스크린샷이 없는 변화를 열면 사이트를 직접
 });
 it("키워드가 사라지기만 한 변화를 열면 사라진 곳의 스크린샷만 보여줄 것이다", () => {
   // given
-  const snapshots = [snapshotDetectedDaysAgo(1, 1, 0, { hasDisappearedScreenshot: true })];
+  const snapshots = [snapshotDetectedDaysAgo(1, 1, 0, { hasPreviousHighlightedScreenshot: true })];
   render(<SnapshotHeatmap towerId={9} textDetection="KEYWORD" snapshots={snapshots} error={null} onRetry={vi.fn()} />);
   // when
   fireEvent.click(screen.getByRole("button", { name: /변화 요약 1/ }));
   // then
   expect(screen.getByRole("img", { name: "사라진 곳을 표시한 스크린샷 원본" })).toHaveAttribute(
     "src",
-    "/bff/towers/9/snapshots/1/disappeared-screenshot",
+    "/bff/towers/9/snapshots/1/previous-screenshot",
   );
   expect(screen.queryByRole("img", { name: /새로 생기거나 바뀐 곳/ })).not.toBeInTheDocument();
   expect(screen.queryByText("이 변화는 스크린샷이 없어요")).not.toBeInTheDocument();
@@ -143,7 +143,7 @@ it("키워드가 사라지기만 한 변화를 열면 사라진 곳의 스크린
 it("사라진 곳과 바뀐 곳이 모두 있는 변화를 열면 사라진 곳을 먼저 보여줄 것이다", () => {
   // given
   const snapshots = [
-    snapshotDetectedDaysAgo(1, 1, 0, { hasHighlightedScreenshot: true, hasDisappearedScreenshot: true }),
+    snapshotDetectedDaysAgo(1, 1, 0, { hasHighlightedScreenshot: true, hasPreviousHighlightedScreenshot: true }),
   ];
   render(<SnapshotHeatmap towerId={9} textDetection="KEYWORD" snapshots={snapshots} error={null} onRetry={vi.fn()} />);
   // when

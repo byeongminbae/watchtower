@@ -32,17 +32,17 @@ class ScreenshotHighlightService(private val objectStorage: ObjectStorage, priva
         currentDetectionContent: DetectionContent,
     ): HighlightedScreenshots {
         return HighlightedScreenshots(
-            changed = trySaveHighlightedScreenshot(
+            current = trySaveHighlightedScreenshot(
                 screenshotObjectName = pageContent.screenshotObjectName,
                 comparedScreenshotObjectName = previousSnapshot.screenshotObjectName,
                 highlightableAreasObjectName = pageContent.highlightableAreasObjectName,
                 highlightedScreenshotObjectName = pageContent.screenshotObjectName?.toHighlighted(),
             ) { tower.findChangedAreas(previousDetectionContent, currentDetectionContent, it) },
-            disappeared = trySaveHighlightedScreenshot(
+            previous = trySaveHighlightedScreenshot(
                 screenshotObjectName = previousSnapshot.screenshotObjectName,
                 comparedScreenshotObjectName = pageContent.screenshotObjectName,
                 highlightableAreasObjectName = previousSnapshot.highlightableAreasObjectName,
-                highlightedScreenshotObjectName = pageContent.screenshotObjectName?.toDisappeared(),
+                highlightedScreenshotObjectName = pageContent.screenshotObjectName?.toPreviousHighlighted(),
             ) { tower.findDisappearedAreas(previousDetectionContent, currentDetectionContent, it) },
         )
     }
