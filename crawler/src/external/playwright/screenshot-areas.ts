@@ -20,9 +20,10 @@ export function placeOnScreenshot(
   keywordRects: ReadonlyMap<string, Rectangle[]>,
   screenshotRect: Rectangle,
 ): HighlightableAreas {
+  const screenshotOrBelow = { ...screenshotRect, height: Infinity };
   const placeRectsOnScreenshot = (rects: readonly Rectangle[]): Rectangle[] =>
     alignVisibleRectsToPixels(rects)
-      .filter((rectangle) => isOverlapping(screenshotRect, rectangle))
+      .filter((rectangle) => isOverlapping(screenshotOrBelow, rectangle))
       .map((rectangle) => ({ ...rectangle, x: rectangle.x - screenshotRect.x, y: rectangle.y - screenshotRect.y }));
   return {
     textAreas: placeRectsOnScreenshot(textRects),

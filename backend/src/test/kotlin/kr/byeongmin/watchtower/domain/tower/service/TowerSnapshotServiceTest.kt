@@ -269,6 +269,31 @@ class TowerSnapshotServiceTest {
     }
 
     @Test
+    fun `스크린샷에 달라진 곳이 없고 칠할 위치가 스크린샷보다 아래에 있으면 범위 밖에서 바뀐 것으로 새 버전에 기록함`() {
+        // given
+        val previousSnapshot = previousSnapshot(
+            previousTextHash,
+            previousTextObjectName,
+            imageHash = null,
+            screenshotObjectName = previousScreenshotObjectName,
+        )
+        whenever(towerSnapshotAccessor.findLatestSnapshot(7L)).thenReturn(previousSnapshot)
+        doReturn(true).whenever(tower).detectsChange(any(), any())
+        doReturn(listOf(Rectangle(0, 100, 300, 20))).whenever(tower).findAreasToHighlight(any(), any(), any())
+        whenever(objectStorage.getObject(previousScreenshotObjectName)).thenReturn(screenshotPng())
+        whenever(objectStorage.getObject(screenshotObjectName)).thenReturn(screenshotPng())
+
+        // when
+        towerSnapshotService.recordSnapshot(tower, requestHistory, pageContent())
+
+        // then
+        val savedSnapshot = argumentCaptor<TowerSnapshot>()
+        verify(towerSnapshotAccessor).save(savedSnapshot.capture())
+        assertNull(savedSnapshot.firstValue.highlightedScreenshotObjectName)
+        assertTrue(savedSnapshot.firstValue.hasChangeOutsideScreenshot)
+    }
+
+    @Test
     fun `감지한 조건에 현재 화면에서 칠할 위치가 없으면 스크린샷을 읽지 않고 표시 없이 새 버전을 저장함`() {
         // given
         val previousSnapshot = previousSnapshot(

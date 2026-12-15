@@ -372,18 +372,25 @@ function SnapshotDetails({
   );
 }
 
+function MissingScreenshotAlert({ isOutsideScreenshot }: { readonly isOutsideScreenshot: boolean }) {
+  return (
+    <Alert>
+      <ImageOff />
+      <AlertTitle>
+        {isOutsideScreenshot ? "바뀐 곳이 스크린샷 범위보다 아래에 있어요" : "이 변화는 스크린샷이 없어요"}
+      </AlertTitle>
+      <AlertDescription className="break-keep">
+        {isOutsideScreenshot
+          ? "스크린샷은 감시할 영역의 맨 위부터 일정 높이까지만 찍어요. 타워 수정에서 감시할 영역을 바뀌는 곳으로 좁히면 다음 변화부터 스크린샷으로 볼 수 있어요."
+          : "내용이 사라지기만 했거나 스크린샷을 찍지 못했을 수 있어요. 사이트를 직접 열어 확인해 주세요."}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 function SnapshotScreenshot({ towerId, snapshot }: { readonly towerId: number; readonly snapshot: TowerSnapshot }) {
   if (!snapshot.hasHighlightedScreenshot) {
-    return (
-      <Alert>
-        <ImageOff />
-        <AlertTitle>이 변화는 스크린샷이 없어요</AlertTitle>
-        <AlertDescription>
-          일정 영역을 넘어선 곳에서 변화가 발생했을 경우 서버 리소스 보호를 위해 스크린샷에 표시되지 않거나 찍히지 않을
-          수도 있어요. 직접 확인 부탁드려요.
-        </AlertDescription>
-      </Alert>
-    );
+    return <MissingScreenshotAlert isOutsideScreenshot={snapshot.hasChangeOutsideScreenshot} />;
   }
   return (
     <figure className="flex flex-col gap-2">

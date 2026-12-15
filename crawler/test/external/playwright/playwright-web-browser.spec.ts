@@ -630,7 +630,7 @@ describe('PlaywrightWebBrowser', { timeout: 30_000 }, () => {
     });
   });
 
-  it('스크린샷 최대 크기 밖에 있는 위치는 칠할 수 있는 영역에서 뺌', async () => {
+  it('스크린샷 최대 높이보다 아래에 있는 위치도 범위를 벗어났는지 알 수 있도록 함께 보냄', async () => {
     // given
     const url = `${allowedOrigin}/keyword-beyond-max-size`;
 
@@ -640,7 +640,10 @@ describe('PlaywrightWebBrowser', { timeout: 30_000 }, () => {
     // then
     assert.notInstanceOf(outcome, CrawlFailureError);
     assert.isNotNull(outcome.screenshot);
-    expectOneAreaInsideRow(outcome.screenshot.highlightableAreas.keywordAreas['재입고'], { x: 0, top: 0, height: 30 });
+    expect(outcome.screenshot.highlightableAreas.keywordAreas['재입고']).toEqual([
+      expect.objectContaining({ x: 0, y: 0 }),
+      expect.objectContaining({ x: 0, y: Policy.MAX_SCREENSHOT_HEIGHT_PIXELS + 30 }),
+    ]);
   });
 
   it('키워드가 든 요소가 최대 개수보다 많으면 최대 개수까지만 위치를 잼', async () => {
